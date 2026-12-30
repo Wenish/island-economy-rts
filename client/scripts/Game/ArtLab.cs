@@ -98,7 +98,8 @@ public static partial class ArtLab
         var sheet = fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var ships = IsShips(mode);
-        var coast = mode == "coast" || (ships && ids.Contains("harbour"));
+        var fishing = mode == "fishing" || mode.StartsWith("fishing:", StringComparison.Ordinal);
+        var coast = fishing || mode == "coast" || (ships && ids.Contains("harbour"));
         var mountain = mode == "mountain";
         var peaks = mode == "peaks";
         var range = mode == "range";
@@ -119,6 +120,7 @@ public static partial class ArtLab
         else if (fire) FillFire(sim, player);
         else if (paving) FillPaving(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
+        else if (fishing) FillFishing(sim, player);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
         else if (range) FillRange(sim, player);
@@ -130,15 +132,12 @@ public static partial class ArtLab
         if (coast)
         {
             var k = 0;
-            // Fishers cast, have a fish and wait; negative times count from the end of the cycle.
-            float[] casts = [0.55f, -0.6f, 8f, 8f, 8f, 9f];
+            // Fishers ashore, on the way, at sea and coming home (DD-151).
+            // "fishing:<seconds>" shows all huts at the same moment of the same cycle, for a series of pictures.
+            float[] moments = fishing && ids.Length > 0 ? [float.Parse(ids[0], System.Globalization.CultureInfo.InvariantCulture)] : fishing ? [4f, 22f, 35f, 48f, 60f, 70f, 76f] : [35f, 79.4f, 22f, 60f, 48f, 9f];
             foreach (var b in sim.State.Buildings.Values)
-            {
-                var def = sim.Content.GetBuilding(b.DefId);
-                if (World.WorkMotion.TradeOf(def) != World.Trade.Angler) continue;
-                var at = casts[k++ % casts.Length];
-                b.ProductionTicks = SimTime.SecondsToTicks(at) + (at < 0 ? Simulation.Systems.ProductionRules.CycleTicks(def, b) : 0);
-            }
+                if (Simulation.Systems.FishingTrips.IsFisher(sim.Content.GetBuilding(b.DefId))) b.ProductionTicks = SimTime.SecondsToTicks(moments[k++ % moments.Length]);
+            if (moments.Length == 1) sim.State.Tick = 1000 + SimTime.SecondsToTicks(moments[0]);
         }
         if (herds)
             foreach (var b in sim.State.Buildings.Values)
@@ -281,6 +280,20 @@ public static partial class ArtLab
         {
             if (sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y))) return;
             sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = kind };
+        }
+    }
+
+    /// <summary>Huts of all factions on the four sides of the coast island, a few of them stopped: their boats wait at the landing.</summary>
+    private static void FillFishing(GameSimulation sim, int player)
+    {
+        string[] huts = ["fishermans_hut", "pirate_fisher", "native_fisher"];
+        for (var i = 0; i < 6; i++)
+        {
+            var along = 13 + 3 * i;
+            Put(sim, player, huts[i % 3], along, 33, 0);
+            Put(sim, player, huts[(i + 1) % 3], 6, along, 1);
+            Put(sim, player, huts[(i + 2) % 3], along, 6, 2);
+            Put(sim, player, huts[i % 3], 33, along, 3).Status = i == 3 ? ProductionStatus.OutputFull : ProductionStatus.Producing;
         }
     }
 

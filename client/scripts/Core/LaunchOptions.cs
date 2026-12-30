@@ -88,7 +88,7 @@ public static class LaunchOptions
     /// <summary>Dev option <c>--grid</c>: painted tile grid without a build tool (pictures).</summary>
     public static bool Grid => Has("--grid");
     public static bool NoGui => Has("--no-gui") || ArtLab != null;
-    /// <summary>Art sandbox (<see cref="Game.ArtLab"/>): "island", "coast", "mountain", "ships[:options]" or "sheet[:ids]".</summary>
+    /// <summary>Art sandbox (<see cref="Game.ArtLab"/>): "island", "coast", "fishing", "mountain", "ships[:options]" or "sheet[:ids]".</summary>
     public static string? ArtLab => Value("--art-lab") ?? (Has("--art-lab") ? "island" : null);
     /// <summary>Fixed time of day and weather, see <see cref="World.Atmosphere.TryParse"/>.</summary>
     public static string? Atmosphere => Value("--atmosphere");

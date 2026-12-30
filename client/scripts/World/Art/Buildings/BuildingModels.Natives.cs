@@ -255,12 +255,12 @@ public static partial class BuildingModels
         b.Bush(-0.80f, -0.80f, 0.9f, b.Pick(S.Leaf, S.LeafSun, S.LeafDark));
     }
 
-    /// <summary>Small reed hut, a dugout canoe and fish on a rack.</summary>
+    /// <summary>Small reed hut with a landing and fish on a rack. The canoe is a boat of its own (<see cref="FishingBoat"/>).</summary>
     private static void NativeFisher(BuildingKit b)
     {
         ClayHut(b, new Vector3(-0.16f, 0, -0.17f), 0.1f, 0.215f, 0.30f, 0.50f, S.ShutterBlue.On(Surface.Plain), 1f, 0.05f, false);
         // Front half over the water (DD-095): a row of driven logs holds the bank, a notched log leads down to a landing of
-        // lashed poles, the dugout floats beside it.
+        // lashed poles.
         const float face = 0.10f;
         var water = -S.HarbourWater;
         var landing = water + 0.12f;
@@ -284,20 +284,6 @@ public static partial class BuildingModels
             var t = i / 6f;
             b.M.Box(new Vector3(0.40f, Mathf.Lerp(landing, 0.04f, t) + 0.02f, Mathf.Lerp(0.21f, face + 0.03f, t) + 0.03f), new Vector3(0.07f, 0.014f, 0.03f), S.WoodLight.Darkened(0.1f));
         }
-        // Dugout.
-        b.At(new Vector3(-0.10f, water - 0.03f, 0.31f), 0.10f, () =>
-        {
-            const int n = 6;
-            Vector3 P(int i, float s, float y) { var t = i / (float)n * 2f - 1f; return new Vector3(t * 0.31f, y + 0.05f * t * t, s * 0.080f * (1f - Mathf.Pow(Mathf.Abs(t), 2.4f)) * (y > 0.05f ? 1f : 0.65f)); }
-            for (var i = 0; i < n; i++)
-                foreach (var s in new[] { -1f, 1f })
-                {
-                    b.M.QuadFacing(P(i, s, 0), P(i + 1, s, 0), P(i + 1, s, 0.10f), P(i, s, 0.10f), S.Wood, new Vector3(0, -0.2f, s));
-                    b.M.QuadFacing(P(i, s, 0.10f), P(i + 1, s, 0.10f), P(i + 1, s * 0.5f, 0.055f), P(i, s * 0.5f, 0.055f), S.WoodLight.On(Surface.Plain), new Vector3(0, 1, -s * 0.5f));
-                    b.M.QuadFacing(P(i, s * 0.5f, 0.055f), P(i + 1, s * 0.5f, 0.055f), P(i + 1, 0, 0.055f), P(i, 0, 0.055f), S.WoodDark.On(Surface.Plain), Vector3.Up);
-                }
-            b.Strut(new Vector3(-0.16f, 0.13f, -0.09f), new Vector3(0.20f, 0.15f, 0.07f), 0.022f, S.WoodLight);
-        });
         b.Rack(0.31f, -0.14f, 0.44f, 0.34f, Mathf.Pi / 2f, () =>
         {
             for (var i = 0; i < 5; i++) b.M.Lump(new Vector3(-0.15f + i * 0.072f, 0.245f, 0), new Vector3(0.018f, 0.056f, 0.026f), S.Steel.Lightened(0.05f * (i % 2)).On(Surface.Plain), 0, 0f);

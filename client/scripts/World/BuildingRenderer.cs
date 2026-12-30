@@ -168,6 +168,9 @@ public sealed partial class BuildingRenderer : Node3D
     /// <summary>Trees under the axe; set before <see cref="Initialize"/>.</summary>
     public FellingRenderer? Felling { get; set; }
 
+    /// <summary>Water around the boats of the fishers; set before <see cref="Initialize"/>.</summary>
+    public FishingBoats? Boats { get; set; }
+
     private SimDriver _driver = null!;
     private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
@@ -319,7 +322,13 @@ public sealed partial class BuildingRenderer : Node3D
             {
                 if (def.ServiceId is { } service && service == _sim.Content.Balance.FireStationServiceId) e.Cart = new FireCart(node, Puffs);
                 else if (WorkMotion.TradeOf(def) is var trade && (trade != Trade.Carrier || def.FetchRadius > 0))
-                    e.Worker = new WorkerFigure(node, trade, native: trade == Trade.Angler && def.FactionOnly == "natives") { Puffs = Puffs, Felling = Felling };
+                    e.Worker = new WorkerFigure(node, trade, native: trade == Trade.Angler && def.FactionOnly == "natives")
+                    {
+                        Puffs = Puffs, Felling = Felling,
+                        Boat = Boats is not null && trade == Trade.Angler && FishingTrips.HasBoat(b)
+                            ? new FishingBoat(node, def.FactionOnly switch { "pirates" => BoatKind.Pirate, "natives" => BoatKind.Canoe, _ => BoatKind.Rowing }, ShoreDocks.Facing(_heights.Map, def, b.Origin, b.Rotation), Boats)
+                            : null,
+                    };
                 if (def.Gate && BuildingModels.ClosedGate(visual) is { } leaves)
                 {
                     e.Gate = new MeshInstance3D { Name = "Gate", Mesh = leaves, Visible = false };

@@ -1,18 +1,20 @@
 using Godot;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>What a worker does, decides clothes, tool and motion (DD-124). A carrier only walks.</summary>
 internal enum Trade
 {
-    Carrier, Woodcutter, Planter, Reaper, CaneCutter, LeafPicker, CottonPicker, SpicePicker, VineDresser, CocoaPicker, Mason, Miner, Shepherd, Angler, Hunter, Archer, Firefighter,
+    Carrier, Woodcutter, Planter, Reaper, CaneCutter, LeafPicker, CottonPicker, SpicePicker, VineDresser, CocoaPicker, Mason, Miner, Shepherd, Angler, Hunter, Archer, Firefighter, Rower, Boatman,
 }
 
 /// <summary>How far a piece of work has come. Everything shown follows from it, so it is right at every speed, while paused and
-/// after loading.</summary>
-internal readonly record struct WorkTime(Trade Trade, float Seconds, float Total)
+/// after loading. <paramref name="Seed"/> varies the casts of a fisher, <paramref name="Sure"/>: the last one brings a fish (DD-151). A rower
+/// counts strokes instead of seconds.</summary>
+internal readonly record struct WorkTime(Trade Trade, float Seconds, float Total, ulong Seed = 0, bool Sure = true)
 {
     public float Progress => Total <= 0f ? 1f : Mathf.Clamp(Seconds / Total, 0f, 1f);
 }
@@ -91,14 +93,22 @@ internal static class WorkMotion
     public const float ShotAt = 0.66f;
     private const float CastSeconds = 1.05f, PullSeconds = 1.6f;
 
-    /// <summary>The fisher casts several times in one production cycle and has a fish at the end of the last one.</summary>
-    private static (float At, float Length, bool Last) Cast(in WorkTime work)
+    // Oars: arms stretched out and body ahead, then everything back to the chest.
+    private static readonly WorkPose RowReach = new(V(-1.45f, -0.10f), V(-1.45f, 0.10f), V(0f), 0.42f, 0f, 1f, 0f, false);
+    private static readonly WorkPose RowPull = new(V(-0.80f, -0.30f), V(-0.80f, 0.30f), V(0f), -0.16f, 0f, 1f, 0f, false);
+    // Beside the boat: takes something from the ground and stows it.
+    private static readonly WorkPose StowLow = new(V(-1.05f, -0.25f), V(-1.05f, 0.25f), V(0f), 0.62f, -0.20f, 0f, 0.18f, false);
+    private static readonly WorkPose StowHigh = new(V(-1.30f, -0.35f), V(-1.30f, 0.35f), V(0f), 0.10f, 0.35f, 0f, 0.18f, false);
+
+    /// <summary>DD-151: long and short casts with breaks, different for every hut and cycle.</summary>
+    private static (float At, float Length, FishingCast Cast) Cast(in WorkTime work)
     {
-        var casts = Math.Max(1, Mathf.RoundToInt(work.Total / 18f));
-        var length = work.Total / casts;
-        var index = Math.Min((int)(work.Seconds / length), casts - 1);
-        return (Mathf.Min(work.Seconds - index * length, length), length, index == casts - 1);
+        var cast = FishingTrips.Cast(work.Seed, work.Seconds, work.Total, work.Sure);
+        return ((float)cast.At, (float)cast.Length, cast);
     }
+
+    /// <summary>Number of the current cast, he looks somewhere else for every one.</summary>
+    public static int CastIndex(in WorkTime work) => Cast(work).Cast.Index;
 
     /// <summary>The float is out and nothing bites.</summary>
     public static bool Waits(in WorkTime work)
@@ -110,9 +120,9 @@ internal static class WorkMotion
     /// <summary>Where the end of the fishing line is: 0 below the tip of the rod, 1 out on the water, and whether a fish hangs there.</summary>
     public static (float Out, bool Fish) Line(in WorkTime work)
     {
-        var (at, length, last) = Cast(work);
+        var (at, length, cast) = Cast(work);
         var pull = at - (length - PullSeconds);
-        return pull > 0f ? (1f - Mathf.SmoothStep(0f, 0.55f, pull), last) : (Mathf.SmoothStep(0.70f, 1.30f, at), false);
+        return pull > 0f ? (1f - Mathf.SmoothStep(0f, 0.55f, pull), cast.Fish) : (Mathf.SmoothStep(0.70f, 1.30f, at), false);
     }
 
     /// <summary>Share of the planting time that goes into the hole, the rest is for the sapling.</summary>
@@ -176,9 +186,17 @@ internal static class WorkMotion
                 return WorkPose.Lerp(SpadeDown with { Tool = false }, pat, Mathf.SmoothStep(0f, 0.3f, work.Seconds - digging));
             case Trade.Shepherd:
                 return WorkPose.Lerp(ShearShut, ShearOpen, Wave(stroke)) with { Twist = 0.38f * Mathf.Sin(work.Progress * Mathf.Tau * 1.5f) };
+            case Trade.Rower: return WorkPose.Lerp(RowPull, RowReach, Wave(Mathf.PosMod(work.Seconds + 0.5f, 1f)));
+            case Trade.Boatman: return WorkPose.Lerp(StowLow, StowHigh, Wave(Mathf.PosMod(work.Seconds * 0.45f, 1f)));
             case Trade.Firefighter: return WorkPose.Lerp(PumpDown, PumpUp, Wave(stroke));
             case Trade.Angler:
-                var (at, length, _) = Cast(work);
+                var (at, length, cast) = Cast(work);
+                if (at < 0f)
+                {
+                    // Lowers the rod for the break.
+                    var rest = 1f + at / (float)cast.Rest;
+                    return WorkPose.Lerp(RodPulled, RodRest, Mathf.SmoothStep(0f, 0.3f, rest) - Mathf.SmoothStep(0.7f, 1f, rest));
+                }
                 var pull = at - (length - PullSeconds);
                 if (pull > 0f) return WorkPose.Lerp(RodRest, RodPulled, Mathf.SmoothStep(0f, 0.45f, pull));
                 return at < 0.70f ? WorkPose.Lerp(RodPulled, RodBack, Mathf.SmoothStep(0f, 0.60f, at)) : WorkPose.Lerp(RodBack, RodRest, Mathf.SmoothStep(0.70f, CastSeconds, at));
@@ -210,8 +228,8 @@ internal static class WorkMotion
         { Harvest: not null } => Trade.LeafPicker,
         { QuarryRange: > 0 } => Trade.Mason,
         { Mining: not null } => Trade.Miner,
-        { NaturalResource.Resource: "fish", Recipe: not null } => Trade.Angler,
-        _ when Simulation.Systems.HuntingTrips.IsHunter(def) => def.FactionOnly == "natives" ? Trade.Archer : Trade.Hunter,
+        _ when FishingTrips.IsFisher(def) => Trade.Angler,
+        _ when HuntingTrips.IsHunter(def) => def.FactionOnly == "natives" ? Trade.Archer : Trade.Hunter,
         _ => Trade.Carrier,
     };
 

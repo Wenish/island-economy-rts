@@ -425,6 +425,10 @@ public sealed partial class ScenarioTest : Node
         if (!_masonSeen) throw new InvalidOperationException("no stonemason figure was ever visible in BuildingRenderer");
         foreach (var trade in new[] { Trade.Angler, Trade.Hunter, Trade.Woodcutter, Trade.Mason, Trade.Miner })
             if (!_trades.Contains(trade)) throw new InvalidOperationException($"no {trade} was ever visible (DD-124), only {string.Join(", ", _trades)}");
+        var withBoat = Sim.State.Buildings.Values.Count(b => WorkMotion.TradeOf(Sim.Content.GetBuilding(b.DefId)) == Trade.Angler && Simulation.Systems.FishingTrips.HasBoat(b));
+        var boatsOut = _root.GetNode<FishingBoats>("FishingBoats").Out.Count;
+        if (withBoat > 0 && boatsOut == 0) throw new InvalidOperationException($"none of {withBoat} fishing boats ever left the landing (DD-151)");
+        GD.Print($"SCENARIO TEST: {boatsOut} of {withBoat} fishing boats went out");
         if (_root.Felling.Toppled == 0) throw new InvalidOperationException("no tree toppled under the axe of a woodcutter in view (DD-124)");
         if (!_harvesterSeen) throw new InvalidOperationException("no forester/farmer figure (DD-011) was ever visible in BuildingRenderer");
         if (!_panelsChecked)

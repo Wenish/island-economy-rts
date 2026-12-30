@@ -1,6 +1,7 @@
 using Godot;
 using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 
@@ -138,6 +139,8 @@ internal sealed class WorkerFigure
     internal PuffRenderer? Puffs { get; init; }
     internal float PuffSize { get; init; } = 1f;
     internal FellingRenderer? Felling { get; init; }
+    /// <summary>Boat of a fisher, null if his hut has none (DD-151).</summary>
+    internal FishingBoat? Boat { get; init; }
 
     /// <summary>A figure in the clothes of its trade, or in <paramref name="coat"/>.</summary>
     public WorkerFigure(Node3D parent, Trade trade = Trade.Carrier, ArrayMesh? coat = null, bool native = false)
@@ -249,7 +252,9 @@ internal sealed class WorkerFigure
     /// (buildings are never hidden by exploration, which only reveals deposits and fertility, DD-006).</summary>
     public void Update(GameSimulation sim, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot, FrameTime time)
     {
-        if (!TryPose(sim, b, site, heights, slot, time)) Hide();
+        if (TryPose(sim, b, site, heights, slot, time)) return;
+        Hide();
+        if (b.Status != ProductionStatus.Producing) Boat?.Update(sim, b, 0, time, Puffs); // waits at the landing
     }
 
     private bool TryPose(GameSimulation sim, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot, FrameTime time)
@@ -293,15 +298,7 @@ internal sealed class WorkerFigure
         switch (_own)
         {
             case Trade.Angler:
-                // Like the miner he works at his own building: on the landing, where he pops up.
-                var spot = site.Transform * BuildingModels.FisherSpot(def.FactionOnly == "natives");
-                _there = time.Seconds < 0f ? 1f : Mathf.Min(1f, _there + time.Seconds / 0.35f);
-                var fishing = new WorkTime(Trade.Angler, Seconds(ticks), Seconds(ProductionRules.CycleTicks(def, b)));
-                var waits = WorkMotion.Waits(fishing);
-                if (!waits || !_waiting)
-                    Pose(new MiningWorker(spot.X, spot.Z, b.Origin, true, false), fishing, new Vector2(site.Basis.Z.X, site.Basis.Z.Z), spot.Y, -1, time, presence: _there);
-                if (!waits || !_waiting || ViewDetail.Zoom < FarZoom) DrawLine(fishing, site.Position.Y - ArtStyle.HarbourWater);
-                _waiting = waits && _there >= 1f && _working > 0.998f && _walking < 0.002f;
+                GoFishing(sim, b, def, site, behind, ticks, time);
                 return true;
             case Trade.Hunter or Trade.Archer:
                 return TryHunt(sim, b, heights, behind, ticks, time);
@@ -317,6 +314,76 @@ internal sealed class WorkerFigure
         Pose(worker, new WorkTime(Trade.Miner, Seconds(ticks - into), Seconds(ProductionRules.CycleTicks(def, b) - 2 * into)),
             new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z), height, -1, time, presence: presence);
         return true;
+    }
+
+    /// <summary>DD-151: fishes from the landing, or takes the boat. All of it follows from the building and its production clock, so every
+    /// player sees the same; only the easing between two poses belongs to this screen.</summary>
+    private void GoFishing(GameSimulation sim, BuildingState b, BuildingDefinition def, MeshInstance3D site, double behind, double ticks, FrameTime time)
+    {
+        // Like the miner he works at his own building: on the landing, where he pops up.
+        var spot = site.Transform * BuildingModels.FisherSpot(def.FactionOnly == "natives");
+        var sea = new Vector2(site.Basis.Z.X, site.Basis.Z.Z);
+        var seed = FishingTrips.Seed(sim, b);
+        _there = time.Seconds < 0f ? 1f : Mathf.Min(1f, _there + time.Seconds / 0.35f);
+        if (Boat?.Update(sim, b, behind, time, Puffs) is { } now)
+        {
+            _waiting = false;
+            Sail(b, Boat, now, seed, spot, sea, time);
+            return;
+        }
+        var fishing = new WorkTime(Trade.Angler, Seconds(Math.Max(0, ticks)), Seconds(ProductionRules.CycleTicks(def, b)), seed);
+        var waits = WorkMotion.Waits(fishing);
+        ShowLine(true);
+        if (!waits || !_waiting)
+        {
+            var aside = 0.35f * ((float)FishingTrips.Unit(seed, 500 + WorkMotion.CastIndex(fishing)) * 2f - 1f);
+            Pose(new MiningWorker(spot.X, spot.Z, b.Origin, true, false), fishing, (sea + sea.Orthogonal() * aside).Normalized(), spot.Y, -1, time, presence: _there);
+        }
+        if (!waits || !_waiting || ViewDetail.Zoom < FarZoom) DrawLine(fishing, TerrainHeights.WaterLevel);
+        _waiting = waits && _there >= 1f && _working > 0.998f && _walking < 0.002f;
+    }
+
+    /// <summary>The fisher at, in and on the way to his boat.</summary>
+    private void Sail(BuildingState b, FishingBoat boat, in FishingMoment now, ulong seed, Vector3 spot, Vector2 sea, FrameTime time)
+    {
+        var ahead = new Vector2((float)now.DirX, (float)now.DirY);
+        // Pose stands figures a little above the ground.
+        var seat = boat.Floor + Vector3.Down * 0.04f;
+        var seconds = (float)now.Seconds;
+        var (at, facing, work) = (seat, sea, default(WorkTime));
+        switch (now.Phase)
+        {
+            case FishingPhase.Ashore or FishingPhase.Unloading:
+                (at, work) = (spot, new WorkTime(Trade.Boatman, seconds, (float)now.Length));
+                break;
+            case FishingPhase.Boarding or FishingPhase.Landing:
+                // One hop between landing and boat.
+                var share = Mathf.SmoothStep(0f, 1f, seconds / (float)now.Length);
+                if (now.Phase == FishingPhase.Landing) (share, facing) = (1f - share, -sea);
+                at = spot.Lerp(seat, share) + Vector3.Up * (0.14f * Mathf.Sin(share * Mathf.Pi));
+                work = new WorkTime(Trade.Boatman, 0f, 1f);
+                break;
+            case FishingPhase.Rowing:
+                (facing, work) = (boat.RowsForward ? ahead : -ahead, new WorkTime(Trade.Rower, FishingBoat.Strokes(now), 1f));
+                break;
+            default:
+                work = new WorkTime(Trade.Angler, seconds, (float)now.Length, seed + (ulong)(now.Leg + 1), now.Leg == boat.Places - 1);
+                // Over one side of the boat, for every cast a bit more ahead or astern.
+                var question = 520 + now.Leg * 20;
+                var side = FishingTrips.Unit(seed, question) < 0.5 ? 1f : -1f;
+                var lean = 0.5f * ((float)FishingTrips.Unit(seed, question + 1 + WorkMotion.CastIndex(work)) * 2f - 1f);
+                facing = (ahead.Orthogonal() * side + ahead * lean).Normalized();
+                break;
+        }
+        Pose(new MiningWorker(at.X, at.Z, b.Origin, true, false), work, facing, at.Y, -1, time, presence: _there);
+        ShowLine(work.Trade == Trade.Angler);
+        if (work.Trade == Trade.Angler) DrawLine(work, TerrainHeights.WaterLevel);
+    }
+
+    private void ShowLine(bool visible)
+    {
+        if (_line!.Visible == visible) return;
+        _line.Visible = _catch!.Visible = visible;
     }
 
     private bool TryHunt(GameSimulation sim, BuildingState b, TerrainHeights heights, double behind, double ticks, FrameTime time)
