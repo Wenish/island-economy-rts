@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-30 cannonballs: Cannonballs do their damage on impact, can miss and have a small splash (DD-156)
 - [done] 2026-12-30 trader-harbour-click: The whole Free Trader harbour can be clicked and gets an outline
 - [done] 2026-12-30 land-combat-feel: Land units and ships fight like in Age of Empires 2, four stances (DD-154, DD-155)
 - [done] 2026-12-30 fishing-boats-night: Fishing boats stay in at night and in storms (DD-153)

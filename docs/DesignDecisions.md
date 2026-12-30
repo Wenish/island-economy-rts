@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-156 – Kanonenkugeln machen Schaden beim Einschlag
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Der Schaden fällt nicht mehr beim Abfeuern, sondern dort, wo die Kugel einschlägt. Das gilt für Kanoniere, Schiffe und alle Türme. Musketen und Nahkampf treffen weiter sofort.
+  - **Vorhalten:** Bewegt sich das Ziel, zielt der Schütze dorthin, wo es bei gleicher Richtung und gleichem Tempo sein wird.
+  - **Verfehlen:** Wer nach dem Schuss abdreht oder anhält, entgeht dem Volltreffer. Die Kugel fliegt rund 10 Felder pro Sekunde.
+  - **Flächenschaden:** In der Mitte voll, nach aussen immer weniger, am Rand bei 0,8 Feldern noch 20 %. Er trifft nur Feinde.
+  - **Schiffssalven:** Jede der 1 bis 4 Kugeln macht ihren Anteil am Schaden und schlägt leicht gestreut ein.
+  - **Gebäude** nehmen nur beim direkten Treffer Schaden, damit Mauern nicht schneller fallen.
+  - Feindschaft zählt beim Einschlag: Nach Friedensschluss oder weisser Flagge richtet eine fliegende Kugel nichts mehr an.
+- Betrifft: GDD §17.4, §17.5, §17.6, [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix „Seekampf“, „Landeinheiten“, „Militärbauten“
+- Ergänzt: DD-065, DD-071, DD-076
+
 ### DD-155 – Kriegsschiffe kämpfen von selbst, Haltungen für Schiffe
 - Datum: 2026-12-30
 - Status: Gültig
