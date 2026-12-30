@@ -64,7 +64,7 @@ public static partial class BuildingModels
     {
         // Back two rows: warehouse and counting house on a cobbled yard. Front row: stone quay over the water (DD-095).
         const float quay = 0f;
-        b.M.Box(new Vector3(0, -0.10f, -0.49f), new Vector3(2.94f, 0.11f, 1.98f), S.StoneDark, S.Cobble);
+        b.M.Box(new Vector3(0, -0.10f, -0.485f), new Vector3(2.92f, 0.11f, 1.97f), S.StoneDark, S.Cobble);
         StoneQuay(b, -1.5f, 1.5f, 0.5f, 1.5f, true, true, true);
         SideWalls(b, 3f, -1.48f, 0.5f);
         var hall = b.AddHouse(new Vector3(-0.42f, quay, -0.78f), 1.80f, 1.12f, 0.80f, 0.82f, S.PlasterWarm, S.RoofTile, true, S.Timbered, 0.10f, 0.18f);
@@ -160,12 +160,15 @@ public static partial class BuildingModels
         var (fx0, fx1) = (left ? x0 + QuayInset : x0, right ? x1 - QuayInset : x1);
         var (fz0, fz1) = (back ? z0 + QuayInset : z0, front ? z1 - QuayInset : z1);
         b.M.Box(new Vector3((fx0 + fx1) / 2f, -S.HarbourDepth - top, (fz0 + fz1) / 2f), new Vector3(fx1 - fx0 - 0.02f, S.HarbourDepth + top - 0.11f, fz1 - fz0 - 0.02f), S.Stone);
-        RoadMeshes.Flagstones(b.M, fx0, fx1, fz0, fz1, edgeX, edgeZ);
-        const float lip = RoadMeshes.CopingLip;
-        if (front) RoadMeshes.QuayFace(b.M, fx0, fx1, fz1, edgeX, lip, top);
-        if (back) b.At(Vector3.Zero, Mathf.Pi, () => RoadMeshes.QuayFace(b.M, -fx1, -fx0, -fz0, -edgeX, lip, top));
-        if (right) b.At(Vector3.Zero, Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, -fz1, -fz0, fx1, -edgeZ, lip, top));
-        if (left) b.At(Vector3.Zero, -Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, fz0, fz1, -fx0, edgeZ, lip, top));
+        // The slab ends under the coping, and at a corner each wall ends just behind the face of the other one.
+        const float lip = RoadMeshes.CopingLip, under = 0.01f, apart = RoadMeshes.Apart;
+        RoadMeshes.Flagstones(b.M, left ? fx0 + under : fx0, right ? fx1 - under : fx1, back ? fz0 + under : fz0, front ? fz1 - under : fz1, edgeX, edgeZ);
+        var (wx0, wx1) = (left ? fx0 + apart : fx0, right ? fx1 - apart : fx1);
+        var (wz0, wz1) = (back ? fz0 + apart : fz0, front ? fz1 - apart : fz1);
+        if (front) RoadMeshes.QuayFace(b.M, wx0, wx1, fz1, edgeX, lip, top);
+        if (back) b.At(Vector3.Zero, Mathf.Pi, () => RoadMeshes.QuayFace(b.M, -wx1, -wx0, -fz0, -edgeX, lip, top));
+        if (right) b.At(Vector3.Zero, Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, -wz1, -wz0, fx1, -edgeZ, lip, top));
+        if (left) b.At(Vector3.Zero, -Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, wz0, wz1, -fx0, edgeZ, lip, top));
     });
 
     /// <summary>Retaining walls on both sides of the dry rows (<paramref name="z0"/> to <paramref name="z1"/>) of a building

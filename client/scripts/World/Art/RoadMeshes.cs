@@ -22,6 +22,8 @@ public static class RoadMeshes
     /// how far it overhangs the face.</summary>
     private const float Course = 0.15f, WallFace = 0.505f, WallThick = 0.14f, Coping = 0.075f;
     public const float CopingLip = 0.022f;
+    /// <summary>Step between surfaces that would otherwise lie in one plane and flicker.</summary>
+    public const float Apart = 0.003f;
 
     /// <summary>DD-095 quay paving from <paramref name="x0"/> to <paramref name="x1"/> and <paramref name="z0"/> to
     /// <paramref name="z1"/>, top at y = 0: a slab with large grey flagstones, three per tile. The stones follow the tile
@@ -54,8 +56,8 @@ public static class RoadMeshes
     {
         var water = -S.HarbourWater - lift;
         var mid = (x0 + x1) / 2f;
-        // Core of the wall, mortar between the blocks; below the water only this.
-        k.Box(new Vector3(mid, -S.HarbourDepth - lift, face - WallThick / 2f), new Vector3(x1 - x0, S.HarbourDepth + lift - Coping, WallThick), S.StoneDark.On(Surface.Plain).Darkened(0.35f));
+        // Core of the wall, mortar between the blocks; below the water only this. Its ends lie behind the ends of the blocks.
+        k.Box(new Vector3(mid, -S.HarbourDepth - lift, face - WallThick / 2f), new Vector3(x1 - x0 - 2f * Apart, S.HarbourDepth + lift - Coping, WallThick), S.StoneDark.On(Surface.Plain).Darkened(0.35f));
         var row = 0;
         for (var top = -Coping - 0.004f; top > water - 0.20f; top -= Course, row++)
         {
