@@ -184,6 +184,17 @@ public static class GameText
         _ => status.ToString(),
     };
 
+    /// <summary>Like the activity, but says why the ship sails (DD-155).</summary>
+    public static string Activity(Simulation.State.ShipState s) =>
+        s.Activity != Simulation.State.ShipActivity.Moving || s.Orders.Count == 0 ? Activity(s.Activity) : s.Orders[0].Kind switch
+        {
+            Simulation.State.ShipOrderKind.AttackShip or Simulation.State.ShipOrderKind.AttackBuilding or Simulation.State.ShipOrderKind.Pursue => "Attacking",
+            Simulation.State.ShipOrderKind.AttackMove => "On attack move",
+            Simulation.State.ShipOrderKind.Patrol => "On patrol",
+            Simulation.State.ShipOrderKind.ReturnToPost => "Returning",
+            _ => Activity(s.Activity),
+        };
+
     public static string Activity(Simulation.State.ShipActivity a) => a switch
     {
         Simulation.State.ShipActivity.Idle => "Idle",

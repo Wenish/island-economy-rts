@@ -52,7 +52,7 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--ship-shots=&lt;dir&gt;</c>: dev screenshots of a ship that sails and turns: selection ring, order marker and
 /// wake (Quick Play, windowed runs).</item>
 /// <item><c>--unit-shots=&lt;dir&gt;</c>: dev pictures of every land unit walking, fighting and dying, <c>--unit-motion=side|front|fight|death</c>
-/// for one motion only (with <c>--scenario military</c>, windowed runs).</item>
+/// for one motion only (with <c>--scenario military</c>, windowed runs). With <c>--scenario battle</c>: a whole land battle.</item>
 /// <item><c>--menu-shots=&lt;dir&gt;</c>: dev screenshots of every menu screen and dialog (with sample lobbies and
 /// saves) at 1920 x 1080, plus the main menu at 1280 x 720 and 2560 x 1080, saved as PNGs into the directory, then
 /// quits (windowed runs).</item>

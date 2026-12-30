@@ -30,6 +30,9 @@ public sealed partial class ShipPanel : SelectionPanel
     /// <summary>Opens the editor with an empty route that takes these ships once it is saved (DD-114).</summary>
     public event Action<IReadOnlyList<int>>? NewRouteForShips;
 
+    /// <summary>Asks the selection tool to arm attack move (the next click picks the target).</summary>
+    public event Action? AttackMoveRequested;
+
     private PopupHandle? _routePopup;
     private readonly Dictionary<int, Control> _routeRows = [];
 
@@ -103,7 +106,7 @@ public sealed partial class ShipPanel : SelectionPanel
         if (SimConstants.IsPirate(s.OwnerId)) return $"{type}, {PirateView.CrewName(Sim, s.OwnerId)}";
         var where = s.DockedAtId != 0 ? $"docked at {GameText.HarbourName(Sim, s.DockedAtId)}"
             : s.Orders.Count > 0 && s.Orders[0].IsDock ? $"sailing to {GameText.HarbourName(Sim, s.Orders[0].TargetId)}"
-            : GameText.Activity(s.Activity).ToLowerInvariant();
+            : GameText.Activity(s).ToLowerInvariant();
         if (s.OwnerId != Player && Sim.State.Players.TryGetValue(s.OwnerId, out var owner)) return $"{type}, {owner.Name}, {where}";
         return $"{type}, {where}";
     }
@@ -209,13 +212,41 @@ public sealed partial class ShipPanel : SelectionPanel
         if (s.RouteSuspendedByManualOrder) Note("route-suspended", "Your own order paused the route for this ship. Resume continues it.", UiTokens.Warning, caption: true);
     }
 
+    /// <summary>DD-155: stance of the own armed ships. With warships among them the row shows theirs; merchants never chase and
+    /// only take the stances they know.</summary>
+    private void Stance(List<int> own)
+    {
+        var armed = ArmedShips(own);
+        if (armed.Count == 0) return;
+        var chases = armed.Any(id => DefOf(id).Sight > 0);
+        var stances = armed.Where(id => !chases || DefOf(id).Sight > 0)
+            .Select(id => ShipPursuitRules.StanceOf(Sim.State.Ships[id], DefOf(id))).Distinct().ToList();
+        UnitStance? stance = stances.Count == 1 ? stances[0] : null;
+        Rows.Take(chases ? "stance" : "stance-merchant", () => new StanceRow("ships", SetStance, chases)).Set(stance, Sel.KeyOf("unit_hold", "H"));
+        Log("Stance: " + StanceRow.NameOf(stance));
+    }
+
+    private void SetStance(UnitStance stance) =>
+        Actions.SetShipStance(ArmedShips(OwnShips()).Where(id => ShipPursuitRules.AllowsStance(DefOf(id), stance)).ToList(), stance);
+
+    private ShipDefinition DefOf(int shipId) => Sim.Content.GetShip(Sim.State.Ships[shipId].DefId);
+
+    /// <summary>Warships, and merchants with cannons aboard.</summary>
+    private List<int> ArmedShips(List<int> own) => own.Where(id => DefOf(id).Sight > 0 || Sim.State.Ships[id].MountedCannons > 0).ToList();
+
+    private OrderSpec AttackMoveOrder() => new("attack-move", "Attack move", "attack", () => AttackMoveRequested?.Invoke(), null,
+        new TooltipSpec("Attack move", "Warships sail to the target and fight every enemy ship on the way. A plain right click only sails.",
+            "Shift queues, Alt+right click patrols.", Sel.KeyOf("unit_attack_move", "V")), Hotkey: Sel.KeyOf("unit_attack_move", "V"));
+
     private void ShipOrders(ShipState s, ShipDefinition def)
     {
+        Stance([s.Id]);
         Head("orders-head", "Orders");
         var orders = new List<OrderSpec>();
         var id = s.Id;
         orders.Add(new OrderSpec("stop", "Stop", "stop", () => Actions.StopShips([id]), null,
             new TooltipSpec("Stop", "Cancels the orders. A route ship pauses its route.", null, Sel.KeyOf("unit_stop", "U")), Hotkey: Sel.KeyOf("unit_stop", "U")));
+        if (def.Sight > 0) orders.Add(AttackMoveOrder());
 
         var dockedOwn = Actions.DockedSettlement(id);
         var hasCargo = s.Cargo.Any(c => c.Resource is not null && c.Amount > 0);
@@ -502,7 +533,7 @@ public sealed partial class ShipPanel : SelectionPanel
             var load = s.Cargo.Sum(c => c.Amount);
             var route = s.TradeRouteId != 0 && Sim.State.TradeRoutes.TryGetValue(s.TradeRouteId, out var r) ? r.Name : "No route";
             var row = Rows.Take("ship:" + id, () => new OfferRow(null));
-            row.Set(s.Name, $"{GameText.Activity(s.Activity)}, {load} t aboard, {route}", s.SalePrice > 0 ? Tone.Warning : Tone.Neutral,
+            row.Set(s.Name, $"{GameText.Activity(s)}, {load} t aboard, {route}", s.SalePrice > 0 ? Tone.Warning : Tone.Neutral,
                 $"{s.Health} hp");
             var shipId = id;
             row.Clicked = e =>
@@ -511,15 +542,17 @@ public sealed partial class ShipPanel : SelectionPanel
                 else Selection.SelectShip(shipId);
             };
             row.Tip = new TooltipSpec(s.Name, "Click keeps only this ship, Shift+click removes it.");
-            Log($"{s.Name} {GameText.Activity(s.Activity)}");
+            Log($"{s.Name} {GameText.Activity(s)}");
         }
         if (ships.Count > 8) Note("multi-more", $"{ships.Count - 8} more ships", caption: true);
         if (own.Count == 0) return;
+        Stance(own);
         Head("orders-head", "Orders");
         var orders = new List<OrderSpec>
         {
             new("stop", "Stop all", "stop", () => Actions.StopShips(own), null, new TooltipSpec("Stop", "Cancels the orders of every selected ship.", null, Sel.KeyOf("unit_stop", "U")), Hotkey: Sel.KeyOf("unit_stop", "U")),
         };
+        if (own.Any(id => DefOf(id).Sight > 0)) orders.Add(AttackMoveOrder());
         if (own.Any(id => Sim.State.Ships[id].TradeRouteId != 0))
             orders.Add(new OrderSpec("unassign", "Leave routes", "close", () => { foreach (var id in own) Actions.UnassignShip(id); }, null,
                 new TooltipSpec("Leave routes", "Takes every selected ship off its trade route.")));

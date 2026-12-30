@@ -74,6 +74,14 @@ public sealed class UiActions
     public bool AttackShip(IReadOnlyList<int> shipIds, int targetShipId) =>
         shipIds.Count > 0 && Try(new AttackShipCommand(shipIds.ToArray(), targetShipId), Sfx.Order);
 
+    /// <summary>DD-155: sail there, warships fight hostile ships on the way.</summary>
+    public bool AttackMoveShips(IReadOnlyList<int> shipIds, Vector3 target, bool queue) =>
+        shipIds.Count > 0 && Try(new AttackMoveShipsCommand(shipIds.ToArray(), target.X, target.Z, queue), Sfx.Order);
+
+    /// <summary>DD-155: what the ships do about enemies on their own.</summary>
+    public bool SetShipStance(IReadOnlyList<int> shipIds, UnitStance stance) =>
+        shipIds.Count > 0 && Try(new SetShipStanceCommand(shipIds.ToArray(), stance), Sfx.Order);
+
     public bool PatrolShips(IReadOnlyList<int> shipIds, Vector3 target) =>
         shipIds.Count > 0 && Try(new PatrolShipCommand(shipIds.ToArray(), target.X, target.Z), Sfx.Order);
 

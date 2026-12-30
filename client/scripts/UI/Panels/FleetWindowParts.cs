@@ -161,8 +161,9 @@ public static class FleetText
         if (s.Activity is ShipActivity.Moving or ShipActivity.Docking)
         {
             var target = s.Orders.FirstOrDefault(o => o.IsDock) is { } dock ? GameText.HarbourName(sim, dock.TargetId) : null;
-            var text = target is null ? "Sailing" : $"Sailing to {target}";
-            return (text, Tone.Info, new TooltipSpec(text, route is null ? $"{name} follows your order." : $"{name} sails {route.Name}."));
+            var text = target is null ? GameText.Activity(s) : $"Sailing to {target}";
+            return (text, Tone.Info, new TooltipSpec(text, s.Orders.Count > 0 && s.Orders[0].IsAutomatic ? $"{name} acts on its own. Its stance decides how far it goes."
+                : route is null ? $"{name} follows your order." : $"{name} sails {route.Name}."));
         }
         return ("Idle at sea", Tone.Neutral, new TooltipSpec("Idle at sea", $"{name} has no orders and costs upkeep while it waits.", "Assign a route or give it an order."));
     }

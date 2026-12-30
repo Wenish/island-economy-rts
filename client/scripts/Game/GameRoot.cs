@@ -190,6 +190,7 @@ public sealed partial class GameRoot : Node3D
         if (UI.Panels.FleetWindowShots.Dir is not null) AddChild(new UI.Panels.FleetWindowShots());
         Hud.Minimap.OrderAtWorld += (world, shift, alt) => SelectTool.OrderAtWorld(world, shift, alt);
         Hud.UnitPanel.AttackMoveRequested += SelectTool.BeginAttackMove;
+        Hud.ShipPanel.AttackMoveRequested += SelectTool.BeginAttackMove;
 
         var controls = new MatchControls { Name = "MatchControls" };
         layer.AddChild(controls);
@@ -217,6 +218,7 @@ public sealed partial class GameRoot : Node3D
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
         else if (OS.GetCmdlineUserArgs().Contains("--selection-shots")) AddChild(new SelectionShots { Name = "SelectionShots" });
         else if (LaunchOptions.ShipShots != null && LaunchOptions.ArtLab != null) AddChild(new BattleShots { Name = "BattleShots" });
+        else if (LaunchOptions.UnitShots != null && LaunchOptions.Scenario == Simulation.Scenarios.ScenarioCatalog.BattleId) AddChild(new LandBattleShots { Name = "UnitShots" });
         else if (LaunchOptions.UnitShots != null) AddChild(new UnitShots { Name = "UnitShots" });
         else if (LaunchOptions.ShipShots != null) AddChild(new ShipShots { Name = "ShipShots" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });

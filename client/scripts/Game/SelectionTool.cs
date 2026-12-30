@@ -261,8 +261,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         var at = new Vector3(world.X, _heights.HeightAt(world.X, world.Z), world.Z);
         if (_attackMovePending)
         {
-            _attackMovePending = shift;
-            if (_actions.AttackMoveUnits(units, at, shift)) _markers.ShowAttackMarker(at);
+            AttackMoveTo(at, shift);
             return true;
         }
         var onLand = IsLand(at);
@@ -367,10 +366,19 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
 
     private void AttackMoveAt(Vector2 screen, bool queue)
     {
+        if (_camera.TerrainPoint(screen) is { } p && (IsLand(p) || OwnSelectedShips().Count == 0)) AttackMoveTo(p, queue);
+        else if (_camera.GroundPoint(screen, TerrainHeights.WaterLevel) is { } water) AttackMoveTo(water, queue);
+        else _attackMovePending = queue;
+    }
+
+    /// <summary>DD-155: with units and ships selected a land target is for the units and a water target for the ships.</summary>
+    private void AttackMoveTo(Vector3 at, bool queue)
+    {
         _attackMovePending = queue; // Shift keeps queueing attack-move waypoints
         var units = OwnSelectedUnits();
-        if (units.Count == 0 || _camera.TerrainPoint(screen) is not { } p) return;
-        if (_actions.AttackMoveUnits(units, p, queue)) _markers.ShowAttackMarker(p);
+        var ships = OwnSelectedShips();
+        var forUnits = units.Count > 0 && (ships.Count == 0 || IsLand(at));
+        if (forUnits ? _actions.AttackMoveUnits(units, at, queue) : _actions.AttackMoveShips(ships, at, queue)) _markers.ShowAttackMarker(at);
     }
 
     /// <summary>DD-062: RMB with an own market cart selected drives it to the clicked land tile.</summary>
@@ -761,15 +769,19 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>Arms attack move for the selected own units: the next left click picks the target (unit panel button, V).</summary>
+    /// <summary>Own selected ships that can fight: warships, and merchants with cannons aboard.</summary>
+    private List<int> OwnSelectedArmedShips() =>
+        OwnSelectedShips().Where(id => Sim.State.Ships[id] is var s && (s.MountedCannons > 0 || Sim.Content.GetShip(s.DefId).Sight > 0)).ToList();
+
+    /// <summary>Arms attack move for the selected own units and warships: the next left click picks the target (panel button, V).</summary>
     public void BeginAttackMove()
     {
-        if (OwnSelectedUnits().Count == 0) return;
+        if (OwnSelectedUnits().Count == 0 && OwnSelectedArmedShips().Count == 0) return;
         _attackMovePending = true;
         Info?.Invoke("Attack move: click the target. Esc cancels.");
     }
 
-    /// <summary>V attack-move (then click), U stop, H hold, O formation; Esc cancels a pending attack-move.</summary>
+    /// <summary>V attack-move (then click), U stop, H stand ground, O formation; Esc cancels a pending attack-move.</summary>
     private bool HandleUnitKey(InputEventKey key)
     {
         if (_attackMovePending && key.IsActionPressed("cancel"))
@@ -787,7 +799,8 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             _actions.StopShips(ships);
             return true;
         }
-        if (units.Count == 0) return false;
+        var armed = OwnSelectedArmedShips();
+        if (units.Count == 0 && armed.Count == 0) return false;
         if (key.IsActionPressed("unit_attack_move"))
         {
             BeginAttackMove();
@@ -797,8 +810,10 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         {
             _attackMovePending = false;
             _actions.HoldUnits(units);
+            if (_actions.StopShips(armed)) _actions.SetShipStance(armed, UnitStance.Hold);
             return true;
         }
+        if (units.Count == 0) return false;
         if (key.IsActionPressed("unit_formation"))
         {
             var next = Sim.State.Units[units[0]].Formation == UnitFormation.Block ? UnitFormation.Line : UnitFormation.Block;
