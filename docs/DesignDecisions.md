@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-144 – Papierrolle beim Öffnen der großen Karte
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Beim Öffnen der großen Karte mit M erklingt einmal Hörprobe 2 aus Runde 5 (`ui/map_open.ogg`). Die Lautstärke ist auf die übrigen Oberflächentöne abgestimmt. Beim Schließen bleibt die Karte stumm.
+- Grund: Das Rollen soll mit einem hellen Papierrascheln und einem leisen Luftzug hörbar sein, ohne den harten Einschlag der früheren Papierprobe.
+- Betrifft: GDD §26, §27.5, DD-135
+- Ergänzt: Für diesen Kartenton werden eigens erzeugte Klänge verwendet. Die übrigen Aufnahmen bleiben CC0.
+
 ### DD-143 – Kirche und Hochschule ersetzen kleinere Gebäude
 - Datum: 2026-12-30
 - Status: Gültig

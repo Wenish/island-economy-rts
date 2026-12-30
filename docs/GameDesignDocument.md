@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.94 |
+| Version | 0.95 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2886,7 +2886,9 @@ Die musikalische Ausrichtung soll langfristige Spielsitzungen ermöglichen, ohne
 
 Ein kurzer, weicher Impuls begleitet Warnungen. Beim Platzieren und Ausbauen von Gebäuden erklingt ein gedämpftes Holzklopfen (DD-141). Die Auswahl von Gebäuden, Schiffen und Truppen klingt wie ein sanft abgelegtes Buch und ist etwas leiser als der Bauton (DD-142).
 
-Alle Klänge sind CC0-Aufnahmen. Die Umgebung mischt sich nach dem Kameraausschnitt, Tageszeit und Wetter. Die Vogel-Schleife bleibt; der laute Einzelruf darin ist leiser und seltener, an der Küste kommen Möwen dazu (DD-140). Die Hafenumgebung enthält keine gepfiffene Melodie (DD-138). Einzelgeräusche werden beim Herauszoomen leiser, in der Pause verstummt die Arbeit. Zwischen Musikstücken liegen 1 bis 3 Minuten Pause. Die Lautstärke ist für Gesamt, Musik, Umgebung, Effekte und Oberfläche einstellbar.
+Beim Öffnen der großen Karte mit M hört man einmal das Entrollen der Karte mit hellem Papierrascheln und einem leisen Luftzug (DD-144). Der eigens erzeugte Kartenton gehört zu den Oberflächentönen. Beim Schließen bleibt die Karte stumm.
+
+Die übrigen Klänge stammen aus CC0-Aufnahmen. Die Umgebung mischt sich nach dem Kameraausschnitt, Tageszeit und Wetter. Die Vogel-Schleife bleibt; der laute Einzelruf darin ist leiser und seltener, an der Küste kommen Möwen dazu (DD-140). Die Hafenumgebung enthält keine gepfiffene Melodie (DD-138). Einzelgeräusche werden beim Herauszoomen leiser, in der Pause verstummt die Arbeit. Zwischen Musikstücken liegen 1 bis 3 Minuten Pause. Die Lautstärke ist für Gesamt, Musik, Umgebung, Effekte und Oberfläche einstellbar.
 
 ---
 
@@ -3918,4 +3920,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.91 | Ruhigere Vogelschleife und Möwen an der Küste (DD-140, §27.1, §27.5) |
 | 0.93 | Leiserer Auswahlton (DD-142, §27.5) |
 | 0.94 | Kirche ersetzt Kapelle, Hochschule ersetzt Schule (DD-143, §11.8) |
+| 0.95 | Papierrolle beim Öffnen der großen Karte (DD-144, §27.5) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

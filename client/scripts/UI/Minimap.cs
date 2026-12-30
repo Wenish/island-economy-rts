@@ -1007,6 +1007,7 @@ public sealed partial class LargeMapOverlay : Control
         if (!Visible) _dragging = false;
         else
         {
+            SoundFx.Play(Audio.SoundId.MapOpen);
             _pirateToggle.SetPressedNoSignal(AppSettings.ShowPirateZones);
             _fertilityToggle.SetPressedNoSignal(AppSettings.ShowFertility);
             _legendKey = int.MinValue;

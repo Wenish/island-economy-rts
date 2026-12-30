@@ -1077,7 +1077,9 @@ public sealed partial class SmokeTest : Node
         Check(card.MeasureHeight() < 140, $"card measures {card.MeasureHeight()} px before its first layout");
 
         _root.CameraRig.JumpTo(At(home));
+        var soundsBeforeMap = SoundFx.PlayCount;
         Hud.LargeMap.Toggle();
+        Check(SoundFx.PlayCount == soundsBeforeMap + 1, "opening the large map must request one sound");
         Check(Hud.LargeMap.IslandAt(Hud.LargeMap.PointOf(At(home))) == home, "large map does not find the home island");
         // Nothing on top may swallow the pointer (headless runs know no pointer position, only the hovered control).
         void Point(Control map, Vector2 at)
@@ -1091,7 +1093,9 @@ public sealed partial class SmokeTest : Node
         var sea = Enumerable.Range(0, Sim.Map.TileCount).Select(Sim.Map.PosOf).First(p => p.X % 10 == 5 && p.Y % 10 == 5
             && Enumerable.Range(-13, 27).All(dy => Enumerable.Range(-13, 27).All(dx => Sim.Map.GetIslandIndex(p.Offset(dx, dy)) < 0)));
         Check(Hud.LargeMap.IslandAt(Hud.LargeMap.PointOf(new Vector3(sea.X + 0.5f, 0, sea.Y + 0.5f))) is null, $"island at open sea {sea}");
+        var soundsBeforeClose = SoundFx.PlayCount;
         Hud.LargeMap.Toggle();
+        Check(SoundFx.PlayCount == soundsBeforeClose, "closing the large map must not repeat the opening cue");
         Point(Hud.Minimap, Hud.Minimap.Size / 2);
         Hud.IslandCard._Process(0);
         Check(!Hud.IslandCard.Visible, "card on the small minimap (DD-116)");

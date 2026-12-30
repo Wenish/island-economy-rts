@@ -1,6 +1,6 @@
 # Audio licenses
 
-Every audio file in this folder comes from a source released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The imported sound libraries use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 The license was checked on each source page on 2026-12-30. The files were trimmed, loudness-normalized and encoded as Ogg Vorbis.
 Freesound files were taken from the high-quality preview of each sound.
 
@@ -20,6 +20,7 @@ Freesound files were taken from the high-quality preview of each sound.
 | `ui/click_2.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_light_001.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/click_3.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_light_002.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/select.ogg` | Kenney (kenney.nl) | rpg-audio (bookPlace1.ogg, softened attack, filtered and attenuated) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
+| `ui/map_open.ogg` | Project mix | Map roll, quiet air and filtered paper rustle (round 5, mix 2) | Generated with OpenAI Sound | Generated for this project |
 | `ui/place.ogg` | Kenney (kenney.nl) | impactWood_light_000 + impactWood_heavy_001 + bong_001 (layered, filtered and pitch-adjusted) | https://kenney.nl/assets/impact-sounds and https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/reject.ogg` | Kenney (kenney.nl) | interface-sounds (error_006.ogg) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/coin.ogg` | Kenney (kenney.nl) | rpg-audio (handleCoins2.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |

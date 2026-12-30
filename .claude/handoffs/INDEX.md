@@ -119,3 +119,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-30 map-paper: New paper sounds with fixed light air
 - [done] 2026-12-30 service-substitutions: Match Anno 1602 public services.
 - [done] 2026-12-30 map-roll: Mix roll and soft paper detail
+- [done] 2026-12-30 map-open: Integrate chosen opening sound
