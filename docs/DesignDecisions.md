@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-147 – Black Pearl als Piratenname
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Piratenschiffe können bei der zufälligen Namensvergabe „Black Pearl“ heißen.
+- Betrifft: GDD §26.7
+- Ergänzt: DD-146
+
 ### DD-146 – Schiffsnamen aus zwei Wörtern
 - Datum: 2026-12-30
 - Status: Gültig

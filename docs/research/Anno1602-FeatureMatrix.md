@@ -269,7 +269,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Meldungen | Ereignis-Icons, Sprung zum Ort | `umgesetzt` | Hinweise und Ereignisliste (N) mit bis zu 100 Meldungen, Spielzeit und Sprung zum Ort. Offene Probleme stehen oben und zählen am Knopf, bis sie gelöst sind; Filter nach Priorität und Thema, „Show resolved“, Stummschalten pro Art, Detail mit Lösungsliste und der Lösung als Hauptknopf (O01). Neue Meldungen erscheinen oben rechts nach Priorität (siehe Neu im Rework) | DD-064, DD-087, `UI/Panels/EventLogWindow.cs`, `UI/Hud/Notifications.cs` |
 | Tempo | 1×, 2×, 4×, Pause; im Mehrspieler nur der Server | `umgesetzt` | Gleich | GDD §22.7 |
 | Speichern und Laden | Benennbare Stände, „Fortsetzen“ | `umgesetzt` | Speichern, 3 Autosaves, Fortsetzen, Laden | GDD §23 |
-| Umbenennen | Städte, Schiffe | `umgesetzt` | Städte, Schiffe und Marktwagen im Fenstertitel umbenennbar (1–32 Zeichen). Neue Schiffe erhalten je nach Rolle einen Namen aus zwei Wörtern. Mitspieler sehen den neuen Stadtnamen auch in den Insel-Infos | DD-064, DD-123, DD-146, `Commands/RenameCommands.cs`, `ShipNames.cs` |
+| Umbenennen | Städte, Schiffe | `umgesetzt` | Städte, Schiffe und Marktwagen im Fenstertitel umbenennbar (1–32 Zeichen). Neue Schiffe erhalten je nach Rolle einen Namen aus zwei Wörtern, Piraten mit etwas Glück „Black Pearl“. Mitspieler sehen den neuen Stadtnamen auch in den Insel-Infos | DD-064, DD-123, DD-146, DD-147, `Commands/RenameCommands.cs`, `ShipNames.cs` |
 
 ## 15. Mehrspieler
 

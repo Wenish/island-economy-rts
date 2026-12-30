@@ -128,10 +128,28 @@ public class RenameTests
                 Assert.Matches("^[A-Z][a-z]+ [A-Z][a-z]+$", ship.Name);
                 Assert.True(NameRules.Check(ship.Name, out _).Success);
                 Assert.True(names.Add(ship.Name), ship.Name);
+                if (ship.Name == "Black Pearl")
+                {
+                    Assert.Equal("pirate", role);
+                    continue;
+                }
                 var noun = ship.Name.Split(' ')[1];
                 if (!nouns.TryAdd(noun, role)) Assert.Equal(role, nouns[noun]);
             }
         }
+    }
+
+    [Fact]
+    public void PirateNames_IncludeBlackPearlOncePerFullPool()
+    {
+        var state = new GameState();
+        var def = Eco.WithRoads().Content.GetShip("pirate_ship");
+        for (var i = 0; i < 145; i++)
+            GameSimulation.CreateShip(state, def, -1, 0, 0, 0);
+
+        var names = state.Ships.Values.Select(s => s.Name).ToArray();
+        Assert.Equal(145, names.Distinct().Count());
+        Assert.Equal("Black Pearl", Assert.Single(names, n => n.EndsWith(" Pearl", StringComparison.Ordinal)));
     }
 
     [Fact]
