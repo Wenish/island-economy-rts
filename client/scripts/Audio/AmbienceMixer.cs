@@ -29,6 +29,21 @@ public sealed partial class AmbienceMixer : Node
     public float HarbourDistance { get; set; } = float.MaxValue;
     public int Residents { get; set; }
 
+    /// <summary>Current fade level of an ambience layer, 0 when that layer is silent.</summary>
+    public float LevelOf(SoundId id)
+    {
+        for (var i = 0; i < AmbienceMix.Layers.Length; i++)
+            if (AmbienceMix.Layers[i] == id) return _level[i];
+        return 0f;
+    }
+
+    public bool IsPlaying(SoundId id)
+    {
+        for (var i = 0; i < AmbienceMix.Layers.Length; i++)
+            if (AmbienceMix.Layers[i] == id) return _players[i].Playing;
+        return false;
+    }
+
     public void Initialize(AudioManager audio, SimDriver driver, CameraRig camera, Atmosphere air)
     {
         (_audio, _driver, _camera, _air) = (audio, driver, camera, air);

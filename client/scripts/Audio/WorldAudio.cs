@@ -42,6 +42,9 @@ public sealed partial class WorldAudio : Node3D
     /// <summary>The world audio of the running match, null while audio is off.</summary>
     public static WorldAudio? Active { get; private set; }
 
+    /// <summary>Ambience layers of this match, for the audio debug panel.</summary>
+    public AmbienceMixer Ambience => _ambience;
+
     private AudioManager _audio = null!;
     private SimDriver _driver = null!;
     private CameraRig _camera = null!;
@@ -106,13 +109,52 @@ public sealed partial class WorldAudio : Node3D
     /// <summary>Plays a one-shot at <paramref name="at"/> in the world, if it can be heard and a voice is free for it.</summary>
     public void Play(SoundId id, Vector3 at, float scale = 1f)
     {
-        if (!_limiter.Ready(id, _time)) return;
+        if (!_limiter.Ready(id, _time))
+        {
+            AudioDebug.Note(id, -1, "world", "cooldown", at.X, at.Z, true);
+            return;
+        }
+        if (Paused && WorldMix.Of(id).Work)
+        {
+            AudioDebug.Note(id, -1, "world", "paused", at.X, at.Z, true);
+            return;
+        }
         var gain = WorldMix.Gain(id, DistanceTo(at), _camera.Zoom, Paused, scale);
-        if (gain < WorldMix.Audible || _audio.Bank.Next(id) is not { } stream) return;
+        if (gain < WorldMix.Audible)
+        {
+            AudioDebug.Note(id, -1, "world", "inaudible", at.X, at.Z, true);
+            return;
+        }
+        if (_audio.Bank.Next(id) is not { } stream)
+        {
+            AudioDebug.Note(id, -1, "world", "missing", at.X, at.Z, true);
+            return;
+        }
         var pitch = WorldMix.Pitch(SoundBank.Pitch(id), Sim.State.Speed);
         var slot = _limiter.Acquire(id, _time, gain, stream.GetLength() / pitch);
-        if (slot < 0) return;
+        if (slot < 0)
+        {
+            AudioDebug.Note(id, -1, "world", "no voice", at.X, at.Z, true);
+            return;
+        }
+        var def = SoundCatalog.Get(id);
+        AudioDebug.Note(id, def.Variants > 1 ? _audio.Bank.LastIndex(id) : -1, "world", "played", at.X, at.Z, true);
         Start(slot, id, stream, at, scale, pitch, gain, 0);
+    }
+
+    /// <summary>Production loops that are audible right now.</summary>
+    public void CopyLoops(List<(SoundId Id, int Building, float Distance, float Gain)> into)
+    {
+        into.Clear();
+        for (var i = 0; i < _voices.Length; i++)
+        {
+            ref var v = ref _voices[i];
+            if (v.Loop == 0 || !_limiter.IsActive(i)) continue;
+            var id = _limiter.SoundAt(i);
+            var distance = DistanceTo(v.At);
+            var gain = WorldMix.Gain(id, distance, _camera.Zoom, Paused, v.Scale) * v.Fade;
+            into.Add((id, v.Loop, distance, gain));
+        }
     }
 
     private void Start(int slot, SoundId id, AudioStream stream, Vector3 at, float scale, float pitch, float gain, int loop)
@@ -292,7 +334,11 @@ public sealed partial class WorldAudio : Node3D
         {
             ref var c = ref _candidates[picks[p]];
             if (Looping(c.Building) || _limiter.Count(c.Id) >= WorldMix.Of(c.Id).Voices) continue;
-            if (_audio.Bank.Get(c.Id) is not { } stream) continue;
+            if (_audio.Bank.Get(c.Id) is not { } stream)
+            {
+                AudioDebug.Note(c.Id, -1, "world", "missing");
+                continue;
+            }
             var gain = WorldMix.Gain(c.Id, c.Distance, zoom, false);
             var slot = _limiter.Acquire(c.Id, _time, gain);
             if (slot < 0) continue;

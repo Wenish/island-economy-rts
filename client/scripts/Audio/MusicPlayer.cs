@@ -29,9 +29,32 @@ public sealed partial class MusicPlayer : Node
     private MusicMode? _mode;
     private Deck? _current;
     private SoundId? _lastGame;
+    private SoundId? _playing;
     private double _pause = -1;
     private double _duckLeft;
     private float _duck = 1f;
+
+    /// <summary>Track on the current deck, or null during the pause between match tracks.</summary>
+    public SoundId? Current => _playing;
+
+    /// <summary>Seconds left in the pause between match tracks, or -1 while a track plays.</summary>
+    public double PauseLeft => _pause;
+
+    public bool Ducking => _duckLeft > 0;
+
+    /// <summary>Deck that currently holds the track, 1 or 2, or 0 during a pause.</summary>
+    public int DeckIndex => _current is null ? 0 : Array.IndexOf(_decks, _current) + 1;
+
+    /// <summary>Playback position of the current track, 0 to 1.</summary>
+    public float Progress
+    {
+        get
+        {
+            if (_current?.Player.Stream is not { } stream) return 0f;
+            var length = stream.GetLength();
+            return length <= 0 ? 0f : (float)(_current.Player.GetPlaybackPosition() / length);
+        }
+    }
 
     public MusicPlayer(SoundBank bank) => _bank = bank;
 
@@ -88,7 +111,11 @@ public sealed partial class MusicPlayer : Node
     {
         if (_current is not null) _current.Target = 0f;
         _current = null;
-        if (_bank.Get(id) is not { } stream) return;
+        if (_bank.Get(id) is not { } stream)
+        {
+            AudioDebug.Note(id, -1, "music", "missing");
+            return;
+        }
         var deck = _decks[0].Gain <= _decks[1].Gain ? _decks[0] : _decks[1];
         deck.Player.Stop();
         deck.Player.Stream = stream;
@@ -97,6 +124,8 @@ public sealed partial class MusicPlayer : Node
         deck.Target = 1f;
         deck.Player.Play();
         _current = deck;
+        _playing = id;
+        AudioDebug.Note(id, -1, "music", "played");
     }
 
     private void OnFinished(Deck deck)
@@ -105,6 +134,7 @@ public sealed partial class MusicPlayer : Node
         deck.Gain = deck.Target = 0f;
         if (deck != _current) return;
         _current = null;
+        _playing = null;
         if (_mode == MusicMode.Menu) Start(SoundId.MenuMusic);
         else _pause = PauseMin + Random.Shared.NextDouble() * (PauseMax - PauseMin);
     }

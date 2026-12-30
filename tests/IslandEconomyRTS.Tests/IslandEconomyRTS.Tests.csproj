@@ -33,6 +33,8 @@
     <!-- Sound catalog, mixing and voice limiting (DD-135). -->
     <Compile Include="../../client/scripts/Audio/SoundCatalog.cs" Link="SoundCatalog.cs" />
     <Compile Include="../../client/scripts/Audio/WorldMix.cs" Link="WorldMix.cs" />
+    <Compile Include="../../client/scripts/Audio/AudioCue.cs" Link="AudioCue.cs" />
+    <Compile Include="../../client/scripts/Audio/AudioDebug.cs" Link="AudioDebug.cs" />
   </ItemGroup>
 
   <ItemGroup>

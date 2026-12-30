@@ -42,8 +42,14 @@ public sealed class SoundBank
     public AudioStream? Get(SoundId id, int variant = 0)
     {
         var streams = Streams(id);
-        return streams.Length == 0 ? null : streams[Math.Abs(variant) % streams.Length];
+        if (streams.Length == 0) return null;
+        var pick = Math.Abs(variant) % streams.Length;
+        _last[(int)id] = pick;
+        return streams[pick];
     }
+
+    /// <summary>Variant index last returned by <see cref="Next"/> or <see cref="Get"/>.</summary>
+    public int LastIndex(SoundId id) => _last[(int)id];
 
     /// <summary>Pitch scale for one start of <paramref name="id"/>.</summary>
     public static float Pitch(SoundId id)

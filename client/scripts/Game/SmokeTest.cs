@@ -272,6 +272,8 @@ public sealed partial class SmokeTest : Node
                 throw new InvalidOperationException($"audio: {id} misses {string.Join(", ", Audio.SoundCatalog.Get(id).Paths.Where(p => !ResourceLoader.Exists(p)))}");
         if (Audio.AudioManager.Instance is not { Enabled: false } || _root.WorldAudio is not null || Audio.WorldAudio.Active is not null)
             throw new InvalidOperationException("audio: automated runs must stay silent");
+        if (Audio.AudioDebug.Recording || Audio.AudioDebug.SoloActive)
+            throw new InvalidOperationException("audio: automated runs must not open the audio debug panel");
         GD.Print("SMOKE: sounds ok");
     }
 
