@@ -64,7 +64,8 @@ public sealed partial class MatchSetupScreen
     private NumberEdit _treasury = null!;
     private SettingRow _treasuryRow = null!;
     private SegmentedControl _speed = null!;
-    private SegmentedControl _victory = null!;
+    private Dropdown _victory = null!;
+    private KitLabel _victoryNote = null!;
     private Stepper _target = null!;
     private KitLabel _targetUnit = null!;
     private Dropdown _pirates = null!, _pirateReturns = null!, _natives = null!;
@@ -139,14 +140,29 @@ public sealed partial class MatchSetupScreen
         "Simulation speed for the whole match. In multiplayer everyone plays at the same speed.",
         JoinOr(Speeds.Select(s => $"{s}x").ToList()));
 
-    private TooltipSpec VictoryTip()
+    private TooltipSpec VictoryTip() => new("Victory mode",
+        string.Join("\n", Content.VictoryConditions.Select(v => $"{VictoryText.Name(v)}: {VictoryText.Description(v)}")),
+        "Default: Continuous. The winner's team wins too.");
+
+    private TooltipSpec TargetTip(VictoryConditionDefinition v)
     {
-        var skirmish = Content.VictoryConditions.FirstOrDefault(v => v.Type != VictoryType.None);
-        var tier = TierAdjective(skirmish?.TierId is { } t ? Content.FindTier(t)?.Name ?? t : "Settlers");
-        return new TooltipSpec("Victory mode",
-            $"Continuous: endless game without a winner. Economic skirmish: the first player whose settlements house the target number of {tier} residents wins. Everyone else is defeated.",
-            "Default: Continuous");
+        if (!v.HasTarget) return new TooltipSpec("Target", NoTargetText(v) + ".");
+        var (min, max, step) = VictoryText.TargetRange(v);
+        var body = $"The first player to reach this many {VictoryText.Unit(Content, v)} wins."
+            + (VictoryText.HasHigherTier(Content, v) ? " Residents of higher tiers count too." : "")
+            + (v.Type == VictoryType.Wealth ? " The target must be above the starting treasury." : "");
+        return new TooltipSpec("Target", body,
+            $"{VictoryText.Number(min)} to {VictoryText.Number(max)}, steps of {VictoryText.Number(step)}. Default: {VictoryText.Number(v.DefaultTarget)}");
     }
+
+    private static string NoTargetText(VictoryConditionDefinition v) =>
+        v.Type == VictoryType.Military ? "None, the last side standing wins" : "None, the game is endless";
+
+    /// <summary>DD-134: every condition with a short note; Military is off in a peaceful match.</summary>
+    private IEnumerable<DropdownItem> VictoryItems() => Content.VictoryConditions.Select(v =>
+        v.Type == VictoryType.Military && _peaceful.ButtonPressed
+            ? new DropdownItem(VictoryText.Name(v), "Not in peaceful mode", true)
+            : new DropdownItem(VictoryText.Name(v), VictoryText.Note(Content, v)));
 
     private static readonly TooltipSpec PiratesTip = new("Pirates",
         "Pirate crews build nests, raid ships and coastal buildings. Plague adds one crew and sends bigger fleets.",
@@ -182,10 +198,6 @@ public sealed partial class MatchSetupScreen
     internal static readonly TooltipSpec TeamTip = new("Team",
         "Players with the same team number are allies from the start. Give everyone a different number for a free-for-all.",
         $"Teams 1 to {ProceduralMaps.IslesMaxPlayers}");
-
-    internal static readonly TooltipSpec AiTip = new("AI difficulty",
-        "Only Medium plays in this version. Easy, Hard and Unbeatable are listed but cannot be picked yet.",
-        "Default: Medium");
 
     // ---- Building --------------------------------------------------------------------------------------
 
@@ -231,11 +243,17 @@ public sealed partial class MatchSetupScreen
         _speed = new SegmentedControl(speeds.Select(s => $"{s}x"), Math.Max(0, speeds.IndexOf(Content.Balance.DefaultGameSpeed)), 77);
         _speed.CustomMinimumSize = new Vector2(240, UiTokens.InputHeight);
         _speed.SelectionChanged += _ => Validate();
-        _victory = new SegmentedControl(Content.VictoryConditions.Select(VictoryShort), 0);
-        _victory.SelectionChanged += _ => SyncVictory();
-        _target = new Stepper(10, 5000, 140, 10, 140);
+        _peaceful = Ui.Toggle(PeacefulText(false), false, on => { _peaceful.Text = PeacefulText(on); SyncPirates(); SyncPeacefulVictory(); });
+        _victory = new Dropdown(VictoryItems(), 0);
+        _victory.ItemSelected += _ => SyncVictory();
+        _victoryNote = Ui.Paragraph("", TextStyle.Small, UiTokens.Text3);
+        _target = new Stepper(VictoryText.FallbackMin, VictoryText.FallbackMax, 140, VictoryText.FallbackStep, 180)
+        {
+            Format = n => n > 0 ? VictoryText.Number(n) : "",
+        };
         _target.ValueChanged += _ => Validate();
-        _targetUnit = Ui.Text("", TextStyle.Body, UiTokens.Text2);
+        _targetUnit = Ui.Text("", TextStyle.Body, UiTokens.Text2, ellipsis: true);
+        _targetUnit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _pirates = new Dropdown(
         [
             new DropdownItem("Off"), new DropdownItem("Normal"), new DropdownItem("Plague", "1 more crew, bigger fleets"),
@@ -247,7 +265,6 @@ public sealed partial class MatchSetupScreen
         _natives = new Dropdown(["Off", "Few", "Normal", "Many"], (int)NativeMode.Normal);
         _natives.ItemSelected += _ => Validate();
         _disasters = Ui.Toggle("Fire and plague", true, on => { _disasters.Text = DisastersText(on); Validate(); });
-        _peaceful = Ui.Toggle(PeacefulText(false), false, on => { _peaceful.Text = PeacefulText(on); SyncPirates(); Validate(); });
         if (IsLobbyMode)
         {
             _onDisconnect = new Dropdown([$"Pause up to {MatchConfig.DefaultDisconnectWaitSeconds} s", "Keep running"], 0);
@@ -267,15 +284,6 @@ public sealed partial class MatchSetupScreen
         1 => "Once",
         var n => $"Up to {n} times",
     };
-
-    private static string VictoryShort(VictoryConditionDefinition v) =>
-        v.Type == VictoryType.None ? "Continuous" : v.Name.Replace("Economic ", "", StringComparison.Ordinal);
-
-    private static string VictoryLong(VictoryConditionDefinition v) =>
-        v.Type == VictoryType.None ? "Continuous" : v.Name.Length > 1 ? v.Name[..1] + v.Name[1..].ToLowerInvariant() : v.Name;
-
-    /// <summary>"Settlers" to "Settler" for "140 Settler residents".</summary>
-    private static string TierAdjective(string tierName) => tierName.EndsWith('s') ? tierName[..^1] : tierName;
 
     private static string FirstUpper(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
@@ -404,9 +412,10 @@ public sealed partial class MatchSetupScreen
         AddRow(p, "Game speed", SpeedTip(), Ui.HBox(0, _speed, Ui.Spacer()), () => $"{Speeds[Math.Clamp(_speed.Selected, 0, Speeds.Count - 1)]}x",
             labelWidth, gap);
         sections.AddSection("Victory");
-        AddRow(p, "Mode", VictoryTip(), _victory, () => VictoryLong(SelectedVictory), labelWidth, gap);
-        AddRow(p, "Target", null, Ui.HBox(16, _target, _targetUnit), () => SelectedVictory.Type == VictoryType.None
-            ? "None, the game is endless" : $"{_target.Value.ToString("N0", En)} {_targetUnit.Text}", labelWidth, gap);
+        AddRow(p, "Mode", VictoryTip(), _victory, () => VictoryText.Name(SelectedVictory), labelWidth, gap);
+        p.AddChild(Ui.Pad(_victoryNote, labelWidth + 16 + gap, 0, 0, 0));
+        AddRow(p, "Target", null, Ui.HBox(16, _target, _targetUnit), () => SelectedVictory.HasTarget
+            ? VictoryText.Amount(Content, SelectedVictory, _target.Value) : NoTargetText(SelectedVictory), labelWidth, gap);
         sections.AddSection("World");
         AddRow(p, "Pirates", PiratesTip, _pirates, () => _peaceful.ButtonPressed ? "Off, the match is peaceful"
             : _pirates.Items[Math.Max(0, _pirates.Selected)].Text, labelWidth, gap);
@@ -563,14 +572,43 @@ public sealed partial class MatchSetupScreen
 
     private void SyncVictory()
     {
+        _victory.SetItems(VictoryItems());
         var v = SelectedVictory;
-        var hasTarget = v.Type != VictoryType.None;
+        var hasTarget = v.HasTarget;
+        _victoryNote.Text = VictoryText.Description(v);
+        _victory.TooltipText = new TooltipSpec(VictoryText.Name(v), VictoryText.Description(v)).PlainText;
         _target.Editable = hasTarget && !_settingsLocked;
-        if (hasTarget && v.DefaultTarget > 0 && !_syncing) _target.Value = v.DefaultTarget;
-        var skirmish = hasTarget ? v : Content.VictoryConditions.FirstOrDefault(x => x.Type != VictoryType.None);
-        var tier = TierAdjective(skirmish?.TierId is { } t ? Content.FindTier(t)?.Name ?? t : "");
-        _targetUnit.Text = tier.Length > 0 ? $"{tier} residents" : "residents";
+        _target.Field.Tip = TargetTip(v);
+        if (hasTarget)
+        {
+            var (min, max, step) = VictoryText.TargetRange(v);
+            _target.Step = step;
+            _target.Min = min;
+            _target.Max = max;
+            if (v.DefaultTarget > 0 && !_syncing) _target.Value = v.DefaultTarget;
+            _targetUnit.Text = VictoryText.Unit(Content, v);
+        }
+        else
+        {
+            _target.Min = 0;
+            _target.Max = 0;
+            _target.Value = 0;
+            _targetUnit.Text = NoTargetText(v);
+        }
         Ui.Tint(_targetUnit, hasTarget ? UiTokens.Text2 : UiTokens.Text3);
+        Validate();
+    }
+
+    /// <summary>DD-134: turning Peaceful on leaves Military for the Continuous Game.</summary>
+    private void SyncPeacefulVictory()
+    {
+        if (_peaceful.ButtonPressed && SelectedVictory.Type == VictoryType.Military)
+        {
+            _victory.Selected = Math.Max(0, Content.VictoryConditions.ToList().FindIndex(v => v.Type == VictoryType.None));
+            SyncVictory();
+            return;
+        }
+        _victory.SetItems(VictoryItems());
         Validate();
     }
 

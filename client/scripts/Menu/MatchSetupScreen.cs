@@ -357,7 +357,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             StartingTreasuryOverride = custom ? TreasuryValue : null,
             InitialSpeed = speeds[Math.Clamp(_speed.Selected, 0, speeds.Count - 1)],
             VictoryConditionId = victory.Id,
-            VictoryTargetOverride = victory.Type != VictoryType.None && _target.Value != victory.DefaultTarget ? _target.Value : null,
+            VictoryTargetOverride = victory.HasTarget && _target.Value != victory.DefaultTarget ? _target.Value : null,
             DisastersEnabled = _disasters.ButtonPressed,
             PeacefulMode = _peaceful.ButtonPressed,
             PirateMode = (PirateMode)Math.Clamp(_pirates.Selected, 0, 2),

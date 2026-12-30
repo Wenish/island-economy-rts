@@ -2,6 +2,8 @@ using System.Globalization;
 using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI.Kit;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.UI;
@@ -43,16 +45,19 @@ public sealed partial class MapCluster : VBoxContainer
         card.AddChild(col);
         _goal = Ui.VBox(4);
         _goal.MouseFilter = MouseFilterEnum.Ignore;
-        _goal.AddChild(Ui.Overline("Goal", true));
-        var goalRow = Ui.HBox(8);
-        goalRow.MouseFilter = MouseFilterEnum.Ignore;
-        _goalTitle = GoodsStock.Cut(Ui.Text("", TextStyle.BodyStrong));
-        _goalTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        goalRow.AddChild(_goalTitle);
+        // Progress next to the overline, so long goals like "1,000,000 coins" get the full width.
+        var goalHead = Ui.HBox(8);
+        goalHead.MouseFilter = MouseFilterEnum.Ignore;
+        var overline = Ui.Overline("Goal", true);
+        overline.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        goalHead.AddChild(overline);
         _goalValue = Ui.Text("", TextStyle.SmallStrong, UiTokens.Text2);
         _goalValue.AddThemeFontOverride("font", UiFonts.SemiBoldTabular);
-        goalRow.AddChild(_goalValue);
-        _goal.AddChild(goalRow);
+        goalHead.AddChild(_goalValue);
+        _goal.AddChild(goalHead);
+        _goalTitle = GoodsStock.Cut(Ui.Text("", TextStyle.BodyStrong));
+        _goalTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _goal.AddChild(_goalTitle);
         _goalBar = new ThinBar(0, UiTokens.Brass, 6);
         _goalBar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _goal.AddChild(_goalBar);
@@ -150,20 +155,10 @@ public sealed partial class MapCluster : VBoxContainer
         var sim = _hud.GameSim;
         var victory = sim.State.Victory;
         var condition = sim.Content.FindVictoryCondition(victory.ConditionId);
-        var hasGoal = victory.Target > 0 && condition is not null && condition.TierId is not null;
+        var hasGoal = !victory.Continued && condition is not null && condition.Type != VictoryType.None
+            && (!condition.HasTarget || victory.Target > 0);
         _goal.Visible = hasGoal;
-        if (hasGoal)
-        {
-            var tier = sim.Content.FindTier(condition!.TierId!)?.Name ?? condition.TierId!;
-            var own = victory.Progress.TryGetValue(_hud.LocalPlayer, out var p) ? p : 0;
-            _goalTitle.Text = $"{victory.Target:N0} {tier}";
-            _goalValue.Text = $"{own:N0} / {victory.Target:N0}";
-            _goalBar.Value = victory.Target > 0 ? Math.Min(1f, own / (float)victory.Target) : 0;
-            var leader = victory.Progress.Where(kv => kv.Key != _hud.LocalPlayer).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).FirstOrDefault();
-            var leaderName = sim.State.Players.TryGetValue(leader.Key, out var lp) ? lp.Name : null;
-            _goalTitle.Tip = new TooltipSpec("Goal", $"The first player with {victory.Target:N0} {tier} residents wins. You have {own:N0}." +
-                (leaderName is null ? "" : $" {leaderName} has {leader.Value:N0}."), null);
-        }
+        if (hasGoal) RefreshGoal(sim, condition!);
 
         var scores = ScoreRules.ComputeAll(sim);
         var ranked = sim.State.Players.Values.OrderByDescending(pl => scores[pl.Id].Total).ThenBy(pl => pl.Id).ToList();
@@ -176,6 +171,43 @@ public sealed partial class MapCluster : VBoxContainer
             _scoreRows[i].Set(i + 1, pl.Name, Palette.FromHex(pl.Color), s.Total, pl.Id == _hud.LocalPlayer,
                 new TooltipSpec(pl.Name, $"Buildings {s.Buildings:N0}, residents {s.Residents:N0}, goods produced {s.Goods:N0}, money {s.Money:N0}, settled area {s.Area:N0}, siege {s.Siege:N0}.", null));
         }
+    }
+
+    /// <summary>DD-134: own progress towards the target, or the opponents left in a Military match.</summary>
+    private void RefreshGoal(GameSimulation sim, VictoryConditionDefinition condition)
+    {
+        var victory = sim.State.Victory;
+        var me = _hud.LocalPlayer;
+        var watching = !sim.State.Players.ContainsKey(me);
+        var opponents = VictoryText.Opponents(sim, me);
+        var own = victory.Progress.GetValueOrDefault(me);
+        var title = VictoryText.Name(condition);
+        if (!condition.HasTarget)
+        {
+            var left = opponents.Where(p => !p.IsDefeated).ToList();
+            var noun = watching ? "player" : "opponent";
+            _goalTitle.Text = "Last side standing";
+            _goalValue.Text = $"{left.Count} {noun}{(left.Count == 1 ? "" : "s")} left";
+            _goalBar.Value = opponents.Count > 0 ? (opponents.Count - left.Count) / (float)opponents.Count : 0;
+            var names = left.Count > 0 ? $" Still in the match: {string.Join(", ", left.Select(p => p.Name))}." : "";
+            var conquests = watching ? "" : $" You conquered {VictoryText.Number(own)} settlement{(own == 1 ? "" : "s")}.";
+            _goalTitle.Tip = new TooltipSpec(title, VictoryText.Description(condition) + names + conquests);
+            return;
+        }
+
+        var leader = opponents.Where(p => !p.IsDefeated)
+            .OrderByDescending(p => victory.Progress.GetValueOrDefault(p.Id)).ThenBy(p => p.Id).FirstOrDefault();
+        var best = leader is null ? 0 : victory.Progress.GetValueOrDefault(leader.Id);
+        var shown = watching ? best : own;
+        var goal = VictoryText.Amount(sim.Content, condition, victory.Target);
+        _goalTitle.Text = goal;
+        _goalValue.Text = $"{VictoryText.Number(shown)} / {VictoryText.Number(victory.Target)}";
+        _goalBar.Value = Math.Clamp(shown / (float)victory.Target, 0f, 1f);
+        var higher = VictoryText.HasHigherTier(sim.Content, condition) ? " Residents of higher tiers count too." : "";
+        var mine = watching ? "" : $" You have {VictoryText.Number(own)}.";
+        var rival = leader is null ? "" : $" {leader.Name} has {VictoryText.Number(best)}.";
+        _goalTitle.Tip = new TooltipSpec(title, $"The first player with {goal} wins.{higher}{mine}{rival}");
+        _hud.WatchVictoryProgress();
     }
 
     /// <summary>Ranking row: rank, colour square, name, score. The own row is bold on a raised ground.</summary>

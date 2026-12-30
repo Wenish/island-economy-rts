@@ -340,7 +340,7 @@ public static class NotificationRules
     {
         SimEventType.BuildingCaughtFire or SimEventType.BuildingBurnedDown or SimEventType.PlagueOutbreak
             or SimEventType.PirateRaidWarning or SimEventType.PirateRaid
-            or SimEventType.SettlementLost or SimEventType.PlayerDefeated
+            or SimEventType.SettlementLost or SimEventType.PlayerDefeated or SimEventType.AiInvasionLaunched
             or SimEventType.NativeWarDeclared or SimEventType.PiratesHiredAgainstYou
             or SimEventType.BuildingAttacked or SimEventType.ShipAttacked
             or SimEventType.PirateShipPlundered => NotificationPriority.Urgent,

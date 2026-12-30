@@ -39,7 +39,7 @@ public static class Leaderboard
         var score = ScoreRules.ComputeAll(sim).GetValueOrDefault(playerId).Total;
         var v = sim.State.Victory;
         return new LeaderboardEntry(player.Name, score, sim.State.MapId, sim.State.Match.Seed,
-            SimTime.TicksToSeconds(v.IsEnded ? v.EndedTick : sim.State.Tick), v.IsEnded && v.WinnerPlayerId == playerId,
+            SimTime.TicksToSeconds(v.IsEnded ? v.EndedTick : sim.State.Tick), v.IsEnded && v.IsWinner(player),
             DateTime.Now.ToString("yyyy-MM-dd"));
     }
 

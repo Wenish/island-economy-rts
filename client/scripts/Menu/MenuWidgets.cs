@@ -567,16 +567,12 @@ public static class MenuText
             ? spec.Climate switch { ClimateMode.NorthSouth => "North / South", ClimateMode.Fair => "Fair", _ => "Random" }
             : null;
 
-    /// <summary>"Skirmish, 140 Settlers" or "Continuous".</summary>
+    /// <summary>"Wealth, 100,000 coins", "Military" or "Continuous".</summary>
     public static string Victory(ContentDatabase content, string? victoryId, int? targetOverride = null)
     {
         if (victoryId is null) return "Unknown";
         var v = content.FindVictoryCondition(victoryId);
-        if (v is null) return victoryId;
-        if (v.Type == VictoryType.None) return "Continuous";
-        var target = targetOverride ?? v.DefaultTarget;
-        var tier = v.TierId is { } t ? content.FindTier(t)?.Name ?? t : "residents";
-        return target > 0 ? $"Skirmish, {target:N0} {tier}" : "Skirmish";
+        return v is null ? victoryId : VictoryText.Summary(content, v, targetOverride);
     }
 
     /// <summary>"Standard (8,000 coins)".</summary>

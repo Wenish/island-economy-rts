@@ -9,7 +9,9 @@ using IslandEconomyRTS.Client.UI.Guide;
 using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Client.UI.Panels;
 using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.Game;
@@ -378,7 +380,10 @@ public sealed partial class MatchControls : Control
         var v = sim.State.Victory;
         var me = Driver.LocalPlayerId;
         var winnerId = previewWinner ?? v.WinnerPlayerId;
-        var won = !defeatOnly && winnerId == me && me != 0;
+        sim.State.Players.TryGetValue(winnerId, out var winner);
+        bool Wins(PlayerState p) => previewWinner is not null
+            ? winner is not null && VictoryText.SameSide(winner, p) : v.IsWinner(p);
+        var won = !defeatOnly && sim.State.Players.TryGetValue(me, out var self) && Wins(self);
         var spectator = Driver.IsSpectator;
         var host = Driver.IsAuthoritative;
         _game.Hud.Visible = false;
@@ -406,35 +411,46 @@ public sealed partial class MatchControls : Control
         col.AddChild(reason);
         col.AddChild(Ui.Gap(0, 28));
 
-        var tier = TierName();
+        var condition = sim.Content.FindVictoryCondition(v.ConditionId);
+        var type = condition?.Type ?? VictoryType.None;
+        var goalLabel = VictoryText.StatLabel(sim.Content, condition);
+        var scores = ScoreRules.ComputeAll(sim);
+        long Score(int id) => scores.TryGetValue(id, out var s) ? s.Total : 0;
         var focus = spectator ? winnerId : me;
         var stats = Ui.HBox(16);
-        stats.AddChild(Stat($"{v.Progress.GetValueOrDefault(focus):N0}", tier));
-        stats.AddChild(Stat($"{Residents(focus):N0}", "Residents"));
-        stats.AddChild(Stat($"{(sim.State.Players.TryGetValue(focus, out var fp) ? fp.Treasury : 0):N0}", "Coins"));
-        stats.AddChild(Stat($"{sim.State.Ships.Values.Count(s => s.OwnerId == focus):N0}", "Ships"));
+        stats.AddChild(Stat(VictoryText.Number(v.Progress.GetValueOrDefault(focus)), goalLabel));
+        // The goal value takes the first card; the others skip whatever it already shows.
+        var others = new List<(long Value, string Label)>();
+        if (type != VictoryType.Population) others.Add((Residents(focus), "Residents"));
+        if (type != VictoryType.Wealth)
+            others.Add((sim.State.Players.TryGetValue(focus, out var fp) ? fp.Treasury : 0, "Coins"));
+        others.Add((sim.State.Ships.Values.Count(s => s.OwnerId == focus), "Ships"));
+        others.Add((sim.State.Settlements.Values.Count(s => s.OwnerId == focus), "Settlements"));
+        foreach (var (value, label) in others.Take(3)) stats.AddChild(Stat(VictoryText.Number(value), label));
         col.AddChild(stats);
         col.AddChild(Ui.Gap(0, 28));
 
+        var scoreGoal = type == VictoryType.Score;
         var head = Ui.HBox(0);
         var overline = Ui.Overline("Final standings", true);
         overline.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(overline);
-        head.AddChild(HeaderCell(tier, 100));
-        head.AddChild(HeaderCell("Score", 152));
+        head.AddChild(HeaderCell(goalLabel, 100));
+        head.AddChild(HeaderCell(scoreGoal ? "Residents" : "Score", 152));
         col.AddChild(head);
         col.AddChild(Ui.Gap(0, 8));
-        var scores = ScoreRules.ComputeAll(sim);
         var ranked = sim.State.Players.Values
-            .OrderByDescending(p => v.Progress.GetValueOrDefault(p.Id))
-            .ThenByDescending(p => scores.TryGetValue(p.Id, out var s) ? s.Total : 0)
+            .OrderByDescending(p => !defeatOnly && Wins(p))
+            .ThenByDescending(p => !defeatOnly && p.Id == winnerId)
+            .ThenByDescending(p => v.Progress.GetValueOrDefault(p.Id))
+            .ThenByDescending(p => Score(p.Id))
             .ThenBy(p => p.Id).ToList();
         var rows = new ScrollRegion(4) { CustomMinimumSize = new Vector2(0, Math.Min(ranked.Count, 5) * 44) };
         for (var i = 0; i < ranked.Count; i++)
         {
             var p = ranked[i];
             rows.Content.AddChild(StandingRow(i + 1, p.Name, Palette.FromHex(p.Color), v.Progress.GetValueOrDefault(p.Id),
-                scores.TryGetValue(p.Id, out var s) ? s.Total : 0, p.Id == me, p.IsDefeated && p.Id != winnerId));
+                scoreGoal ? Residents(p.Id) : Score(p.Id), p.Id == me, p.IsDefeated && !Wins(p)));
         }
         col.AddChild(rows);
         col.AddChild(Ui.Gap(0, 28));
@@ -476,18 +492,18 @@ public sealed partial class MatchControls : Control
         var sim = Driver.Sim;
         var v = sim.State.Victory;
         var after = Clock(v.EndedTick > 0 ? v.EndedTick : sim.CurrentTick);
-        if (defeatOnly) return $"You lost every settlement, ship and unit after {after}.";
+        var condition = sim.Content.FindVictoryCondition(v.ConditionId);
+        if (defeatOnly)
+            return condition?.Type == VictoryType.Military
+                ? $"You lost your last settlement after {after}." : $"You lost every settlement, ship and unit after {after}.";
         var winner = sim.State.Players.TryGetValue(winnerId, out var w) ? w.Name : "Nobody";
-        var byGoal = v.Target > 0 && (v.Progress.GetValueOrDefault(winnerId) >= v.Target || !v.IsEnded);
-        if (won) return byGoal ? $"You reached {v.Target:N0} {TierName()} first, after {after}." : $"You outlasted every rival, after {after}.";
-        return byGoal ? $"{winner} reached {v.Target:N0} {TierName()} first, after {after}." : $"{winner} outlasted every rival, after {after}.";
-    }
-
-    private string TierName()
-    {
-        var sim = Driver.Sim;
-        var tierId = sim.Content.FindVictoryCondition(sim.State.Victory.ConditionId)?.TierId ?? "settlers";
-        return sim.Content.FindTier(tierId)?.Name ?? "Settlers";
+        var byGoal = condition is { HasTarget: true } && v.Target > 0 && (v.Progress.GetValueOrDefault(winnerId) >= v.Target || !v.IsEnded);
+        var team = w is not null && sim.State.Players.Values.Any(p => p.Id != w.Id && VictoryText.SameSide(w, p));
+        var who = won && winnerId == Driver.LocalPlayerId ? "You" : winner;
+        if (team && !byGoal) who = won ? "Your team" : $"Team {w!.Team}";
+        var line = $"{VictoryText.Achievement(sim.Content, condition, who, v.Target, byGoal)}, after {after}.";
+        if (team && byGoal) line += won ? " Your team wins." : $" Team {w!.Team} wins.";
+        return line;
     }
 
     private int Residents(int playerId)

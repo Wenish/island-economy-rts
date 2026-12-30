@@ -38,7 +38,7 @@ public sealed partial class MatchSetupScreen
     private string _tableSignature = "";
 
     // Column widths (frame 08, row 908 wide): number, colour, player (flexible), type, team, AI, ping, status, menu.
-    private const int ColNumber = 48, ColColor = 68, ColPlayer = 220, ColType = 132, ColTeam = 92, ColAi = 132, ColPing = 60, ColStatus = 88, ColMenu = 32;
+    private const int ColNumber = 48, ColColor = 68, ColPlayer = 220, ColType = 132, ColTeam = 92, ColAi = 150, ColPing = 60, ColStatus = 88, ColMenu = 32;
     private const int RowHeight = 48;
     /// <summary>The singleplayer list grows to 5 rows while there is room and always keeps 2 (1280 x 720).</summary>
     private const int VisibleRowsSingleplayer = 5, MinRowsSingleplayer = 2;
@@ -169,7 +169,7 @@ public sealed partial class MatchSetupScreen
         _tableHeader.AddChild(Cell(ColPlayer, H("Player"), expand: true));
         _tableHeader.AddChild(Cell(ColType, H("Type")));
         _tableHeader.AddChild(Cell(ColTeam, H("Team")));
-        var ai = Ui.HBox(8, H("AI"), new InfoDot(AiTip) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        var ai = Ui.HBox(8, H("AI"), new InfoDot(DifficultyTip()) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
         _tableHeader.AddChild(Cell(ColAi, ai));
         if (IsLobbyMode)
         {
@@ -366,18 +366,24 @@ public sealed partial class MatchSetupScreen
         else team = Ui.Text(s.Team.ToString(CultureInfo.InvariantCulture), TextStyle.Secondary, UiTokens.Text2);
         row.AddChild(Cell(ColTeam, team));
 
-        // AI level (levels that do not play yet stay listed, disabled, "Later")
+        // AI level (DD-133); a level that is not implemented stays listed, disabled, "Later".
         Control? ai = null;
         if (s.Kind == SlotKind.Ai)
         {
+            var level = _difficulties[Math.Clamp(s.Difficulty, 0, _difficulties.Count - 1)];
             if (canEdit)
             {
                 var dd = new Dropdown(_difficulties.Select(d => new DropdownItem(ShortDifficulty(d.Name), d.Implemented ? null : "Later", !d.Implemented)),
-                    s.Difficulty) { CustomMinimumSize = new Vector2(116, 36) };
-                dd.ItemSelected += i => { s.Difficulty = i; Validate(); };
+                    s.Difficulty) { CustomMinimumSize = new Vector2(138, 36), TooltipText = DifficultyText(level) };
+                dd.ItemSelected += i => { s.Difficulty = i; dd.TooltipText = DifficultyText(_difficulties[i]); Validate(); };
                 ai = dd;
             }
-            else ai = Ui.Text(ShortDifficulty(_difficulties[Math.Clamp(s.Difficulty, 0, _difficulties.Count - 1)].Name), TextStyle.Secondary, UiTokens.Text2);
+            else
+            {
+                ai = Ui.Text(ShortDifficulty(level.Name), TextStyle.Secondary, UiTokens.Text2);
+                ai.TooltipText = DifficultyText(level);
+                ai.MouseFilter = MouseFilterEnum.Pass;
+            }
         }
         row.AddChild(Cell(ColAi, ai));
 
@@ -415,6 +421,13 @@ public sealed partial class MatchSetupScreen
         row.AddChild(Cell(ColMenu + 8, actions is null ? null : MenuParts.RowMenu("More actions", actions)));
         return panel;
     }
+
+    private static string DifficultyText(IslandEconomyRTS.Simulation.AiDifficultyChoice d) =>
+        string.IsNullOrEmpty(d.Note ?? d.Description) ? "" : new TooltipSpec(ShortDifficulty(d.Name), d.Note ?? d.Description).PlainText;
+
+    private TooltipSpec DifficultyTip() => new("AI difficulty",
+        string.Join("\n", _difficulties.Where(d => d.Implemented && d.Description.Length > 0).Select(d => $"{ShortDifficulty(d.Name)}: {d.Description}")),
+        "Default: " + ShortDifficulty(_difficulties[DefaultDifficulty].Name));
 
     private static string ShortDifficulty(string name)
     {

@@ -52,7 +52,7 @@ public sealed partial class Hud
         if (e.Tick <= _startTick && _reportedAtStart.Contains((e.Type, e.EntityId))) return;
         if (e.Type == SimEventType.PlayerDefeated && e.PlayerId != Player)
         {
-            if (Sim.State.Players.TryGetValue(e.PlayerId, out var loser)) Report(e, $"{loser.Name} has been defeated", Palette.UiGood, "No settlement, ship or land unit left");
+            if (Sim.State.Players.TryGetValue(e.PlayerId, out var loser)) Report(e, $"{loser.Name} has been defeated", Palette.UiGood, DefeatText());
             return;
         }
         if (e.Type == SimEventType.MatchContinued)
@@ -84,8 +84,20 @@ public sealed partial class Hud
                     x => x.Fixes = [new EventFix("Take it back", "Land soldiers next to the Trading Post and hold the ground until it turns.")]);
                 SoundFx.Play(Sfx.Reject);
                 break;
+            case SimEventType.AiInvasionLaunched:
+                Report(e, $"{PlayerName((int)e.Value)} is invading {e.Message ?? "your settlement"}", Palette.UiBad,
+                    "Enemy troops are on their way to your Trading Post", x =>
+                    {
+                        x.Explanation = "Enemy soldiers capture a Trading Post when they hold the ground around it. Towers, castles and your own soldiers nearby stop them.";
+                        x.Fixes = [
+                            new EventFix("Defend the Trading Post", "Send soldiers next to the Trading Post before the attackers arrive.", "Go to Trading Post", JumpAction(x.Location)),
+                            new EventFix("Intercept the transport", "Warships can sink a troop transport at sea together with the soldiers aboard."),
+                        ];
+                    });
+                SoundFx.Play(Sfx.Reject);
+                break;
             case SimEventType.PlayerDefeated:
-                Report(e, "You have been defeated", Palette.UiBad, "No settlement, ship or land unit left");
+                Report(e, "You have been defeated", Palette.UiBad, DefeatText());
                 break;
             case SimEventType.CommandRejected:
                 Toast(GameText.Rejection(e.Reason, e.Message), Palette.UiBad);
@@ -135,7 +147,9 @@ public sealed partial class Hud
             case SimEventType.MatchEnded:
             {
                 var winner = Sim.State.Players.TryGetValue(e.EntityId, out var w) ? w.Name : null;
-                Report(e, winner is null ? "The match has ended" : e.EntityId == Player ? "You won the match" : $"{winner} won the match",
+                var teamWon = e.EntityId != Player && Sim.State.Players.TryGetValue(Player, out var self) && Sim.State.Victory.IsWinner(self);
+                Report(e, winner is null ? "The match has ended" : e.EntityId == Player ? "You won the match"
+                    : teamWon ? "Your team won the match" : $"{winner} won the match",
                     Palette.UiText, Sim.State.Victory.EndReason);
                 break;
             }
@@ -401,6 +415,53 @@ public sealed partial class Hud
     }
 
     // ---------------------------------------------------------------- special reports
+
+    private string DefeatText() =>
+        !Sim.State.Victory.Continued && Sim.Content.FindVictoryCondition(Sim.State.Victory.ConditionId)?.Type == VictoryType.Military
+            ? "No settlement left" : "No settlement, ship or land unit left";
+
+    /// <summary>Highest victory warning already given per opponent.</summary>
+    private readonly Dictionary<int, int> _victoryWarnings = [];
+
+    /// <summary>DD-134: warns once when an opponent reaches 75 % and 90 % of the victory target. Derived from the
+    /// progress the simulation keeps; called with the goal card's refresh.</summary>
+    internal void WatchVictoryProgress()
+    {
+        var victory = Sim.State.Victory;
+        if (!Notifications.IsInsideTree() || victory.HasResult || victory.Target <= 0) return;
+        if (Sim.Content.FindVictoryCondition(victory.ConditionId) is not { HasTarget: true } condition) return;
+        if (!Sim.State.Players.TryGetValue(Player, out var me) || me.IsDefeated) return;
+        foreach (var rival in VictoryText.Opponents(Sim, Player))
+        {
+            if (rival.IsDefeated) continue;
+            var progress = victory.Progress.GetValueOrDefault(rival.Id);
+            var level = VictoryText.WarningLevel(progress, victory.Target);
+            if (level <= _victoryWarnings.GetValueOrDefault(rival.Id)) continue;
+            _victoryWarnings[rival.Id] = level;
+            ReportVictoryWarning(rival, condition, progress, victory.Target, level);
+        }
+    }
+
+    private void ReportVictoryWarning(PlayerState rival, VictoryConditionDefinition condition, int progress, int target, int level)
+    {
+        const string kind = "victory:rival";
+        var title = $"{rival.Name} reached {level} % of the goal";
+        var detail = $"{VictoryText.Number(progress)} of {VictoryText.Amount(Sim.Content, condition, target)}";
+        var home = Sim.State.Settlements.Values.Where(s => s.OwnerId == rival.Id).OrderBy(s => s.Id).FirstOrDefault();
+        var place = home is null ? null : BuildingCenter(home.TradingPostBuildingId);
+        var color = level >= 90 ? Palette.UiBad : WarnColor;
+        if (!EventLog.IsMuted(kind))
+            Notifications.Push(new Notice(NotificationPriority.Warning, title, detail, NotificationStack.Clock(Sim.CurrentTick),
+                place, place is null ? null : "Show on map", Key: $"victory:{rival.Id}:{level}"));
+        EventLog.Add(new EventLog.Entry
+        {
+            GameSeconds = (long)SimTime.TicksToSeconds(Sim.CurrentTick), Text = title, Color = color, Location = place,
+            Detail = detail, Kind = kind, KindLabel = "goal warnings", Priority = NotificationPriority.Warning,
+            Topic = EventTopic.Other, Icon = "score", Link = place is null ? null : "Show on map",
+            Explanation = $"The first player with {VictoryText.Amount(Sim.Content, condition, target)} wins the match. "
+                + $"You have {VictoryText.Number(Sim.State.Victory.Progress.GetValueOrDefault(Player))}.",
+        });
+    }
 
     private void ReportRouteWarning(SimEvent e, TradeRouteState route, RouteWarning warning)
     {
@@ -733,7 +794,7 @@ public sealed partial class Hud
     private static EventTopic TopicOf(SimEventType t) => t switch
     {
         SimEventType.UnitTrained or SimEventType.UnitKilled or SimEventType.UnitAttacked or SimEventType.EmbarkShipFull
-            or SimEventType.SettlementConquered or SimEventType.SettlementLost or SimEventType.PlayerDefeated
+            or SimEventType.SettlementConquered or SimEventType.SettlementLost or SimEventType.PlayerDefeated or SimEventType.AiInvasionLaunched
             or SimEventType.BuildingAttacked or SimEventType.BuildingDestroyed or SimEventType.BuildingRepaired
             or SimEventType.ShipDestroyed or SimEventType.ShipAttacked or SimEventType.TriumphalArchUnlocked
             or >= SimEventType.PirateWaveArrived and <= SimEventType.PirateNoNestSite => EventTopic.Military,
@@ -762,7 +823,7 @@ public sealed partial class Hud
         >= SimEventType.PirateWaveArrived and <= SimEventType.PirateNoNestSite => "pirates",
         SimEventType.UnitTrained or SimEventType.UnitKilled or SimEventType.BuildingAttacked or SimEventType.BuildingDestroyed
             or SimEventType.SettlementConquered or SimEventType.SettlementLost or SimEventType.PlayerDefeated
-            or SimEventType.TriumphalArchUnlocked or SimEventType.BuildingRepaired => "attack",
+            or SimEventType.TriumphalArchUnlocked or SimEventType.BuildingRepaired or SimEventType.AiInvasionLaunched => "attack",
         SimEventType.MatchEnded or SimEventType.MatchContinued => "score",
         _ => p == NotificationPriority.Info ? "info" : "warning",
     };
@@ -786,6 +847,7 @@ public sealed partial class Hud
         SimEventType.ResidentsEmigrated => "emigration warnings",
         >= SimEventType.PirateWaveArrived and <= SimEventType.PirateNoNestSite => "pirate news",
         SimEventType.UnitTrained => "unit news",
+        SimEventType.AiInvasionLaunched => "invasion warnings",
         SimEventType.SettlementTradeExecuted or SimEventType.TradeExecuted => "trade news",
         SimEventType.ShipBuilt or SimEventType.ShipRepaired or SimEventType.ShipSold => "ship news",
         _ => "messages like this",
@@ -797,7 +859,7 @@ public sealed partial class Hud
         switch (e.Type)
         {
             case SimEventType.SettlementFounded or SimEventType.SettlementTradeExecuted or SimEventType.SettlementConquered
-                or SimEventType.SettlementLost or SimEventType.PirateRaidWarning or SimEventType.PirateRaid or SimEventType.PirateRaidAborted:
+                or SimEventType.SettlementLost or SimEventType.AiInvasionLaunched or SimEventType.PirateRaidWarning or SimEventType.PirateRaid or SimEventType.PirateRaidAborted:
                 return "Go to Trading Post";
             case SimEventType.ShipBuilt or SimEventType.ShipRepaired or SimEventType.ShipSold or SimEventType.EmbarkShipFull
                 or SimEventType.PirateShipPlundered or SimEventType.PirateShipSurrendered:
@@ -821,6 +883,9 @@ public sealed partial class Hud
             SimEventType.PlagueOutbreak => () => OwnBuilding(id) is not { } b || !PlagueRules.IsInfected(b),
             SimEventType.ResidentsEmigrated => () => !Sim.State.Buildings.TryGetValue(id, out var b) || (b.Residence?.UnhappyTicks ?? 0) == 0,
             SimEventType.PirateRaidWarning or SimEventType.PirateRaid => () => Sim.CurrentTick - start > SimTime.SecondsToTicks(120),
+            SimEventType.AiInvasionLaunched => () => OwnBuilding(id) is null
+                || !Sim.State.Diplomacy.TryGetValue(DiplomacyRules.PairKey(Player, (int)e.Value), out var war) || war.Status != DiplomaticStatus.War
+                || Sim.CurrentTick - start > SimTime.SecondsToTicks(240),
             SimEventType.SettlementLost or SimEventType.PiratesHiredAgainstYou or SimEventType.NativeWarDeclared
                 => () => Sim.CurrentTick - start > SimTime.SecondsToTicks(180),
             _ => null,

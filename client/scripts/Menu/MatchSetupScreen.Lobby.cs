@@ -786,7 +786,17 @@ public sealed partial class MatchSetupScreen
             SyncVictory();
             SyncSharedLabel();
             var v = SelectedVictory;
-            _target.Value = c.VictoryTargetOverride ?? (v.DefaultTarget > 0 ? v.DefaultTarget : _target.Value);
+            if (v.HasTarget)
+            {
+                var target = c.VictoryTargetOverride ?? v.DefaultTarget;
+                // Saves and hosts may carry a target outside the stepper's fallback range.
+                if (!v.HasTargetRange && target > 0)
+                {
+                    _target.Min = Math.Min(_target.Min, target);
+                    _target.Max = Math.Max(_target.Max, target);
+                }
+                _target.Value = target;
+            }
         }
         finally
         {
