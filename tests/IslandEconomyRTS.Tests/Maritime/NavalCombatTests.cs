@@ -158,7 +158,7 @@ public sealed class NavalCombatTests
         var a1 = GameSimulation.CreateShip(alliedSim.State, warshipDef, 1, 5.5, 5.5, 0);
         var a2 = GameSimulation.CreateShip(alliedSim.State, warshipDef, 2, 8.5, 5.5, 0);
         a1.MountedCannons = 8;
-        alliedSim.Tick();
+        alliedSim.RunTicks(40);
         Assert.Equal(warshipDef.MaxHealth, a2.Health);
 
         var hostileSim = CreateTwoPlayerSim(team1: 1, team2: 2);
@@ -168,6 +168,8 @@ public sealed class NavalCombatTests
         h1.MountedCannons = 8; // 8 * 4 = 32 damage per broadside
 
         hostileSim.Tick();
+        Assert.Equal(100, h2.Health); // the balls are in the air
+        Sea.RunUntil(hostileSim, () => hostileSim.State.Cannonballs.Count == 0, 40);
         Assert.Equal(100 - 32, h2.Health);
         Assert.True(h1.AttackCooldownTicks > 0);
 
@@ -240,7 +242,7 @@ public sealed class NavalCombatTests
         human.MountedCannons = 8;
         ai.MountedCannons = 2;
 
-        sim.Tick();
+        Sea.FireAndLand(sim);
         Assert.True(ai.Health < sim.Content.GetShip("small_trading_ship").MaxHealth);
         Assert.True(human.Health < warshipDef.MaxHealth);
 

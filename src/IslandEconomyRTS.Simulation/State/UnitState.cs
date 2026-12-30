@@ -70,6 +70,9 @@ public sealed class UnitState
     public double X { get; set; }
     public double Y { get; set; }
     public double Rotation { get; set; }
+    /// <summary>DD-156: walking speed of the last step in tiles/s along <see cref="Rotation"/>, 0 while standing. Cannons lead by it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double Speed { get; set; }
     public int Health { get; set; }
     public UnitFormation Formation { get; set; }
     public UnitStance Stance { get; set; }

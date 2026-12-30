@@ -103,8 +103,9 @@ public static class SaveGameSerializer
     /// <c>BuildingState.FireCartWorkTicks</c> (older saves: no cart is at work, DD-129).
     /// 21: stances Defensive and Passive, unit order kind Return, post, last attacker and ignored target of units (DD-154, native
     /// warriors of older saves become defensive); ship order kinds AttackMove, Pursue and ReturnToPost, stance, post and last
-    /// attacker of ships (DD-155, older saves: the default stance of the ship type).</summary>
-    public const int CurrentFormatVersion = 21;
+    /// attacker of ships (DD-155, older saves: the default stance of the ship type).
+    /// 22: cannonballs in the air and walking speed of units (DD-156, older saves have no balls in the air).</summary>
+    public const int CurrentFormatVersion = 22;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then

@@ -95,6 +95,9 @@ public sealed class GameState
     /// <summary>DD-071: land units keyed by entity id. Saves without the field load with none.</summary>
     public SortedIdMap<UnitState> Units { get; set; } = new();
 
+    /// <summary>DD-156: cannonballs in the air keyed by entity id. Saves without the field load with none.</summary>
+    public SortedIdMap<CannonballState> Cannonballs { get; set; } = new();
+
     /// <summary>The grid changed since the logistics system last re-synchronised carts and jobs (set by
     /// <see cref="World.GridIndex"/>, cleared by the logistics system). Saved so a game saved between a grid change
     /// and the next tick (paused game, scenario setup) resynchronises after loading exactly like the original.</summary>

@@ -422,11 +422,30 @@ public sealed record UnitDefinition
     /// <summary>Damage multiplier against ships (only when <see cref="CanAttackShips"/>).</summary>
     public double VsShip { get; init; } = 1.0;
     public bool CanAttackShips { get; init; }
+    /// <summary>DD-156: fires cannonballs that do their damage where they land; other units hit at once.</summary>
+    public bool FiresCannonballs { get; init; }
     /// <summary>DD-083: "natives" = a faction unit (units.json factionUnits); castles never train it.</summary>
     public string? FactionOnly { get; init; }
     public required string VisualId { get; init; }
 
     public double MultiplierAgainstUnit(string unitDefId) => VsUnitType.TryGetValue(unitDefId, out var m) ? m : VsUnits;
+}
+
+/// <summary>DD-156: cannonballs of units, ships and towers.</summary>
+public sealed record CannonballDefinition
+{
+    /// <summary>Flight speed in tiles per second.</summary>
+    public double Speed { get; init; } = 10;
+    public double MinFlightSeconds { get; init; } = 0.25;
+    /// <summary>Hostile units and ships whose edge is within this distance (tiles) of the impact are hit.</summary>
+    public double SplashRadius { get; init; } = 0.5;
+    /// <summary>Full damage up to this distance, then falling evenly to <see cref="EdgeDamageFraction"/> at the splash radius.</summary>
+    public double FullDamageRadius { get; init; } = 0.1;
+    public double EdgeDamageFraction { get; init; } = 0.15;
+    /// <summary>The outer balls of a broadside land this far (tiles) to the sides of the target point.</summary>
+    public double BroadsideSpread { get; init; } = 0.35;
+    /// <summary>A broadside has one ball per two cannons, at most this many. They share its damage.</summary>
+    public int MaxBroadsideBalls { get; init; } = 4;
 }
 
 /// <summary>DD-071/DD-074: units.json, shared land unit tuning plus the unit types.</summary>
@@ -456,6 +475,7 @@ public sealed record MilitaryDefinition
     public double IdleChaseDistance { get; init; } = 8;
     /// <summary>Share of a ship broadside's damage that hits a land unit.</summary>
     public double ShipVsUnitMultiplier { get; init; } = 0.5;
+    public CannonballDefinition Cannonball { get; init; } = new();
     /// <summary>DD-073 capture: attacking units within this distance (tiles) of a Trading Post's footprint count.</summary>
     public double CaptureRadius { get; init; } = 4;
     /// <summary>Capture points per second for the first unit, each further unit adds <see cref="CaptureRatePerExtraUnit"/>,

@@ -114,7 +114,7 @@ public class LandCombatTests
         Sea.Ok(sim, 2, new HoldUnitsCommand([near.Id, attacker.Id]));
         attacker.LastHitOwnerId = 1;
         attacker.LastHitTick = 1;
-        sim.Tick();
+        Sea.FireAndLand(sim);
         Assert.Equal(100, near.Health);
         Assert.Equal(100 - 16, attacker.Health);
     }
@@ -141,7 +141,7 @@ public class LandCombatTests
         Sea.Ok(sim, 2, new HoldUnitsCommand([enemy.Id]));
         var warship = GameSimulation.CreateShip(sim.State, sim.Content.GetShip("small_warship"), 1, b.X + 3.0, b.Y + 0.5, 0);
         warship.MountedCannons = 8; // 8 × 4 = 32 per broadside, 16 against units
-        sim.Tick();
+        Sea.FireAndLand(sim);
         Assert.Equal(100 - 16, enemy.Health);
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.UnitAttacked && e.EntityId == warship.Id && e.Value == enemy.Id);
     }

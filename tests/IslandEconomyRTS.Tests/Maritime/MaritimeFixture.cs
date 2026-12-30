@@ -24,6 +24,14 @@ internal static class Sea
         return condition();
     }
 
+    /// <summary>DD-156: one tick to fire, then until every cannonball in the air has landed (the next shots take longer).</summary>
+    public static void FireAndLand(GameSimulation sim)
+    {
+        sim.Tick();
+        Assert.True(sim.State.Cannonballs.Count > 0, "nobody fired");
+        Assert.True(RunUntil(sim, () => sim.State.Cannonballs.Count == 0, 40), "cannonballs did not land");
+    }
+
     public static void Ok(GameSimulation sim, int player, IGameCommand cmd)
     {
         var r = sim.ExecuteNow(player, cmd);

@@ -7,8 +7,8 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Systems.Land;
 
-/// <summary>DD-071 land combat rules shared by the land combat system and the naval combat system (towers and ships
-/// firing at units).
+/// <summary>DD-071 land combat rules shared by the land combat system, the naval combat system and the cannonballs
+/// (<see cref="CannonballSystem"/>).
 /// <list type="bullet">
 /// <item>Damage = base damage × multiplier of the target (rounded half away from zero, at least 1). No chance, no armour.</item>
 /// <item>Reach is measured from the attacker's centre to the target's edge (unit: centre minus radius; building:
@@ -131,12 +131,13 @@ public static class LandCombatRules
         return target.Health <= 0;
     }
 
-    /// <summary>Removes a dead unit and drops every unit's target on it.</summary>
-    public static void KillUnit(GameSimulation sim, UnitState unit, int killerId)
+    /// <summary>Removes a dead unit and drops every unit's target on it. <paramref name="keepTargets"/>: they keep it, because the land
+    /// combat system replaces it later in this tick (DD-156).</summary>
+    public static void KillUnit(GameSimulation sim, UnitState unit, int killerId, bool keepTargets = false)
     {
         if (!sim.State.Units.Remove(unit.Id)) return;
         foreach (var other in sim.State.Units.Values)
-            if (other.AttackTargetUnitId == unit.Id) DropTarget(sim, other);
+            if (!keepTargets && other.AttackTargetUnitId == unit.Id) DropTarget(sim, other);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.UnitKilled, unit.OwnerId)
         {
             EntityId = unit.Id,
@@ -166,7 +167,7 @@ public static class LandCombatRules
 /// <item>Without a target the unit looks for one every <see cref="LandCombatRules.ScanIntervalTicks"/> ticks (<see cref="Find"/>). A unit
 /// that has no reach of its automatic target looks around just as often and turns to a clearly better one.</item>
 /// <item>Target in reach: the unit stands (<see cref="UnitState.Engaged"/>), faces it and fires when its cooldown is
-/// over. Out of reach: holding units wait, others chase it (a <see cref="UnitOrderKind.Chase"/> order in front,
+/// over. DD-156: cannoneers fire a ball that does its damage when it lands, everybody else hits at once. Out of reach: holding units wait, others chase it (a <see cref="UnitOrderKind.Chase"/> order in front,
 /// planned again when the target moved more than <see cref="LandCombatRules.ChaseRepathDistance"/>). Automatic ship
 /// targets out of reach are dropped; an explicit ship target (DD-077 <c>attackShipUnits</c>) is kept and the unit
 /// walks to the shore point nearest to the ship (<see cref="ChaseShip"/>).</item>
@@ -561,6 +562,16 @@ public sealed class LandCombatSystem : ISimulationSystem
         if (unit.AttackCooldownTicks > 0) return;
         unit.AttackCooldownTicks = Math.Max(1, SimTime.SecondsToTicks(def.CooldownSeconds));
         var tick = sim.State.Tick;
+        if (def.FiresCannonballs)
+        {
+            var shooter = new CannonballRules.Shooter(unit.OwnerId, CannonSource.Unit, unit.Id, unit.DefId, unit.X, unit.Y);
+            var owner = targetBuilding?.OwnerId ?? targetShip?.OwnerId ?? 0;
+            if (SimConstants.IsPirate(owner)) PirateVisitRules.VoidTribute(sim, unit.OwnerId, owner);
+            if (targetUnit is not null) CannonballRules.FireAtUnit(sim, shooter, targetUnit, def.Damage);
+            else if (targetBuilding is not null) CannonballRules.FireAtBuilding(sim, shooter, targetBuilding, targetDef!, def.Damage);
+            else CannonballRules.FireAtShip(sim, shooter, targetShip!, def.Damage);
+            return;
+        }
         if (targetUnit is not null)
         {
             var damage = LandCombatRules.Damage(def.Damage, def.MultiplierAgainstUnit(targetUnit.DefId));

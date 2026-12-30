@@ -305,6 +305,10 @@ public static class ContentValidator
         if (mil.TowerUpkeepFreeCount < 0 || mil.TowerUpkeepStepFraction < 0) e.Add("units: tower upkeep scaling cannot be negative.");
         if (mil.IdleChaseDistance <= 0) e.Add("units: idleChaseDistance must be > 0.");
         if (mil.ShipVsUnitMultiplier < 0) e.Add("units: shipVsUnitMultiplier cannot be negative.");
+        var ball = mil.Cannonball;
+        if (ball.Speed <= 0 || ball.MinFlightSeconds < 0 || ball.MaxBroadsideBalls <= 0 || ball.BroadsideSpread < 0
+            || ball.FullDamageRadius < 0 || ball.SplashRadius <= ball.FullDamageRadius || ball.EdgeDamageFraction is < 0 or > 1)
+            e.Add("units: invalid cannonball (speed and maxBroadsideBalls > 0, splashRadius > fullDamageRadius >= 0, edgeDamageFraction in [0, 1]).");
         if (mil.CaptureRadius <= 0 || mil.CaptureBaseRate <= 0 || mil.CaptureRatePerExtraUnit < 0 || mil.CaptureMaxRate < mil.CaptureBaseRate)
             e.Add("units: captureRadius and captureBaseRate must be > 0, captureRatePerExtraUnit >= 0, captureMaxRate >= captureBaseRate.");
         if (mil.CaptureDefenderRadius < 0 || mil.CaptureDefenseBuildingRadius < 0 || mil.CaptureDecayPerSecond < 0)

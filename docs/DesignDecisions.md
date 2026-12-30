@@ -27,7 +27,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Entscheidung: Der Schaden fällt nicht mehr beim Abfeuern, sondern dort, wo die Kugel einschlägt. Das gilt für Kanoniere, Schiffe und alle Türme. Musketen und Nahkampf treffen weiter sofort.
   - **Vorhalten:** Bewegt sich das Ziel, zielt der Schütze dorthin, wo es bei gleicher Richtung und gleichem Tempo sein wird.
   - **Verfehlen:** Wer nach dem Schuss abdreht oder anhält, entgeht dem Volltreffer. Die Kugel fliegt rund 10 Felder pro Sekunde.
-  - **Flächenschaden:** In der Mitte voll, nach aussen immer weniger, am Rand bei 0,8 Feldern noch 20 %. Er trifft nur Feinde.
+  - **Flächenschaden:** In der Mitte voll, nach aussen immer weniger, am Rand bei 0,5 Feldern noch 15 %. Er trifft nur Feinde. So sind Kanoniere gegen dichte Blöcke etwa so stark wie gleich teure Musketiere, gegen lockere Truppen schwächer.
   - **Schiffssalven:** Jede der 1 bis 4 Kugeln macht ihren Anteil am Schaden und schlägt leicht gestreut ein.
   - **Gebäude** nehmen nur beim direkten Treffer Schaden, damit Mauern nicht schneller fallen.
   - Feindschaft zählt beim Einschlag: Nach Friedensschluss oder weisser Flagge richtet eine fliegende Kugel nichts mehr an.

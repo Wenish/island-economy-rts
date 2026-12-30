@@ -3,11 +3,14 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.Systems.Pirates;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 
 /// <summary>DD-065: naval combat system. Armed ships (MountedCannons > 0) automatically fire broadsides at hostile
 /// ships within AttackRange, prioritizing their explicit AttackTargetShipId. Sunk ships are removed with their cargo.
+/// DD-156: all shots are cannonballs that do their damage when they land (<see cref="CannonballSystem"/>, which also sinks ships and
+/// destroys buildings).
 /// DD-069: ships also bombard hostile attackable buildings (explicit <see cref="ShipState.AttackTargetBuildingId"/>
 /// first, otherwise the nearest one when no hostile ship is in range), and defensive buildings fire at the nearest
 /// hostile ship in range (ascending building id, after the ships). Running building repairs advance here. Hostility
@@ -15,7 +18,7 @@ namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 /// surrenders automatically becomes its surrender (<see cref="PirateSurrenderRules"/>); a player hitting a crew voids
 /// the player's tribute to it. DD-071/DD-076: ships with no hostile ship to fire at hit the nearest hostile land unit
 /// in range (damage × <see cref="MilitaryDefinition.ShipVsUnitMultiplier"/>) before buildings, and firing towers also
-/// shoot land units (<see cref="AcquireTowerTarget"/>). Killed units are removed after all shots. DD-155: afterwards warships
+/// shoot land units (<see cref="AcquireTowerTarget"/>). DD-155: afterwards warships
 /// go after hostile ships in sight (<see cref="ShipPursuitRules"/>).</summary>
 public sealed class NavalCombatSystem : ISimulationSystem
 {
@@ -34,11 +37,6 @@ public sealed class NavalCombatSystem : ISimulationSystem
 
     public void Update(GameSimulation sim)
     {
-        List<(ShipState Target, int AttackerId, int AttackerOwnerId)>? sunk = null;
-        List<(BuildingState Target, int AttackerId)>? destroyed = null;
-        List<(ShipState Loser, ShipState? Winner, int WinnerOwnerId)>? clashes = null;
-        List<(UnitState Unit, int KillerId)>? deadUnits = null;
-
         _defenders.Clear();
         var defenseIds = DefenseIds(sim.Content);
         foreach (var b in sim.State.Buildings.Values)
@@ -63,20 +61,18 @@ public sealed class NavalCombatSystem : ISimulationSystem
                 PirateSurrenderRules.Surrender(sim, target, ship, manual: false);
                 continue;
             }
+            var shooter = new CannonballRules.Shooter(ship.OwnerId, CannonSource.Ship, ship.Id, null, ship.X, ship.Y);
+            var balls = CannonballRules.BroadsideBalls(sim, ship.MountedCannons);
             if (target is not null)
             {
-                FireAtShip(sim, ship.OwnerId, ship.Id, ship, target, damage, SimEventType.ShipAttacked, ref sunk, ref clashes);
+                if (SimConstants.IsPirate(target.OwnerId)) PirateVisitRules.VoidTribute(sim, ship.OwnerId, target.OwnerId);
+                CannonballRules.FireAtShip(sim, shooter, target, damage, balls);
             }
-            else if (unitTarget is not null)
-            {
-                var unitDamage = LandCombatRules.Damage(damage, sim.Content.Military.ShipVsUnitMultiplier);
-                if (LandCombatRules.DamageUnit(sim, unitTarget, unitDamage, ship.OwnerId, ship.Id)) (deadUnits ??= []).Add((unitTarget, ship.Id));
-            }
+            else if (unitTarget is not null) CannonballRules.FireAtUnit(sim, shooter, unitTarget, damage, balls);
             else if (building is { } bt)
             {
                 if (SimConstants.IsPirate(bt.Building.OwnerId)) PirateVisitRules.VoidTribute(sim, ship.OwnerId, bt.Building.OwnerId);
-                if (BuildingCombatRules.ApplyDamage(sim, bt.Def, bt.Building, damage, ship))
-                    (destroyed ??= []).Add((bt.Building, ship.Id));
+                CannonballRules.FireAtBuilding(sim, shooter, bt.Building, bt.Def, damage, balls);
             }
             else continue;
             ship.AttackCooldownTicks = Math.Max(1, SimTime.SecondsToTicks(def.AttackCooldownSeconds));
@@ -87,35 +83,17 @@ public sealed class NavalCombatSystem : ISimulationSystem
             var defense = def.Defense!;
             if (!defense.CanFire || !b.Enabled || b.AttackCooldownTicks > 0 || BuildingCombatRules.Health(def, b) <= 0) continue;
             var target = AcquireTowerTarget(sim, b, def, defense.Range, out var unitTarget);
+            var (x, y) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            var shooter = new CannonballRules.Shooter(b.OwnerId, CannonSource.Building, b.Id, null, x, y);
             if (target is not null)
-                FireAtShip(sim, b.OwnerId, b.Id, null, target, defense.Damage, SimEventType.BuildingFired, ref sunk, ref clashes);
-            else if (unitTarget is not null)
             {
-                if (LandCombatRules.DamageUnit(sim, unitTarget, defense.Damage, b.OwnerId, b.Id)) (deadUnits ??= []).Add((unitTarget, b.Id));
+                if (SimConstants.IsPirate(target.OwnerId)) PirateVisitRules.VoidTribute(sim, b.OwnerId, target.OwnerId);
+                CannonballRules.FireAtShip(sim, shooter, target, defense.Damage);
             }
+            else if (unitTarget is not null) CannonballRules.FireAtUnit(sim, shooter, unitTarget, defense.Damage);
             else continue;
             b.AttackCooldownTicks = Math.Max(1, SimTime.SecondsToTicks(defense.CooldownSeconds));
         }
-
-        LandCombatRules.KillAll(sim, deadUnits);
-
-        if (destroyed is not null)
-            foreach (var (b, attackerId) in destroyed)
-                if (!b.IsRuin) BuildingCombatRules.Destroy(sim, b, attackerId);
-
-        if (sunk is not null)
-        {
-            var removed = new HashSet<int>();
-            foreach (var (target, attackerId, attackerOwnerId) in sunk)
-            {
-                if (!removed.Add(target.Id)) continue;
-                DestroyShip(sim, target, attackerId, attackerOwnerId);
-            }
-        }
-
-        if (clashes is not null)
-            foreach (var (loser, winner, winnerOwnerId) in clashes)
-                PirateClashRules.Surrender(sim, loser, winner, winnerOwnerId);
 
         ShipPursuitRules.Update(sim); // last, so a ship that sank its target goes on in the same tick
     }
@@ -143,28 +121,6 @@ public sealed class NavalCombatSystem : ISimulationSystem
             if (def.Defense is not null) _defenseIds.Add(def.Id);
         _defenseContent = content;
         return _defenseIds;
-    }
-
-    /// <summary>One hit. DD-069: a crew hitting another crew's ship stops at <see cref="PirateClashRules.HealthFloor"/>
-    /// (never heals); reaching it queues the loser's surrender.</summary>
-    private static void FireAtShip(GameSimulation sim, int ownerId, int attackerId, ShipState? attackerShip, ShipState target, int damage,
-        SimEventType type, ref List<(ShipState, int, int)>? sunk, ref List<(ShipState, ShipState?, int)>? clashes)
-    {
-        if (SimConstants.IsPirate(target.OwnerId)) PirateVisitRules.VoidTribute(sim, ownerId, target.OwnerId);
-        var clash = PirateClashRules.IsClash(ownerId, target.OwnerId);
-        var floor = clash ? PirateClashRules.HealthFloor(sim, target) : 0;
-        target.Health = clash ? Math.Max(Math.Min(target.Health, floor), target.Health - damage) : Math.Max(0, target.Health - damage);
-        target.LastAttackedByOwnerId = ownerId;
-        target.LastAttackedTick = sim.State.Tick;
-        target.LastAttackedByShipId = attackerShip?.Id ?? 0;
-        sim.Emit(new SimEvent(sim.State.Tick, type, ownerId)
-        {
-            EntityId = attackerId,
-            Value = target.Id,
-            Message = damage.ToString(),
-        });
-        if (target.Health <= 0) (sunk ??= []).Add((target, attackerId, ownerId));
-        else if (clash && target.Health <= floor) (clashes ??= []).Add((target, attackerShip, ownerId));
     }
 
     /// <summary>Explicit ship target (or the one being chased), explicit building target, nearest hostile ship, DD-071: nearest hostile land unit,

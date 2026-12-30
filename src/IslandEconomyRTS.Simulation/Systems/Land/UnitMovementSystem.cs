@@ -43,7 +43,10 @@ public sealed class UnitMovementSystem : ISimulationSystem
         }
         ServePathRequests(sim, nav);
         foreach (var unit in sim.State.Units.Values)
+        {
+            unit.Speed = 0;
             if (unit.IsOnLand && unit.Orders.Count > 0 && !unit.Engaged) Step(sim, nav, unit);
+        }
         Separate(sim, nav);
         foreach (var unit in sim.State.Units.Values)
             if (unit.IsOnLand && unit.Orders.Count > 0 && !unit.Engaged && !unit.PathRequested && unit.Waypoints.Count > 0) CheckProgress(sim, unit);
@@ -165,9 +168,12 @@ public sealed class UnitMovementSystem : ISimulationSystem
         }
         unit.X = nx;
         unit.Y = ny;
+        unit.Speed = step / dt;
         if (step < dist) return;
         unit.WaypointIndex++;
-        if (isFinal) UnitRules.CompleteOrder(sim, unit);
+        if (!isFinal) return;
+        UnitRules.CompleteOrder(sim, unit);
+        if (unit.Orders.Count == 0) unit.Speed = 0;
     }
 
     /// <summary>The way from the position along the remaining waypoints is free for the unit's radius.</summary>

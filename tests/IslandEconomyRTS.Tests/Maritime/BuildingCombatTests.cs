@@ -68,7 +68,7 @@ public class BuildingCombatTests
         var near = Sea.Spawn(sim, 2, 60.5, 46.5);
         var far = Sea.Spawn(sim, 2, 70.5, 46.5);
         var own = Sea.Spawn(sim, 1, 59.5, 46.5);
-        sim.Tick();
+        Sea.FireAndLand(sim);
         Assert.Equal(100 - damage, near.Health);
         Assert.Equal(100, far.Health);
         Assert.Equal(100, own.Health);
@@ -104,7 +104,7 @@ public class BuildingCombatTests
     {
         var (sim, tower, _) = WithTower();
         var attacker = Warship(sim, 2, "large_warship", 61.5, 46.5);
-        sim.Tick();
+        Sea.FireAndLand(sim);
         Assert.True(tower.Damage > 0);
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.BuildingAttacked && e.EntityId == tower.Id && e.Value == attacker.Id);
 
@@ -116,6 +116,7 @@ public class BuildingCombatTests
         Assert.True(sim.State.Ships.ContainsKey(attacker.Id));
 
         // A ruin is no target any more and does not fire.
+        Sea.RunUntil(sim, () => sim.State.Cannonballs.Count == 0, 40);
         var health = attacker.Health;
         var damage = tower.Damage;
         sim.RunTicks(200);

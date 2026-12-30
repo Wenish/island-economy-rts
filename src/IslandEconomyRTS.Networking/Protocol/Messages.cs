@@ -41,8 +41,9 @@ public static class ProtocolConstants
     /// 40: more victory conditions, military defeat and team victories (DD-134), so replays differ from 39.
     /// 41: permanent building unlocks (DD-145) change replay state and placement validation.
     /// 42: save format 21 snapshots, setUnitStance command, new target choice of land units (DD-154); setShipStance and
-    /// attackMoveShips commands, warships chase on their own (DD-155).</summary>
-    public const ushort ProtocolVersion = 42;
+    /// attackMoveShips commands, warships chase on their own (DD-155).
+    /// 43: save format 22 snapshots, cannonballs do their damage on impact, CannonFired event (DD-156).</summary>
+    public const ushort ProtocolVersion = 43;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

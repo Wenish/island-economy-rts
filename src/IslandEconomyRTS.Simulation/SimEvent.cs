@@ -52,7 +52,7 @@ public enum SimEventType
     /// <summary>DD-064: the mountain under the player's finite mine ran out of ore. EntityId = mine, Message = its
     /// building id.</summary>
     MineDepleted,
-    /// <summary>DD-065: a ship fired a broadside at another ship. EntityId = attacker ship, Value = target ship,
+    /// <summary>DD-065: a ship was hit (DD-156: per cannonball). EntityId = attacker ship or unit, Value = target ship,
     /// Message = damage dealt.</summary>
     ShipAttacked,
     /// <summary>DD-065: a ship was sunk in naval combat. EntityId = destroyed ship, Value = attacker ship (DD-069: or
@@ -68,10 +68,10 @@ public enum SimEventType
     DiplomacyFavorPosted,
     /// <summary>DD-068: a goods relief favor was delivered. EntityId = requester id, Value = gold reward, Message = resource id.</summary>
     DiplomacyFavorCompleted,
-    /// <summary>DD-069: a ship fired at a building. PlayerId = building owner, EntityId = building, Value = attacker
+    /// <summary>DD-069: a building was hit. PlayerId = building owner, EntityId = building, Value = attacker
     /// ship, Message = damage dealt.</summary>
     BuildingAttacked,
-    /// <summary>DD-069: a defensive building fired at a ship. PlayerId = building owner, EntityId = building,
+    /// <summary>DD-069: a defensive building hit a ship. PlayerId = building owner, EntityId = building,
     /// Value = target ship, Message = damage dealt.</summary>
     BuildingFired,
     /// <summary>DD-069: a building lost all hit points and became a ruin. PlayerId = building owner, EntityId =
@@ -164,6 +164,9 @@ public enum SimEventType
     /// <summary>DD-133: an AI attack force set off against the player's Trading Post. PlayerId = attacked player,
     /// EntityId = Trading Post building, Value = attacking player, Message = settlement name.</summary>
     AiInvasionLaunched,
+    /// <summary>DD-156: a cannoneer, ship or tower fired its cannons (one event per broadside). PlayerId = shooter's owner, EntityId =
+    /// shooter, Value = target aimed at. Hits follow when the balls land (UnitAttacked, ShipAttacked, BuildingFired, BuildingAttacked).</summary>
+    CannonFired,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

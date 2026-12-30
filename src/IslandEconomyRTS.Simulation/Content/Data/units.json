@@ -15,6 +15,12 @@
   // Combat: defensive units chase at most this far from their post (DD-154); ship broadsides hit units at this share.
   "idleChaseDistance": 8,
   "shipVsUnitMultiplier": 0.5,
+  // DD-156 cannonballs of cannoneers, ships and towers: flight in tiles/s, splash in tiles from the impact to the edge of a target.
+  "cannonball": {
+    "speed": 10, "minFlightSeconds": 0.25,
+    "splashRadius": 0.5, "fullDamageRadius": 0.1, "edgeDamageFraction": 0.15,
+    "broadsideSpread": 0.35, "maxBroadsideBalls": 4
+  },
   // DD-073 Trading Post capture: radius, points per second (0..100), blocking radii, decay.
   "captureRadius": 4,
   "captureBaseRate": 1.0,
@@ -50,7 +56,7 @@
       "maxHealth": 60, "damage": 30, "cooldownSeconds": 4.5, "range": 7.0, "speed": 1.1, "radius": 0.28, "sight": 8,
       "cost": { "coins": 100, "goods": [ { "resource": "cannons", "amount": 2 } ] },
       "upkeepPerMinute": 14, "unlock": { "tierId": "merchants", "minResidents": 300 }, "transportSlots": 2,
-      "vsUnits": 0.4, "vsBuilding": 3.0, "canAttackShips": true, "visualId": "unit_cannoneer"
+      "vsUnits": 0.4, "vsBuilding": 3.0, "canAttackShips": true, "firesCannonballs": true, "visualId": "unit_cannoneer"
     }
   ],
   // DD-083: faction units (never trained in castles). Native warriors cost food and wood from the village stock.
