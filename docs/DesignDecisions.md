@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-151 – Fischerboote und Fischer ohne Gleichtakt
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Bei etwa zwei Dritteln der Fischerhütten rudert der Fischer mit einem kleinen Boot hinaus, solange die Hütte produziert. Draussen fischt er mit der Angel. Bei den übrigen angelt er weiterhin am Ufer.
+  - **Fraktionen:** Das gilt auch für die Fischerkate der Piraten und die Fischerhütte der Eingeborenen. Spieler und KI haben ein Ruderboot, Piraten ein dunkles, geteertes Boot, Eingeborene ein Kanu.
+  - **Kein Gleichtakt:** Abfahrt, Route, Fangplätze, Zahl und Länge der Würfe und der Fang sind je Hütte und Zyklus verschieden, am Ufer wie im Boot.
+  - **Überall gleich:** Alle Clients sehen dasselbe. Der Ablauf folgt nur aus Gebäude, Produktionsstand und Karte und braucht keinen Netzwerkverkehr.
+  - **Ohne Produktion** liegt das Boot leer am Steg. Ist kein freies Wasser da, angelt der Fischer am Ufer.
+  - Reine Darstellung ohne Wirkung auf die Regeln.
+- Betrifft: GDD §25.4, Feature-Matrix „Fisch“, „Arbeiter bei der Arbeit“
+- Ergänzt: DD-124 (der Fischer angelte immer auf dem Steg)
+
 ### DD-150 – Plätze so schnell wie Pflaster
 - Datum: 2026-12-30
 - Status: Gültig

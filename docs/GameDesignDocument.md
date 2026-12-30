@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.99 |
+| Version | 1.00 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2570,7 +2570,8 @@ Beispiele:
 - Arbeiter, Karren und Einheiten hüpfen vor dem Gebäude aus einem Staubwölkchen heraus und verschwinden davor wieder. Durch Wände läuft niemand (DD-122)
 - Jeder Beruf hat eine eigene Bewegung mit passendem Werkzeug. Bäume wackeln bei jedem Axthieb und kippen am Ende um (DD-124)
 - Ab und zu schert ein Schäfer ein Schaf und trägt die Wolle heim. Das Schaf ist danach dünn, bis die Wolle nachgewachsen ist (DD-124)
-- Der Fischer angelt auf dem Steg seiner Hütte, der Jäger schiesst am Waldrand und trägt die Beute heim (DD-124)
+- Bei etwa zwei Dritteln der Fischerhütten rudert der Fischer im kleinen Boot hinaus und angelt dort, bei den übrigen angelt er auf dem Steg. Jede Hütte hat ihren eigenen Ablauf, der bei allen Spielern gleich ist (DD-151)
+- Der Jäger schiesst am Waldrand und trägt die Beute heim (DD-124)
 
 ## 25.5 Maritime Environment
 
@@ -3931,4 +3932,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.97 | Black Pearl als möglicher Piratenname (DD-147, §26.7) |
 | 0.98 | Fensterlichter folgen der Nacht (DD-148, §25.1) |
 | 0.99 | Straßen, Plätze und Marktplatzboden sind Teil des Bodens, Plätze so schnell wie Pflaster (DD-149, DD-150, §9.2) |
+| 1.00 | Fischerboote, jede Fischerhütte mit eigenem Ablauf (DD-151, §25.4) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |
