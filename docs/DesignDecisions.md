@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-148 – Fensterlichter folgen der Nacht
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Nachts leuchtet nur ein Teil der Fenster. Am Abend sind es am meisten, je tiefer die Nacht, desto weniger. Kurz vor Tagesanbruch gehen wieder ein paar Lichter an, deutlich weniger als am Abend. Alle Mitspieler sehen dieselben hellen Fenster, ohne dass dafür etwas übertragen wird.
+  - **Umsetzung:** Uhrzeit aus dem Simulations-Tick, Zufallswert pro Fenster aus dem Standort des Gebäudes. Höchstwert am Abend rund 70 %, tief in der Nacht rund 10 %, vor Tagesanbruch gut 25 %. Morgens stehen andere auf, als abends lange wach waren. Dunkles Wetter schaltet Fenster nur bei Tag ein. Laternen und Lichtinseln bleiben unverändert.
+- Begründung: Nutzer 2026-12-30: Es ist realistischer, wenn nicht in jedem Raum Licht brennt. Vor dem Morgen stehen wenige Leute auf, die meisten erst bei Tag.
+- Betrifft: GDD §25.1, `docs/art-direction/technical-art-guide.md`, Feature-Matrix „Tag/Nacht-Zyklus und Wetter“
+- Ergänzt: DD-117
+
 ### DD-147 – Black Pearl als Piratenname
 - Datum: 2026-12-30
 - Status: Gültig
