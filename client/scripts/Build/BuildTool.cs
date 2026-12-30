@@ -1107,6 +1107,7 @@ public sealed partial class BuildTool : Node3D
             return;
         }
         _driver.Submit(new PlaceRoadCommand(_submit.ToArray(), CurrentRoadKind));
+        SoundFx.Play(Sfx.Place);
     }
 
     private void SubmitDemolish()
