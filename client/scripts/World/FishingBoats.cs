@@ -7,54 +7,57 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Water around the boats of the fishing huts (DD-151): dark edge, rings and wakes. The huts report their boats in every frame
-/// (<see cref="Track"/>), this node must come after them in the tree.</summary>
-public sealed partial class FishingBoats : Node3D
+/// <summary>Boats of the fishing huts that are in view in this frame (DD-151). The huts report them, <see cref="ShipRenderer"/> comes later
+/// and draws their dark edge, rings and wakes together with those of the ships, in the same meshes.</summary>
+public sealed class FishingBoats
 {
-    private readonly WakeRenderer _wakes = new() { Name = "Wakes" };
-    private readonly HullWaterRenderer _water = new() { Name = "HullWater" };
-    private readonly HashSet<int> _seen = [];
-    private Sim.SimDriver _driver = null!;
+    /// <summary>From further away the wake of a small boat, and then its rings, are too fine to see. Beyond <see cref="WorkerFigure.FarZoom"/>
+    /// boats report in every third frame only, so their rings must have ended there or they flicker.</summary>
+    private const float WakeZoom = 32f, WaterZoom = WorkerFigure.FarZoom;
+    /// <summary>Seconds after which the foam of a boat is gone.</summary>
+    private const float WakeSeconds = 4f;
+
+    private readonly record struct Report(int Id, ShipModels.Model Model, Vector2 At, float Heading, float Speed, bool Rests);
+
+    private readonly List<Report> _reports = [];
+    /// <summary>When a boat rowed last.</summary>
+    private readonly Dictionary<int, float> _rowed = [];
+    private float _clock;
     private int _frames;
 
-    /// <summary>Boats on the water that were shown so far on a trip (tests).</summary>
+    /// <summary>Boats that were shown on a trip so far (tests).</summary>
     internal HashSet<int> Out { get; } = [];
-
-    public void Initialize(Sim.SimDriver driver)
-    {
-        _driver = driver;
-        AddChild(_wakes);
-        AddChild(_water);
-        foreach (var kind in Enum.GetValues<BoatKind>()) ShipModels.GetBoat(kind);
-    }
 
     /// <summary>Game time that all players share, for everything that rocks.</summary>
     internal static double Clock(GameSimulation sim, FrameTime time) => (sim.CurrentTick - 1 + time.Alpha) / (double)SimConstants.TicksPerSecond;
 
     internal void Track(int id, ShipModels.Model model, Vector2 at, float heading, float speed, bool rests)
     {
-        _seen.Add(id);
         if (!rests) Out.Add(id);
-        _water.Track(id, model, at, heading, ViewDetail.Sees(at.X, at.Y, 2f), rests: rests);
-        _wakes.Track(id, at, heading, model.Length, model.Beam, speed, 0f);
+        if (ViewDetail.Zoom < WaterZoom) _reports.Add(new Report(id, model, at, heading, speed, rests));
     }
 
-    public override void _Process(double delta)
+    /// <summary>Whether a boat may still have foam behind it.</summary>
+    internal bool HasWake(int id) => _rowed.ContainsKey(id);
+
+    /// <summary>Hands the boats of this frame on. Buildings and ships have ids from the same counter, so they never mix.</summary>
+    /// <returns>True if some wakes can be forgotten.</returns>
+    internal bool Show(WakeRenderer wakes, HullWaterRenderer water, float gameDelta)
     {
-        if (_driver?.Sim is not { } sim) return;
-        var start = Core.FrameProfile.Now();
-        _water.End();
-        _wakes.Build();
-        if (++_frames % 300 == 0)
+        _clock += gameDelta;
+        foreach (var r in _reports)
         {
-            _wakes.Forget(_seen.Contains);
-            _seen.Clear();
+            water.Track(r.Id, r.Model, r.At, r.Heading, ViewDetail.Sees(r.At.X, r.At.Y, 2f), rests: r.Rests);
+            if (ViewDetail.Zoom >= WakeZoom) continue;
+            if (r.Speed > 0f) _rowed[r.Id] = _clock;
+            if (HasWake(r.Id)) wakes.Track(r.Id, r.At, r.Heading, r.Model.Length, r.Model.Beam, r.Speed, 0f);
         }
-        // The huts of the next frame add to this.
-        var gameDelta = sim.IsPaused ? 0f : (float)(delta * sim.TicksPerRealSecond / SimConstants.TicksPerSecond);
-        _wakes.Advance(gameDelta);
-        _water.Begin(Clock(sim, new FrameTime(_driver.InterpolationAlpha, 0f)), gameDelta);
-        Core.FrameProfile.Add("FishingBoats", start);
+        _reports.Clear();
+        if (++_frames % 30 != 0) return false;
+        var before = _rowed.Count;
+        foreach (var (id, last) in _rowed)
+            if (_clock - last > WakeSeconds) _rowed.Remove(id);
+        return _rowed.Count < before;
     }
 }
 
@@ -102,7 +105,9 @@ internal sealed class FishingBoat
     public FishingMoment? Update(GameSimulation sim, BuildingState b, double behind, FrameTime time, PuffRenderer? puffs)
     {
         var key = (sim.Grid, sim.Grid.LayoutVersion, FishingTrips.Seed(sim, b));
-        if (_found != key)
+        // Something was built somewhere, which rarely concerns this boat: the huts look again one after the other within a few frames.
+        var elsewhere = _found is { } found && found.Grid == key.Grid && found.Seed == key.Item3 && time.Seconds >= 0f && !ViewDetail.Turn(b.Id);
+        if (_found != key && !elsewhere)
         {
             _found = key;
             _home = FishingTrips.Moored(sim, b, _facing);

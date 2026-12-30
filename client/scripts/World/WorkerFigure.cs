@@ -106,8 +106,11 @@ internal sealed class WorkerFigure
     /// <summary>The fisher stands still and waits for a bite, his pose is done.</summary>
     private bool _waiting;
     private int _frames;
+    /// <summary>Frames and game time that a far away boat was not moved.</summary>
+    private int _pauses;
+    private float _skipped;
     /// <summary>Zoom from which limbs move in every third frame only and the fishing line keeps still.</summary>
-    private const float FarZoom = 40f;
+    internal const float FarZoom = 40f;
     private Heading _heading = Heading.Start;
     /// <summary>Way out of the building of the current trip; the way back is the opposite direction.</summary>
     private Vector2 _outward = Vector2.Down;
@@ -324,6 +327,14 @@ internal sealed class WorkerFigure
         var spot = site.Transform * BuildingModels.FisherSpot(def.FactionOnly == "natives");
         var sea = new Vector2(site.Basis.Z.X, site.Basis.Z.Z);
         var seed = FishingTrips.Seed(sim, b);
+        if (Boat is not null && ViewDetail.Zoom > FarZoom && time.Seconds >= 0f && Visible)
+        {
+            // Rows a pixel in three frames at most.
+            _skipped += time.Seconds;
+            if (++_pauses % 3 != 0) return;
+            time = time with { Seconds = _skipped };
+        }
+        _skipped = 0f;
         _there = time.Seconds < 0f ? 1f : Mathf.Min(1f, _there + time.Seconds / 0.35f);
         if (Boat?.Update(sim, b, behind, time, Puffs) is { } now)
         {

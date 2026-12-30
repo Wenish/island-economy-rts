@@ -53,6 +53,8 @@ public sealed partial class ShipRenderer : Node3D
 
     /// <summary>Set by the game root; null in previews.</summary>
     public Atmosphere? Air { get; set; }
+    /// <summary>Boats of the fishing huts, whose water is drawn here (DD-151).</summary>
+    public FishingBoats? Boats { get; set; }
     public PuffRenderer? Puffs { get; set; }
 
     /// <summary>Ships that are going down right now, and all that went down so far (scenario test).</summary>
@@ -152,7 +154,8 @@ public sealed partial class ShipRenderer : Node3D
             else e.Figure.QueueFree(); // sold, scuttled or gone with a loaded game
         }
         _sunk.Clear();
-        if (_remove.Count > 0) _wakes.Forget(_entries.ContainsKey);
+        var forget = Boats?.Show(_wakes, _hullWater, gameDelta) == true;
+        if (forget || _remove.Count > 0) _wakes.Forget(id => _entries.ContainsKey(id) || Boats?.HasWake(id) == true);
         _wakes.Build();
         UpdateWrecks(gameDelta);
         _hullWater.End();

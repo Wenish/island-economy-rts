@@ -79,13 +79,11 @@ public sealed partial class GameRoot : Node3D
         puffs.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab == "doorstep") ArtLab.ShowPuffs(sim, puffs, heights);
         Felling = new FellingRenderer { Name = "Felling", Puffs = puffs };
-        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Felling = Felling, Spray = new SprayRenderer { Name = "Spray" }, Boats = new FishingBoats { Name = "FishingBoats" } };
+        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Felling = Felling, Spray = new SprayRenderer { Name = "Spray" }, Boats = new FishingBoats() };
         AddChild(buildings);
         buildings.Initialize(Driver, heights);
         AddChild(buildings.Spray); // after the buildings, whose fire carts report to it
         buildings.Spray.Initialize(heights);
-        AddChild(buildings.Boats); // after the buildings, whose fishers report to it
-        buildings.Boats.Initialize(Driver);
         AddChild(Felling); // after the buildings, whose woodcutters report to it
         Felling.Initialize(Driver, heights, nature);
         if (LaunchOptions.ArtLab == "workers") ArtLab.ShowFalls(sim, Felling);
@@ -107,7 +105,7 @@ public sealed partial class GameRoot : Node3D
         pirateZones.Initialize(Driver);
         ClientProfile.Mark("roads, buildings, territory");
         LoadingScreen.Step(0.85f, "Setting sail");
-        Ships = new ShipRenderer { Name = "Ships", Puffs = puffs };
+        Ships = new ShipRenderer { Name = "Ships", Puffs = puffs, Boats = buildings.Boats }; // after the buildings, whose fishers report their boats
         AddChild(Ships);
         Ships.Initialize(Driver, Selection);
         Carts = new CartRenderer { Name = "Carts", Puffs = puffs };

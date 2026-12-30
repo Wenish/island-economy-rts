@@ -168,7 +168,7 @@ public sealed partial class BuildingRenderer : Node3D
     /// <summary>Trees under the axe; set before <see cref="Initialize"/>.</summary>
     public FellingRenderer? Felling { get; set; }
 
-    /// <summary>Water around the boats of the fishers; set before <see cref="Initialize"/>.</summary>
+    /// <summary>Where the boats of the fishers are reported; set before <see cref="Initialize"/>.</summary>
     public FishingBoats? Boats { get; set; }
 
     private SimDriver _driver = null!;
