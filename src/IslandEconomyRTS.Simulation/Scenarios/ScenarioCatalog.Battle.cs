@@ -55,9 +55,14 @@ public static partial class ScenarioCatalog
         return sim;
     }
 
-    /// <summary>Middle of the field, where the match opens (null when the scenario is another one or already under way).</summary>
-    public static (double X, double Y)? OpeningView(GameSimulation sim) =>
-        sim.State.Match.ScenarioId == BattleId && sim.State.Tick == 0 ? ((BattleX + BattleEnemyX) / 2, (BattleFront + BattleEnemyFront) / 2) : null;
+    /// <summary>Middle of the battlefield, where the match opens, and the zoom that shows both sides (null when the scenario is another
+    /// one or already under way).</summary>
+    public static (double X, double Y, double Zoom)? OpeningView(GameSimulation sim) => sim.State.Tick > 0 ? null : sim.State.Match.ScenarioId switch
+    {
+        BattleId => ((BattleX + BattleEnemyX) / 2, (BattleFront + BattleEnemyFront) / 2, 20),
+        SeaBattleId => ((SeaBattleFront + SeaBattleEnemyFront) / 2, SeaBattleY, 30),
+        _ => null,
+    };
 
     /// <summary>Setup shortcut: places the units exactly in their ranks and turned to the enemy instead of in a block.</summary>
     private static void DrawUp(GameSimulation sim, int owner, BattleArmy army, double middle, double front, double facing)

@@ -5,8 +5,9 @@ using IslandEconomyRTS.Simulation.Commands;
 namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev pictures of a sea battle (<c>--ship-shots=&lt;dir&gt; --art-lab=ships:battle</c>, windowed): lets the warships attack the
-/// pirates and saves the first broadside, the first hits and a sinking ship in a few moments each, then quits. Exit code 1 if no
-/// ship was hit or went down.</summary>
+/// pirates, or with <c>--scenario sea_battle</c> instead of the art lab the whole fleet attack the enemy fleet. Saves the start (scenario
+/// only), the first broadside, the first hits and a sinking ship in a few moments each, then quits. Exit code 1 if no ship was hit or
+/// went down.</summary>
 public sealed partial class BattleShots : Node
 {
     private static readonly float[] Broadside = [0.03f, 0.12f, 0.24f, 0.42f], Hit = [0.03f, 0.12f, 0.3f, 0.6f], Wreck = [0.05f, 0.5f, 1.1f, 1.7f, 2.3f];
@@ -32,8 +33,16 @@ public sealed partial class BattleShots : Node
         if (!_ordered)
         {
             _ordered = true;
-            _root.CameraRig.JumpTo(new Vector3(39.5f, 0, 39.5f), 10f);
             _root.Driver.SetSpeed(1);
+            if (LaunchOptions.ArtLab is null)
+            {
+                Save("start");
+                var mine = ships.Where(s => s.OwnerId == _root.Driver.LocalPlayerId && s.MountedCannons > 0).Select(s => s.Id).ToList();
+                var foes = ships.Where(s => s.OwnerId > 0 && s.OwnerId != _root.Driver.LocalPlayerId && s.MountedCannons > 0).ToList();
+                GD.Print($"BATTLE: {mine.Count} ships attack {foes.Count}: {_root.Actions.Try(new AttackMoveShipsCommand(mine, foes.Average(s => s.X), foes.Average(s => s.Y)))}");
+                return;
+            }
+            _root.CameraRig.JumpTo(new Vector3(39.5f, 0, 39.5f), 10f);
             foreach (var ship in ships.Where(s => s.OwnerId > 0 && s.MountedCannons > 0).ToList())
                 if (ships.Where(s => s.OwnerId < 0).MinBy(s => (s.X - ship.X) * (s.X - ship.X) + (s.Y - ship.Y) * (s.Y - ship.Y)) is { } target)
                     GD.Print($"BATTLE: ship {ship.Id} attacks {target.Id}: {_root.Actions.Try(new AttackShipCommand([ship.Id], target.Id))}");

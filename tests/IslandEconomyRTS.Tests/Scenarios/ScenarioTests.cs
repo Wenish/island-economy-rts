@@ -11,7 +11,7 @@ namespace IslandEconomyRTS.Tests.Scenarios;
 
 public class ScenarioTests(ITestOutputHelper output)
 {
-    public static TheoryData<int> Numbers => new() { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16 };
+    public static TheoryData<int> Numbers => new() { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17 };
 
     private static ScenarioOptions Small => new() { PerfBuildings = 150, PerfShips = 4, PerfRoutes = 2, WarmupSeconds = 20 };
 
@@ -51,10 +51,10 @@ public class ScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Catalog_lists_sixteen_scenarios_findable_by_number_or_id()
+    public void Catalog_lists_seventeen_scenarios_findable_by_number_or_id()
     {
-        Assert.Equal(Enumerable.Range(1, 16), ScenarioCatalog.All.Select(s => s.Number));
-        Assert.Equal(16, ScenarioCatalog.All.Select(s => s.Id).Distinct().Count());
+        Assert.Equal(Enumerable.Range(1, 17), ScenarioCatalog.All.Select(s => s.Number));
+        Assert.Equal(17, ScenarioCatalog.All.Select(s => s.Id).Distinct().Count());
         Assert.Same(ScenarioCatalog.Find("10"), ScenarioCatalog.Find("disasters"));
         Assert.Same(ScenarioCatalog.Find("11"), ScenarioCatalog.Find("economy2"));
         Assert.Same(ScenarioCatalog.Find("12"), ScenarioCatalog.Find("pirates"));
@@ -65,7 +65,8 @@ public class ScenarioTests(ITestOutputHelper output)
         Assert.Same(ScenarioCatalog.Find("14"), ScenarioCatalog.Find("lategame"));
         Assert.Same(ScenarioCatalog.Find("15"), ScenarioCatalog.Find("midgame"));
         Assert.Same(ScenarioCatalog.Find("16"), ScenarioCatalog.Find("battle"));
-        Assert.Null(ScenarioCatalog.Find("17"));
+        Assert.Same(ScenarioCatalog.Find("17"), ScenarioCatalog.Find("sea_battle"));
+        Assert.Null(ScenarioCatalog.Find("18"));
         Assert.Null(ScenarioCatalog.Find("nope"));
         Assert.Throws<ArgumentException>(() => ScenarioCatalog.Build(TestUtil.Content, "nope"));
     }

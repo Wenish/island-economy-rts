@@ -142,7 +142,7 @@ public sealed partial class GameRoot : Node3D
         AddChild(CameraRig);
         CameraRig.Heights = heights;
         CameraRig.SetBounds(Vector2.Zero, new Vector2(sim.Map.Width, sim.Map.Height));
-        if (ScenarioCatalog.OpeningView(sim) is { } view) CameraRig.JumpTo(new Vector3((float)view.X, 0, (float)view.Y), 20f);
+        if (ScenarioCatalog.OpeningView(sim) is { } view) CameraRig.JumpTo(new Vector3((float)view.X, 0, (float)view.Y), (float)view.Zoom);
         else CameraRig.JumpTo(HomePosition(), 26f);
         Atmosphere = new Atmosphere { Name = "Atmosphere" };
         AddChild(Atmosphere);
@@ -224,7 +224,7 @@ public sealed partial class GameRoot : Node3D
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "military" or "13") AddChild(new MilitaryScenarioTest { Name = "MilitaryScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
         else if (OS.GetCmdlineUserArgs().Contains("--selection-shots")) AddChild(new SelectionShots { Name = "SelectionShots" });
-        else if (LaunchOptions.ShipShots != null && LaunchOptions.ArtLab != null) AddChild(new BattleShots { Name = "BattleShots" });
+        else if (LaunchOptions.ShipShots != null && (LaunchOptions.ArtLab != null || LaunchOptions.Scenario == ScenarioCatalog.SeaBattleId)) AddChild(new BattleShots { Name = "BattleShots" });
         else if (LaunchOptions.UnitShots != null && LaunchOptions.Scenario == Simulation.Scenarios.ScenarioCatalog.BattleId) AddChild(new LandBattleShots { Name = "UnitShots" });
         else if (LaunchOptions.UnitShots != null) AddChild(new UnitShots { Name = "UnitShots" });
         else if (LaunchOptions.ShipShots != null) AddChild(new ShipShots { Name = "ShipShots" });

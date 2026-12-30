@@ -57,6 +57,7 @@ public static partial class ScenarioCatalog
         new(14, "lategame", "Late Game", "Performance reference (DD-094): 10 players late in a match, every settleable island built on, with capitals of all tiers, colonies, trade routes, fleets, troops, one war, fires and construction sites. Start with --bench for the automatic measurement."),
         new(15, "midgame", "Mid Game", "The middle of a normal match: 6 players on a random map with the default settings (pirates, natives, disasters). You own three islands with trade routes, a town of about 450 residents that supplies itself, free land on the main island and coins and goods to try things out. The five Medium AIs have towns and colonies of their own."),
         new(16, BattleId, "Land Battle", "Two armies drawn up on an open field, a moment before the attack: infantry, cavalry, musketeers and cannons on both sides, already at war. The enemy guards an outpost with a castle, a watchtower and a Kontor. Its AI is paused, so nothing happens until you give the order; its troops defend themselves. Your castle at home has weapons for reinforcements and a transport waits at the beach."),
+        new(17, SeaBattleId, "Sea Battle", "Two fleets drawn up on the open sea, a moment before the attack: large and small warships with all cannons mounted, already at war. The enemy AI is paused, so nothing happens until you give the order; its ships defend themselves. The shipyard of your town right behind you repairs damaged ships and has wood, cloth and cannons for new ones."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -91,6 +92,7 @@ public static partial class ScenarioCatalog
             14 => LateGame(content, options),
             15 => MidGame(content, options),
             16 => Battle(content, options),
+            17 => SeaBattle(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();
