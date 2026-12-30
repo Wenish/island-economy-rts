@@ -161,6 +161,9 @@ public enum SimEventType
     NativeVillageRelocated,
     /// <summary>UI rebuild gap decision 1: the host chose Keep playing after the match ended. PlayerId = host.</summary>
     MatchContinued,
+    /// <summary>DD-133: an AI attack force set off against the player's Trading Post. PlayerId = attacked player,
+    /// EntityId = Trading Post building, Value = attacking player, Message = settlement name.</summary>
+    AiInvasionLaunched,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

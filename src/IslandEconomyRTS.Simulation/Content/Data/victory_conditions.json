@@ -1,4 +1,9 @@
 [
   { "id": "continuous", "name": "Continuous Game", "type": "none", "description": "Endless sandbox without a winner." },
-  { "id": "economic_skirmish", "name": "Economic Skirmish", "type": "settlerResidents", "defaultTarget": 140, "tierId": "settlers", "description": "The first player whose settlements house the target number of Settler residents wins. Everyone else is defeated." }
+  { "id": "economic_skirmish", "name": "Economic Skirmish", "type": "settlerResidents", "defaultTarget": 140, "targetStep": 10, "unit": "Settlers", "tierId": "settlers", "description": "The first player whose settlements house the target number of Settler residents wins. Everyone else is defeated." },
+  { "id": "population", "name": "Population", "type": "population", "defaultTarget": 1000, "minTarget": 100, "maxTarget": 20000, "targetStep": 100, "unit": "residents", "description": "The first player whose settlements house the target number of residents of any tier wins." },
+  { "id": "aristocrats", "name": "Aristocrats", "type": "settlerResidents", "defaultTarget": 500, "minTarget": 40, "maxTarget": 5000, "targetStep": 20, "unit": "Aristocrats", "tierId": "aristocrats", "description": "The first player whose settlements house the target number of Aristocrats wins." },
+  { "id": "wealth", "name": "Wealth", "type": "wealth", "defaultTarget": 100000, "minTarget": 20000, "maxTarget": 1000000, "targetStep": 10000, "unit": "coins", "description": "The first player whose treasury holds the target number of coins wins. The target must be above the starting treasury." },
+  { "id": "score", "name": "Score", "type": "score", "defaultTarget": 20000, "minTarget": 1000, "maxTarget": 200000, "targetStep": 1000, "unit": "points", "description": "The first player to reach the target score wins." },
+  { "id": "military", "name": "Military", "type": "military", "unit": "conquests", "description": "The last side standing wins. A player who loses their last settlement is defeated." }
 ]

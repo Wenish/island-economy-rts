@@ -200,24 +200,28 @@ public sealed partial class MediumAi
         if (_ai.TradeRouteId == 0) _ai.TradeRouteId = id;
     }
 
-    private ShipState? MainShip()
+    /// <summary>DD-133: ships without unit capacity; warships and transports stay out of the economy.</summary>
+    internal bool IsTradeShip(ShipState ship) => _sim.Content.GetShip(ship.DefId).UnitCapacity <= 0;
+
+    internal ShipState? MainShip()
     {
-        if (_ai.Memory.TryGetValue("mainShip", out var id) && _sim.State.Ships.TryGetValue((int)id, out var ship) && ship.OwnerId == _pid)
+        if (_ai.Memory.TryGetValue("mainShip", out var id) && _sim.State.Ships.TryGetValue((int)id, out var ship) && ship.OwnerId == _pid
+            && IsTradeShip(ship))
             return ship;
         foreach (var s in _sim.State.Ships.Values)
         {
-            if (s.OwnerId != _pid || s.TradeRouteId != 0) continue;
+            if (s.OwnerId != _pid || s.TradeRouteId != 0 || !IsTradeShip(s)) continue;
             _ai.Memory["mainShip"] = s.Id;
             return s;
         }
         return null;
     }
 
-    private int OwnShipCount()
+    internal int OwnShipCount()
     {
         var n = 0;
         foreach (var s in _sim.State.Ships.Values)
-            if (s.OwnerId == _pid) n++;
+            if (s.OwnerId == _pid && IsTradeShip(s)) n++;
         return n;
     }
 
@@ -410,11 +414,12 @@ public sealed partial class MediumAi
         if (home is null)
         {
             Log("Home settlement lost. Starting over.");
+            ClearOffense();
             _ai.HomeSettlementId = 0;
             _ai.Phase = AiPhases.Start;
             return;
         }
-        var census = new Census(_sim, home);
+        var census = CensusOf(home);
         ManageTaxes(census);
         ManageCoins();
         ManageNeedInputs(home);
@@ -430,7 +435,7 @@ public sealed partial class MediumAi
         BuildHome(home, census);
         TendPlants(home, census);
         var city = City();
-        var cityCensus = city is null ? null : new Census(_sim, city);
+        var cityCensus = city is null ? null : CensusOf(city);
         ManageUpgrades(home, census, cityCensus);
         ManageTradingPosts(home);
         ManageTradeOffers(home);
@@ -439,7 +444,7 @@ public sealed partial class MediumAi
         foreach (var colony in ProductionSettlements(includeHome: false))
         {
             BuildColony(colony, census);
-            var colonyCensus = new Census(_sim, colony);
+            var colonyCensus = CensusOf(colony);
             FixRoads(colony, colonyCensus);
             TendPlants(colony, colonyCensus);
             ManageTradeRoute(home, colony);
@@ -640,6 +645,7 @@ public sealed partial class MediumAi
         _feedKey = null;
         _economyRequest = false;
         _serviceHouse = null;
+        if (SavingForWealth) return NextEssentialBuilding(s, c);
         var reserve = _diff.ReserveCoins;
         var treasury = _player.Treasury;
         var market = c.FirstOf(AiContentIds.Marketplace);
@@ -725,7 +731,7 @@ public sealed partial class MediumAi
         // farms run out of sites.
         // DD-054: also before the territory fills up, where the new Marketplace claims the most unclaimed land (early,
         // while roads still reach the territory edge); once citizens live here, land is worth a quarter of the reserve.
-        var citizens = PlanCap(_sim, _pid) > BasePlannedTierOrder;
+        var citizens = PlanCap() > BasePlannedTierOrder;
         var landShort = LandShort(s);
         if (markets is > 0 and < MaxMarketplaces && (SiteCoolingDown(s, AiContentIds.PioneerResidence) || SiteCoolingDown(s, AiContentIds.Fisherman)
                 || SiteCoolingDown(s, AiContentIds.SheepFarm) || (ExpansionDone() && EconomyWaitsForSite(s)) || landShort)
@@ -780,10 +786,15 @@ public sealed partial class MediumAi
 
     /// <summary>Expansion first: the economy beyond fish, cloth and bricks waits for the colony (or a failed attempt).</summary>
     private bool ExpansionDone() =>
-        UngrownCropGroups() == 0 && HasToolChainSettlement() || _ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry;
+        ProductionIslandsFull() || UngrownCropGroups() == 0 && HasToolChainSettlement()
+        || _ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry;
 
-    private bool ProductionNeedsExpansion() =>
-        MissingCropGroups().Count > 0 || !HasToolChainSettlement();
+    internal bool ProductionNeedsExpansion() =>
+        !ProductionIslandsFull() && (MissingCropGroups().Count > 0 || !HasToolChainSettlement());
+
+    /// <summary>DD-133: the difficulty's limit of production islands after the home is reached.</summary>
+    private bool ProductionIslandsFull() =>
+        _diff.MaxProductionIslands > 0 && ProductionSettlements(includeHome: false).Count >= _diff.MaxProductionIslands;
 
     private bool IslandSupportsToolChain(IslandDefinition island) =>
         Model.ChainHeadsOf(AiContentIds.Tools)
@@ -944,7 +955,7 @@ public sealed partial class MediumAi
     /// producer only consumes other needed goods (clothes from cloth), with that producer.</summary>
     private List<(string Good, BuildingDefinition Head)> ProcessedGoods()
     {
-        var cap = PlanCap(_sim, _pid);
+        var cap = PlanCap();
         var needed = new List<string>();
         foreach (var tier in _sim.Content.Tiers)
         {
@@ -1104,6 +1115,9 @@ public sealed partial class MediumAi
             foreach (var need in tier.Needs)
             {
                 if (need.Kind != NeedKind.Service || !TierServiceIds.Contains(need.Target)) continue;
+                // DD-133: no services that only the upgrade beyond the difficulty's tier limit needs.
+                if (TierCapped && tier.Order >= TierLimit && !need.RequiredForGrowth && !NeededBelowTierLimit(need.Target)) continue;
+                if (SavingForWealth && !EssentialService(tier, need)) continue;
                 var serviceId = need.Target;
                 BuildingDefinition? def = null;
                 foreach (var d in _sim.Content.Buildings)
@@ -1189,7 +1203,7 @@ public sealed partial class MediumAi
     {
         if (_ai.Memory.TryGetValue("clearTick", out var last) && Tick - last < SimTime.SecondsToTicks(ServiceClearSeconds)) return false;
         // The early town still grows into free land (the food chain goes first); only a citizen town clears houses.
-        if (PlanCap(_sim, _pid) <= BasePlannedTierOrder) return false;
+        if (PlanCap() <= BasePlannedTierOrder) return false;
         var def = Def(request.BuildingId);
         // The target house first, then the other uncovered houses of its kind.
         var targets = new List<(BuildingState House, double X, double Y)>();
@@ -1311,12 +1325,12 @@ public sealed partial class MediumAi
     private bool ClearBlockForService(SettlementState s, Census c, SiteRequest request)
     {
         // The early town still grows into free land (the food chain goes first); only a citizen town clears houses.
-        if (PlanCap(_sim, _pid) <= BasePlannedTierOrder) return false;
+        if (PlanCap() <= BasePlannedTierOrder) return false;
         if (_serviceHouse is { } target && ClearGridBlockForService(s, c, request, target)) return true;
         var topTier = _sim.Content.Tiers.LastOrDefault(t => c.HappinessByTier.ContainsKey(t.Id));
         if (topTier is null || !topTier.Needs.Any(n => n.Kind == NeedKind.Service && n.Target == Def(request.BuildingId).ServiceId)) return false;
         // The missing site first makes the second city due (CityDue); houses give way once it exists or failed.
-        if (City() is null && !_ai.Memory.ContainsKey("cityRetry")) return false;
+        if (_diff.BuildsSecondCity && City() is null && !_ai.Memory.ContainsKey("cityRetry")) return false;
         var mayDemolish = !(_ai.Memory.TryGetValue("clearTick", out var last) && Tick - last < SimTime.SecondsToTicks(ServiceClearSeconds));
         var def = Def(request.BuildingId);
         var serviceId = def.ServiceId!;
@@ -1455,7 +1469,7 @@ public sealed partial class MediumAi
 
     private void BuildColony(SettlementState colony, Census home)
     {
-        var c = new Census(_sim, colony);
+        var c = CensusOf(colony);
         _ruinsCleared += ClearRuins(c, MaxRuinDemolitionsPerDecision - _ruinsCleared);
         if (c.UnderConstruction >= _diff.MaxParallelConstructions) return;
         bool Can(string id) => !SiteCoolingDown(colony, id) && Unlocked(colony, Def(id));
@@ -1474,7 +1488,8 @@ public sealed partial class MediumAi
                 if (!ChainFeasible(colony, island, crop.Head)) continue;
                 _blocked = false;
                 _feedKey = null;
-                if (Chain(colony, c, crop.Head, first ? MinCropUnits : CropUnits(home, crop), null, 0) is { } req) return req;
+                var units = first ? MinCropUnits : SavingForWealth ? EssentialCropUnits(home, crop) : CropUnits(home, crop);
+                if (units > 0 && Chain(colony, c, crop.Head, units, null, 0) is { } req) return req;
                 if (first) return null; // the first crop's starter chain goes before everything else
             }
             return null;
@@ -1485,7 +1500,7 @@ public sealed partial class MediumAi
         if (next is null) next = CropChains(first: true);
         SiteRequest? SiteForToolChain()
         {
-            if (island is null) return null;
+            if (island is null || SavingForWealth) return null;
             if (ToolChainSettlementId() != colony.Id) return null;
             foreach (var head in Model.ChainHeadsOf(AiContentIds.Tools))
                 if (ChainFeasible(colony, island, head)
@@ -1503,7 +1518,7 @@ public sealed partial class MediumAi
         // DD-054: a crop chain without a site grows the colony's territory.
         else if (next is null && island is not null && c.Count(AiContentIds.Marketplace) is > 0 and < MaxMarketplaces
             && !MarketUnderConstruction(c) && Can(AiContentIds.Marketplace)
-            && _player.Treasury - Def(AiContentIds.Marketplace).BuildCost.Coins >= _diff.ReserveCoins / 4
+            && _player.Treasury - Def(AiContentIds.Marketplace).BuildCost.Coins >= (SavingForWealth ? Reserve : _diff.ReserveCoins / 4)
             && CropPlan().Any(crop => crop.SettlementId == colony.Id
                 && Model.ChainMembers(crop.Head).Any(d => SiteCoolingDown(colony, d.Id) && Unlocked(colony, d))))
             next = new SiteRequest(AiContentIds.Marketplace, SiteFocus.Expand);
@@ -1603,6 +1618,10 @@ public sealed partial class MediumAi
 
     /// <summary>Happiness above the tier's growth/upgrade threshold at which the AI raises taxes when short of coins.</summary>
     public const int TaxComfortMargin = 10;
+    /// <summary>DD-133 adaptive taxes: lower a tier's tax below this average happiness.</summary>
+    public const int AdaptiveTaxLowHappiness = 70;
+    /// <summary>DD-133 adaptive taxes: raise a tier's tax above this average happiness, up to the target rate.</summary>
+    public const int AdaptiveTaxHighHappiness = 85;
 
     private void ManageTaxes(Census c)
     {
@@ -1647,15 +1666,25 @@ public sealed partial class MediumAi
             _ai.Memory.Remove(restoreKey);
             var avg = hp.Sum / (double)hp.Count;
             var desired = _diff.TargetTaxRatePercent;
+            // DD-133: adaptive taxes keep the shortage boost, measured against at least the default level's reserve,
+            // so a small reserve does not cut the income the economy needs.
+            var cushion = _diff.AdaptiveTaxes
+                ? Math.Max(Reserve, MatchFactory.EffectiveAiDifficulty(_sim.Content, null).ReserveCoins)
+                : Reserve;
             if (_player.Treasury < 0) desired += 2 * rule.StepPercent;
-            else if (_player.Treasury < _diff.ReserveCoins) desired += rule.StepPercent;
-            else if (_player.Treasury < 2 * _diff.ReserveCoins && rate > desired) desired = rate; // hysteresis
+            else if (_player.Treasury < cushion) desired += rule.StepPercent;
+            else if (_player.Treasury < 2 * cushion && rate > desired) desired = rate; // hysteresis
             // Short of coins and the tier is comfortably above its growth and upgrade happiness: one more step (each
             // costs happinessPerPercent × step). Upgrades and new buildings are coin-bound (DD-045 small houses).
             var comfort = Math.Max(tier.MinHappinessForGrowth, tier.Upgrade?.MinHappiness ?? 0);
-            if (_player.Treasury < 2 * _diff.ReserveCoins && avg >= comfort + TaxComfortMargin)
+            if (_player.Treasury < 2 * cushion && avg >= comfort + TaxComfortMargin)
                 desired = Math.Max(desired, rate + rule.StepPercent);
-            else if (_player.Treasury < 2 * _diff.ReserveCoins && avg >= comfort && rate > desired) desired = rate;
+            else if (_player.Treasury < 2 * cushion && avg >= comfort && rate > desired) desired = rate;
+            if (_diff.AdaptiveTaxes)
+            {
+                AdaptTax(tier, rate, desired, avg, least, stepHappiness);
+                continue;
+            }
             if (avg < tier.MinHappinessForGrowth + 5) desired = Math.Min(desired, rate - rule.StepPercent);
             // DD-059: no raise that would push a house below the emigration threshold.
             if (least - stepHappiness < threshold) desired = Math.Min(desired, rate);
@@ -1667,6 +1696,27 @@ public sealed partial class MediumAi
             if (!_sim.Validate(_pid, cmd).Success) continue;
             Issue(cmd, $"Tax for {tier.Name}: {rate}% -> {next}% (happiness {avg:F0}, treasury {_player.Treasury}).");
         }
+    }
+
+    /// <summary>DD-133: lowers the tax below <see cref="AdaptiveTaxLowHappiness"/> and raises it above
+    /// <see cref="AdaptiveTaxHighHappiness"/> up to <paramref name="target"/> (the target rate plus the shortage
+    /// boost). One step per population interval at most, as happiness is only recomputed then.</summary>
+    private void AdaptTax(PopulationTierDefinition tier, int rate, int target, double avg, int? least, double stepHappiness)
+    {
+        var rule = _sim.Content.Balance.TaxRate;
+        var desired = rate;
+        if (avg < AdaptiveTaxLowHappiness) desired = rate - rule.StepPercent;
+        else if (avg > AdaptiveTaxHighHappiness && rate < target) desired = Math.Min(target, rate + rule.StepPercent);
+        if (desired > target) desired = rate - rule.StepPercent;
+        if (desired > rate && least - stepHappiness < _sim.Content.Balance.EmigrationHappinessThreshold) desired = rate;
+        desired = Math.Clamp(desired, rule.MinPercent, rule.MaxPercent);
+        if (desired == rate) return;
+        var key = "adaptiveTax:" + tier.Id;
+        if (_ai.Memory.TryGetValue(key, out var last) && Tick - last < SimTime.SecondsToTicks(_sim.Content.Balance.PopulationIntervalSeconds)) return;
+        var cmd = new SetTaxRateCommand(tier.Id, desired);
+        if (!_sim.Validate(_pid, cmd).Success) return;
+        _ai.Memory[key] = Tick;
+        Issue(cmd, $"Tax for {tier.Name}: {rate}% -> {desired}% (happiness {avg:F0}).");
     }
 
     /// <summary>DD-059: per tier, the lowest happiness of the player's residences that can emigrate (completed,
@@ -1760,7 +1810,7 @@ public sealed partial class MediumAi
 
     /// <summary>Residents' goods are only bought once a production settlement stands (the start capital goes into
     /// building up) and the treasury holds <see cref="NeedBuyCoins"/> above the reserve.</summary>
-    private bool CanBuyNeeds() => HasProductionSettlement() && _player.Treasury >= _diff.ReserveCoins + NeedBuyCoins;
+    private bool CanBuyNeeds() => HasProductionSettlement() && _player.Treasury >= Reserve + NeedBuyCoins;
 
     /// <summary>Share of the trader's restock rate of a residents' good the upgrade gates count as supply while
     /// <see cref="CanBuyNeeds"/> holds (the main ship tops the good up there).</summary>
@@ -1784,7 +1834,7 @@ public sealed partial class MediumAi
         {
             if (b.OwnerId != _pid || b.Residence is not { } r || content.FindTier(r.TierId) is not { } tier) continue;
             tiers.Add(tier.Id);
-            if (tier.UpgradeToTierId is { } next) tiers.Add(next);
+            if (tier.UpgradeToTierId is { } next && !(TierCapped && content.FindTier(next) is { } n && AboveTierLimit(n))) tiers.Add(next);
         }
         var goods = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var id in tiers)
@@ -1819,18 +1869,104 @@ public sealed partial class MediumAi
 
     // ---------------------------------------------------------------- upgrades / shipyard / routes
 
+    internal void ManageUpgrades(SettlementState home) => ManageUpgrades(home, CensusOf(home), null);
+
+    internal void ManageTaxes(SettlementState home) => ManageTaxes(CensusOf(home));
+
     private void ManageUpgrades(SettlementState home, Census c, Census? city)
     {
         // DD-054: the second city's houses share the gates (and the production) with the home town.
         var houses = city is null ? c.Buildings : c.Buildings.Concat(city.Buildings).ToList();
+        if (TierCapped) HoldAtTierLimit();
         var n = FirstStepUpgrades(c, houses);
         GateUpgrades(home, c, city, houses, n);
+        if (TierCapped || _ai.Memory.ContainsKey(TierLockUsedKey)) ManageTierLimitLock();
+    }
+
+    private const string TierLockUsedKey = "tierLockUsed";
+
+    /// <summary>DD-133: switches off auto-upgrade on every own house whose next tier lies above the tier limit. The
+    /// switch survives an upgrade, so houses that just reached the limit would otherwise keep rising.</summary>
+    private void HoldAtTierLimit()
+    {
+        var content = _sim.Content;
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != _pid || b.IsRuin || b.Residence is not { AutoUpgrade: true } r) continue;
+            if (content.FindTier(r.TierId)?.UpgradeToTierId is { } id && content.FindTier(id) is { } next && AboveTierLimit(next))
+                Issue(new SetAutoUpgradeCommand(b.Id, false));
+        }
+    }
+
+    private static string TierLockKey(int settlementId) => "tierLock:" + settlementId;
+
+    /// <summary>DD-133: while the difficulty caps the tier, locks a settlement's building material once houses there
+    /// could rise above the limit. Unlocks while houses below the limit wait to upgrade, unless a house could still
+    /// pass the limit before the next decision.</summary>
+    private void ManageTierLimitLock()
+    {
+        var content = _sim.Content;
+        foreach (var s in _sim.State.Settlements.Values)
+        {
+            if (s.OwnerId != _pid) continue;
+            var key = TierLockKey(s.Id);
+            var ours = _ai.Memory.ContainsKey(key);
+            if (!TierCapped)
+            {
+                if (!ours) continue;
+                _ai.Memory.Remove(key);
+                if (s.BuildingMaterialLocked) Issue(new SetBuildingMaterialLockCommand(s.Id, false), $"Unlocked building material in {s.Name}.");
+                continue;
+            }
+            bool atLimit = false, waiting = false, risk = false;
+            var slow = _diff.DecisionIntervalSeconds >= content.Balance.PopulationIntervalSeconds;
+            foreach (var b in _sim.State.Buildings.Values)
+            {
+                if (b.SettlementId != s.Id || b.IsRuin || b.Construction != ConstructionState.Completed || b.Residence is not { } r) continue;
+                if (content.FindTier(r.TierId)?.UpgradeToTierId is not { } id || content.FindTier(id) is not { } next) continue;
+                if (AboveTierLimit(next))
+                {
+                    atLimit = true;
+                    if (r.AutoUpgrade) risk = true;
+                }
+                else if (r.AutoUpgrade)
+                {
+                    waiting = true;
+                    if (slow && next.Order == TierLimit) risk = true;
+                }
+            }
+            var locked = atLimit && (risk || !waiting);
+            if (locked == s.BuildingMaterialLocked || !locked && !ours) continue;
+            if (!Issue(new SetBuildingMaterialLockCommand(s.Id, locked))) continue;
+            LogThrottled(key + locked, locked
+                ? $"Locked building material in {s.Name} to stay at the tier limit."
+                : $"Unlocked building material in {s.Name} for further upgrades.", 300);
+            if (locked)
+            {
+                _ai.Memory[key] = Tick;
+                _ai.Memory[TierLockUsedKey] = 1;
+            }
+            else _ai.Memory.Remove(key);
+        }
+        if (!TierCapped) _ai.Memory.Remove(TierLockUsedKey);
     }
 
     /// <summary>Auto-upgrade into the first cloth tier (pioneers → settlers). Later steps go through
     /// <see cref="GateUpgrades"/>. Returns the commands issued.</summary>
     private int FirstStepUpgrades(Census c, List<BuildingState> houses)
     {
+        if (SavingForWealth)
+        {
+            var held = 0;
+            foreach (var b in houses)
+            {
+                if (held >= MaxUpgradeTogglesPerDecision) break;
+                if (b.Residence is not { AutoUpgrade: true } r || _sim.Content.FindTier(r.TierId) is not { UpgradeToTierId: { } id } tier
+                    || _sim.Content.FindTier(id) is not { } next || !IsFirstStep(tier, next)) continue;
+                if (TryIssue(new SetAutoUpgradeCommand(b.Id, false))) held++;
+            }
+            return held;
+        }
         var weaver = c.FirstOf(AiContentIds.Weaver);
         if (weaver is null || weaver.Construction != ConstructionState.Completed) return 0;
         // Stock the new tier's essential good before committing the first households.
@@ -1850,6 +1986,7 @@ public sealed partial class MediumAi
             if (b.Residence is null || b.Residence.AutoUpgrade || b.Construction != ConstructionState.Completed) continue;
             var tier = _sim.Content.FindTier(b.Residence.TierId);
             if (tier?.UpgradeToTierId is not { } targetId) continue;
+            if (TierCapped && _sim.Content.FindTier(targetId) is { } target && AboveTierLimit(target)) continue;
             var nextCloth = ClothPerHouse(targetId);
             if (ClothPerHouse(tier.Id) > 0 || nextCloth <= 0) continue;
             if ((clothHouses + 1) * nextCloth > supply) continue;
@@ -1929,7 +2066,7 @@ public sealed partial class MediumAi
         // Expansion first: coins and bricks go to the second ship and colony before more storage.
         if (AiRouteIds().Count == 0 || !StoragePressure(home)) return;
         var cost = next.UpgradeCost ?? CostDefinition.Free;
-        if (_player.Treasury - cost.Coins < _diff.ReserveCoins) return;
+        if (_player.Treasury - cost.Coins < Reserve) return;
         foreach (var g in cost.Goods)
         {
             var keep = g.Resource == AiContentIds.Bricks ? ColonyBricks() : TradingPostKeepStock;
@@ -2013,7 +2150,7 @@ public sealed partial class MediumAi
             if (def.Mining is not { } mining || MineRules.MountainAt(_sim, b.Origin) is not { } here) continue;
             if (MineRules.UpgradeTarget(_sim, b) is { } next && ConstructionRules.IsUnlocked(_sim, _pid, next) && UpgradeHelps(here, next))
             {
-                if (_player.Treasury - next.BuildCost.Coins < _diff.ReserveCoins) return;
+                if (_player.Treasury - next.BuildCost.Coins < Reserve) return;
                 var cmd = new UpgradeMineCommand(b.Id);
                 var check = _sim.Validate(_pid, cmd);
                 if (check.Success) Issue(cmd, $"Upgraded the depleted {def.Name} {b.Id} to {next.Name}.");
@@ -2111,18 +2248,21 @@ public sealed partial class MediumAi
     /// automatic broadside fire defends the ship.</summary>
     private void ArmShips(SettlementState home)
     {
+        var reserved = WarshipCannonNeed();
         foreach (var ship in _sim.State.Ships.Values.ToList())
         {
             if (ship.OwnerId != _pid) continue;
+            if (reserved > 0 && ship.DefId == WarshipId) continue;
             // DD-069: a ship on its way to pay tribute must arrive unarmed.
             if (_ai.ShipTask == TaskTribute && _ai.ShipTaskShipId == ship.Id) continue;
             var def = _sim.Content.GetShip(ship.DefId);
             var room = def.MaxCannons - ship.MountedCannons;
             if (room <= 0) continue;
             var cargo = ship.CargoAmount(NavalCombatSystem.CannonResourceId);
+            if (reserved > 0 && !RecentlyAttacked()) continue;
             if (cargo < room && ship.DockedAtId == home.Id)
             {
-                var load = Math.Min(room - cargo, Math.Min(ConstructionRules.Available(home, NavalCombatSystem.CannonResourceId),
+                var load = Math.Min(room - cargo, Math.Min(ConstructionRules.Available(home, NavalCombatSystem.CannonResourceId) - reserved,
                     MaritimeRules.FreeCargoSpace(ship, def, NavalCombatSystem.CannonResourceId)));
                 if (load > 0 && Issue(new LoadCargoCommand(ship.Id, NavalCombatSystem.CannonResourceId, load))) cargo += load;
             }
@@ -2133,7 +2273,9 @@ public sealed partial class MediumAi
 
     private void ManageShipyard(SettlementState home, Census c)
     {
-        var desiredShips = Math.Max(2, ProductionSettlements(includeHome: true).Count) + (City() is null ? 0 : 1);
+        // DD-133: extra trade ships follow once the first colony stands, so they do not delay it.
+        var desiredShips = Math.Max(2, ProductionSettlements(includeHome: true).Count) + (City() is null ? 0 : 1) + (_diff.ExtraTradeShips > 0 && HasProductionSettlement() ? _diff.ExtraTradeShips : 0);
+        if (SavingForWealth) desiredShips = EssentialShips();
         if (OwnShipCount() >= desiredShips) return;
         // DD-060: a full fleet waits for a harbour office instead of ordering more ships.
         if (FleetRules.FleetCount(_sim, _pid) >= FleetRules.FleetLimit(_sim, _pid))
@@ -2191,7 +2333,7 @@ public sealed partial class MediumAi
             if (!_sim.State.Ships.Values.Any(s => s.OwnerId == _pid && s.TradeRouteId == existing.Id))
             {
                 var mainShip = MainShip();
-                var spare = _sim.State.Ships.Values.FirstOrDefault(s => s.OwnerId == _pid && s != mainShip && s.TradeRouteId == 0);
+                var spare = _sim.State.Ships.Values.FirstOrDefault(s => s.OwnerId == _pid && s != mainShip && s.TradeRouteId == 0 && IsTradeShip(s));
                 if (spare is not null)
                     Issue(new AssignShipToRouteCommand(existing.Id, spare.Id), $"Assigned ship {spare.Id} to trade route {existing.Name}.");
             }
@@ -2217,7 +2359,7 @@ public sealed partial class MediumAi
         var main = MainShip();
         ShipState? routeShip = null;
         foreach (var s in _sim.State.Ships.Values)
-            if (s.OwnerId == _pid && s != main && s.TradeRouteId == 0) { routeShip = s; break; }
+            if (s.OwnerId == _pid && s != main && s.TradeRouteId == 0 && IsTradeShip(s)) { routeShip = s; break; }
         if (routeShip is null) return;
         var create = new CreateTradeRouteCommand($"{home.Name} to {colony.Name}", RouteStops(home, colony));
         if (!_sim.Validate(_pid, create).Success) return;
@@ -2263,22 +2405,33 @@ public sealed partial class MediumAi
         var bricks = ConstructionRules.Available(home, AiContentIds.Bricks);
         var needBricks = (c.Count(AiContentIds.Stonemason) == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
             && bricks < ColonyBricks()) || (recentShort(AiContentIds.Bricks) && bricks < 20);
+        if (SavingForWealth)
+        {
+            // Only materials an essential building is missing.
+            needTools = recentShort(AiContentIds.Tools) && tools < 30;
+            needWood = recentShort(AiContentIds.Wood) && wood < 25;
+            needBricks = recentShort(AiContentIds.Bricks) && bricks < 20;
+        }
         var needGoods = TraderId() != 0 ? ShortNeedGoods(home) : [];
         var buyNeeds = needGoods.Count > 0 && CanBuyNeeds();
         var needCannons = RecentlyAttacked() && ship.MountedCannons < _sim.Content.GetShip(ship.DefId).MaxCannons
             && _player.Treasury >= _diff.ReserveCoins + CannonBuyCoins + 200;
         var needSwords = SwordsToBuy(home) >= 3 && _player.Treasury >= _diff.ReserveCoins;
-        if ((needTools || needWood || needBricks || buyNeeds || needCannons || needSwords) && _player.Treasury >= 300 && TraderId() != 0)
+        var needMilitary = _player.Treasury >= _diff.ReserveCoins
+            && !_ai.Memory.ContainsKey(MilBuyKey) && MilitaryGoodsToBuy(home).Count > 0;
+        if (needMilitary && TraderId() != 0) _ai.Memory[MilBuyKey] = Tick;
+        if ((needTools || needWood || needBricks || buyNeeds || needCannons || needSwords || needMilitary) && _player.Treasury >= 300 && TraderId() != 0)
         {
             StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : needWood ? $"Wood low ({wood}): sailing to the trader."
                 : needBricks ? "Buying bricks for expansion." : needCannons ? "Attacked: sailing to the trader for cannons."
                 : needSwords ? "Garrison short of swords: sailing to the trader."
+                : needMilitary ? "Buying supplies for the army at the trader."
                 : $"Residents short of {string.Join(", ", needGoods)}: sailing to the trader.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, TraderId()));
             return;
         }
 
-        if (ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents
+        if (!SavingForWealth && ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents
             && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= ColonyWood && tools >= 18
             && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks()
             && !(_ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry))
@@ -2286,7 +2439,7 @@ public sealed partial class MediumAi
             StartTask(TaskColony, ship, "Preparing another production settlement.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
         }
-        else if (CityDue(home, c) && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= ColonyWood && tools >= 18
+        else if (!SavingForWealth && CityDue(home, c) && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= ColonyWood && tools >= 18
             && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks())
             StartCityFounding(home, ship);
         else if (ShipIdle(ship)) TryStartNativeBarter(home, ship);
@@ -2302,7 +2455,7 @@ public sealed partial class MediumAi
     private bool ColonyWoodShort(SettlementState home, Census c) =>
         ConstructionRules.Available(home, AiContentIds.Wood) < ColonyWood && HasProductionSettlement()
         && home.TradingPostTier >= 2
-        && ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents
+        && !SavingForWealth && ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents
         && _player.Treasury >= _diff.ReserveCoins + 1500
         && ConstructionRules.Available(home, AiContentIds.Tools) >= 18
         && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks();
@@ -2349,11 +2502,12 @@ public sealed partial class MediumAi
             var trader = _sim.State.Traders[traderId];
             var shipDef = _sim.Content.GetShip(ship.DefId);
             var bought = new List<string>();
-            var toolTarget = OwnToolsProducing(new Census(_sim, home)) ? 20 : 40;
-            foreach (var (res, target) in new[] { (AiContentIds.Tools, toolTarget), (AiContentIds.Wood, ColonyWoodShort(home, new Census(_sim, home)) ? ColonyWood + 10 : 40), (AiContentIds.Bricks, ColonyBricks() + 3) })
+            var toolTarget = OwnToolsProducing(CensusOf(home)) ? 20 : 40;
+            foreach (var (res, target) in new[] { (AiContentIds.Tools, toolTarget), (AiContentIds.Wood, ColonyWoodShort(home, CensusOf(home)) ? ColonyWood + 10 : 40), (AiContentIds.Bricks, ColonyBricks() + 3) })
             {
                 var good = MaritimeRules.TraderGood(_sim, trader, res);
                 if (good is null) continue;
+                if (SavingForWealth && !RecentlyShort(res, 180)) continue;
                 var have = ConstructionRules.Available(home, res) + ship.CargoAmount(res);
                 var amount = Math.Min(target - have, trader.Stock.GetOrDefault(res));
                 amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, res));
@@ -2366,7 +2520,7 @@ public sealed partial class MediumAi
             {
                 var good = MaritimeRules.TraderGood(_sim, trader, res);
                 if (good is null) continue;
-                var spare = _player.Treasury - _diff.ReserveCoins - NeedBuyCoins / 2;
+                var spare = _player.Treasury - Reserve - NeedBuyCoins / 2;
                 var amount = Math.Min(NeedBuyTarget - ConstructionRules.Available(home, res) - ship.CargoAmount(res), trader.Stock.GetOrDefault(res));
                 amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, res));
                 amount = Math.Min(amount, ConstructionRules.FreeCapacity(home, res) - ship.CargoAmount(res));
@@ -2394,6 +2548,25 @@ public sealed partial class MediumAi
                 amount = Math.Min(amount, ConstructionRules.FreeCapacity(home, SwordsId) - ship.CargoAmount(SwordsId));
                 amount = Math.Min(amount, Math.Max(0, _player.Treasury - _diff.ReserveCoins / 2) / sword.BuyPrice);
                 if (amount > 0 && Issue(new BuyGoodsCommand(ship.Id, SwordsId, amount))) bought.Add($"{amount} swords");
+            }
+            foreach (var (res, want) in MilitaryGoodsToBuy(home))
+            {
+                if (MaritimeRules.TraderGood(_sim, trader, res) is not { BuyPrice: > 0 } good) continue;
+                var amount = Math.Min(want - ship.CargoAmount(res), trader.Stock.GetOrDefault(res));
+                amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, res));
+                amount = Math.Min(amount, ConstructionRules.FreeCapacity(home, res) - ship.CargoAmount(res));
+                amount = Math.Min(amount, Math.Max(0, _player.Treasury - _diff.ReserveCoins / 2) / good.BuyPrice);
+                if (amount > 0 && Issue(new BuyGoodsCommand(ship.Id, res, amount))) bought.Add($"{amount} {res}");
+            }
+            if (_diff.Warships > 0 && !RecentlyAttacked()
+                && MaritimeRules.TraderGood(_sim, trader, NavalCombatSystem.CannonResourceId) is { BuyPrice: > 0 } warCannon)
+            {
+                var res = NavalCombatSystem.CannonResourceId;
+                var amount = Math.Min(WarshipCannonNeed() - ConstructionRules.Available(home, res) - ship.CargoAmount(res), trader.Stock.GetOrDefault(res));
+                amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, res));
+                amount = Math.Min(amount, ConstructionRules.FreeCapacity(home, res) - ship.CargoAmount(res));
+                amount = Math.Min(amount, Math.Max(0, _player.Treasury - Reserve - CannonBuyCoins) / warCannon.BuyPrice);
+                if (amount > 0 && Issue(new BuyGoodsCommand(ship.Id, res, amount))) bought.Add($"{amount} cannons");
             }
             Log(bought.Count > 0 ? $"Bought {string.Join(", ", bought)} at the trader." : "Trader had nothing affordable.");
             _ai.ShipTaskStage = 1;
@@ -2537,10 +2710,10 @@ public sealed partial class MediumAi
         public bool StorageNearlyFull { get; }
         public Dictionary<string, (int Sum, int Count)> HappinessByTier { get; } = new(StringComparer.Ordinal);
 
-        public Census(GameSimulation sim, SettlementState s)
+        public Census(GameSimulation sim, SettlementState s, int maxTierOrder)
         {
             _sim = sim;
-            var planCap = PlanCap(sim, s.OwnerId);
+            var planCap = PlanCap(sim, s.OwnerId, maxTierOrder);
             foreach (var b in sim.State.Buildings.Values)
             {
                 if (b.SettlementId != s.Id) continue;
@@ -2578,7 +2751,8 @@ public sealed partial class MediumAi
                     if (need.Kind == NeedKind.Good)
                         PlannedDemand[need.Target] = PlannedDemand.GetValueOrDefault(need.Target)
                             + Math.Max(need.ConsumptionPerResidentPerMinute * aspired.MaxResidentsPerResidence, ConsumptionOf(tier, need.Target) * r.MaxResidents);
-                if (tier.UpgradeToTierId is { } nextId && sim.Content.FindTier(nextId) is { } next)
+                if (tier.UpgradeToTierId is { } nextId && sim.Content.FindTier(nextId) is { } next
+                    && (maxTierOrder >= MaxPlannedTierOrder || next.Order <= maxTierOrder))
                     foreach (var need in next.Needs)
                     {
                         if (need.Kind != NeedKind.Good) continue;

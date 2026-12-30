@@ -5,7 +5,7 @@ namespace IslandEconomyRTS.Simulation;
 
 /// <summary>An AI difficulty as shown in the match setup. Only implemented difficulties have their own behaviour;
 /// the others are selectable but run the Medium AI (<see cref="Note"/> says so).</summary>
-public sealed record AiDifficultyChoice(string Id, string Name, bool Implemented, string? Note);
+public sealed record AiDifficultyChoice(string Id, string Name, bool Implemented, string? Note, string Description = "");
 
 /// <summary>Creates matches from a <see cref="MatchConfig"/> (Quick Play, singleplayer, multiplayer host, scenarios).</summary>
 public static class MatchFactory
@@ -16,15 +16,28 @@ public static class MatchFactory
         var errors = new List<string>();
         var map = content.FindMap(config.MapId);
         if (map is null) errors.Add($"Unknown map '{config.MapId}'.");
-        if (content.FindStartingConditions(config.StartingConditionsId) is null) errors.Add($"Unknown starting conditions '{config.StartingConditionsId}'.");
+        var start = content.FindStartingConditions(config.StartingConditionsId);
+        if (start is null) errors.Add($"Unknown starting conditions '{config.StartingConditionsId}'.");
         var victory = content.FindVictoryCondition(config.VictoryConditionId);
         if (victory is null) errors.Add($"Unknown victory condition '{config.VictoryConditionId}'.");
-        else if (victory.Type != VictoryType.None && config.VictoryTargetOverride is <= 0) errors.Add("Victory target must be positive.");
+        else if (victory.HasTarget)
+        {
+            var target = config.VictoryTargetOverride ?? victory.DefaultTarget;
+            if (target <= 0) errors.Add("Victory target must be positive.");
+            else if (victory.HasTargetRange && (target < victory.MinTarget || target > victory.MaxTarget))
+                errors.Add($"Victory target must be between {victory.MinTarget} and {victory.MaxTarget}.");
+            else if (victory.Type == VictoryType.Wealth && (config.StartingTreasuryOverride ?? start?.Treasury) is { } treasury && target <= treasury)
+                errors.Add($"Wealth target must be above the starting treasury ({treasury}).");
+        }
+        else if (victory.Type == VictoryType.Military && config.PeacefulMode) errors.Add("Military victory is not available in peaceful mode.");
         if (config.StartingTreasuryOverride is < 0) errors.Add("Starting treasury must not be negative.");
         if (!content.Balance.GameSpeeds.Contains(config.InitialSpeed)) errors.Add($"Speed {config.InitialSpeed} is not allowed.");
 
         var active = config.Slots.Where(s => s.Kind is SlotKind.Human or SlotKind.Ai).ToList();
         if (active.Count == 0) errors.Add("At least one human or AI slot is required.");
+        else if (victory?.Type == VictoryType.Military
+                 && active.Count(s => s.Team == 0) + active.Where(s => s.Team != 0).Select(s => s.Team).Distinct().Count() < 2)
+            errors.Add("Military victory needs at least two opposing sides.");
         if (map is not null && active.Count > map.StartPositions.Count)
             errors.Add($"Map '{map.Id}' supports {map.StartPositions.Count} players, {active.Count} configured.");
         if (config.Slots.Select(s => s.SlotIndex).Distinct().Count() != config.Slots.Count) errors.Add("Duplicate slot indices.");
@@ -53,7 +66,7 @@ public static class MatchFactory
     /// <summary>Difficulties for the match setup, in content order.</summary>
     public static List<AiDifficultyChoice> AiDifficulties(ContentDatabase content) =>
         content.AiDifficulties
-            .Select(d => new AiDifficultyChoice(d.Id, d.Name, d.Implemented, d.Implemented ? null : "Not implemented in 0.0.1: plays as Medium."))
+            .Select(d => new AiDifficultyChoice(d.Id, d.Name, d.Implemented, d.Implemented ? null : "Not implemented in 0.0.1: plays as Medium.", d.Description))
             .ToList();
 
     /// <summary>The difficulty whose behaviour actually runs: the chosen one if implemented, else the balance

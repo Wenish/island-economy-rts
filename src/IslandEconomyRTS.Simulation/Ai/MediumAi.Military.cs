@@ -7,7 +7,8 @@ using IslandEconomyRTS.Simulation.Systems.Land;
 
 namespace IslandEconomyRTS.Simulation.Ai;
 
-/// <summary>DD-075 (docs/design/MilitarySystem.md, "KI"): the Medium AI only defends, with the same commands as a human.
+/// <summary>DD-075/DD-133 (docs/design/MilitarySystem.md, "KI"): the AI defends with the same commands as a human and,
+/// at war, attacks through <see cref="ManageOffense"/>.
 /// <list type="bullet">
 /// <item>Alert: at war with a player, or threatened (hostile land units on an own island or within
 /// <see cref="ThreatRadius"/> tiles of an own Trading Post, hostile ships with troops aboard within that radius, capture
@@ -18,7 +19,7 @@ namespace IslandEconomyRTS.Simulation.Ai;
 /// Without own sword production the main ship buys swords at the trader (<see cref="SwordsToBuy"/>).</item>
 /// <item>Always (when it has units): units below <see cref="HealBelowFraction"/> HP go to heal, the garrison of an
 /// island attack-moves against the hostile unit nearest to a threatened own Trading Post, and idle units without a
-/// threat return next to their island's castle. Units never leave their island.</item>
+/// threat return next to their island's castle. Units of an attack force are left to the offense.</item>
 /// </list></summary>
 public sealed partial class MediumAi
 {
@@ -41,16 +42,23 @@ public sealed partial class MediumAi
     /// <summary>At most this many units' worth of swords per trader trip.</summary>
     private const int SwordUnitsPerTrip = 5;
     private const string AlertKey = "milAlert";
+    private const string ThreatSeenKey = "milThreat";
 
     private readonly record struct Threat(int SettlementId, int Island, double X, double Y);
 
     /// <summary>One military turn (Develop phase, before the main ship's errands so a sword purchase can start).</summary>
     internal void ManageMilitary(SettlementState home)
     {
-        if (_sim.State.Match.PeacefulMode || _sim.Content.FindUnit(InfantryId) is null) return;
+        if (_sim.State.Match.PeacefulMode || _sim.Content.FindUnit(InfantryId) is null)
+        {
+            ClearOffense();
+            return;
+        }
         var threats = FindThreats(out var nearby);
         var war = AtWar();
-        if (war || threats.Count > 0 || nearby)
+        var alarmed = war || threats.Count > 0 || nearby;
+        var reacted = ReactionReady(alarmed);
+        if (alarmed && reacted)
         {
             if (!Alerted())
                 Log(threats.Count > 0 ? "Hostile troops on our island: raising a garrison."
@@ -58,18 +66,50 @@ public sealed partial class MediumAi
             _ai.Memory[AlertKey] = Tick;
         }
 
+        ManageOffense(home);
+        var force = OffenseUnitIds();
         var units = new List<UnitState>();
         foreach (var u in _sim.State.Units.Values)
             if (u.OwnerId == _pid) units.Add(u);
         if (units.Count > 0)
         {
-            var healing = SendWoundedToHeal(units);
-            var busy = Defend(threats, units, healing);
-            ReturnToCastle(units, healing, busy, threats);
+            var healing = SendWoundedToHeal(units, force);
+            var busy = reacted ? Defend(threats, units, healing, force) : [];
+            ReturnToCastle(units, healing, busy, threats, force);
         }
 
-        if (!Alerted()) return;
+        ManageWarships(home);
+        if (!war && !Alerted() && !OffenseRunning()) DismissSurplus(units);
+
+        if (!KeepsArmy()) return;
         if (EnsureCastle(home) is { } castle) TrainGarrison(castle);
+    }
+
+    /// <summary>DD-133: castle and garrison are kept while alerted, always with a standing army, and during an attack.</summary>
+    private bool KeepsArmy() => Alerted() || StandingArmy || OffenseRunning();
+
+    /// <summary>DD-133: levels other than the default one react to a threat after <see cref="AiDifficultyDefinition.ReactionDelaySeconds"/>.</summary>
+    private bool ReactionReady(bool alarmed)
+    {
+        if (!alarmed)
+        {
+            _ai.Memory.Remove(ThreatSeenKey);
+            return true;
+        }
+        if (_diff.Id == _sim.Content.Balance.DefaultAiDifficultyId || _diff.ReactionDelaySeconds <= 0) return true;
+        if (Alerted())
+        {
+            _ai.Memory.Remove(ThreatSeenKey);
+            return true;
+        }
+        if (!_ai.Memory.TryGetValue(ThreatSeenKey, out var since))
+        {
+            _ai.Memory[ThreatSeenKey] = Tick;
+            return false;
+        }
+        if (Tick - since < SimTime.SecondsToTicks(_diff.ReactionDelaySeconds)) return false;
+        _ai.Memory.Remove(ThreatSeenKey);
+        return true;
     }
 
     private bool Alerted() => _ai.Memory.TryGetValue(AlertKey, out var at) && Tick - at < SimTime.SecondsToTicks(AlertHoldSeconds);
@@ -124,7 +164,7 @@ public sealed partial class MediumAi
 
     /// <summary>Units below <see cref="HealBelowFraction"/> HP walk to the nearest own doctor or castle on their island
     /// (one command per building). Returns the ids of units healing or on their way to heal.</summary>
-    private HashSet<int> SendWoundedToHeal(List<UnitState> units)
+    private HashSet<int> SendWoundedToHeal(List<UnitState> units, HashSet<int> force)
     {
         var healing = new HashSet<int>();
         SortedDictionary<int, List<int>>? orders = null;
@@ -136,7 +176,10 @@ public sealed partial class MediumAi
                 continue;
             }
             if (u.Health >= UnitRules.Def(_sim, u).MaxHealth * HealBelowFraction) continue;
+            // DD-133: the attack force stays together; wounded units heal once it is home again.
+            if (force.Contains(u.Id) || u.BoardShipId != 0) continue;
             var island = UnitRules.IslandIndex(_sim, u);
+            if (!HasOwnSettlementOn(island)) continue;
             BuildingState? target = null;
             var best = double.MaxValue;
             foreach (var b in _sim.State.Buildings.Values)
@@ -161,7 +204,7 @@ public sealed partial class MediumAi
 
     /// <summary>The garrison of each threatened island attack-moves to the threat point (first threat of the island
     /// wins). Units fighting or already heading there are left alone. Returns the ids of units given an order.</summary>
-    private HashSet<int> Defend(List<Threat> threats, List<UnitState> units, HashSet<int> healing)
+    private HashSet<int> Defend(List<Threat> threats, List<UnitState> units, HashSet<int> healing, HashSet<int> force)
     {
         var busy = new HashSet<int>();
         var islands = new HashSet<int>();
@@ -171,7 +214,8 @@ public sealed partial class MediumAi
             var ids = new List<int>();
             foreach (var u in units)
             {
-                if (!u.IsOnLand || healing.Contains(u.Id) || u.BoardShipId != 0 || UnitRules.IslandIndex(_sim, u) != t.Island) continue;
+                if (!u.IsOnLand || healing.Contains(u.Id) || force.Contains(u.Id) || u.BoardShipId != 0
+                    || UnitRules.IslandIndex(_sim, u) != t.Island) continue;
                 if (LandCombatRules.HasTarget(u)) continue;
                 if (u.Orders.Count > 0 && u.Orders[^1] is { Kind: UnitOrderKind.AttackMove or UnitOrderKind.Chase } last
                     && UnitRules.Distance(last.TargetX, last.TargetY, t.X, t.Y) <= RetargetDistance) continue;
@@ -186,13 +230,13 @@ public sealed partial class MediumAi
     }
 
     /// <summary>Idle units on islands without a threat walk back next to the nearest own castle of their island.</summary>
-    private void ReturnToCastle(List<UnitState> units, HashSet<int> healing, HashSet<int> busy, List<Threat> threats)
+    private void ReturnToCastle(List<UnitState> units, HashSet<int> healing, HashSet<int> busy, List<Threat> threats, HashSet<int> force)
     {
         SortedDictionary<int, List<int>>? orders = null;
         foreach (var u in units)
         {
             if (!u.IsOnLand || u.Orders.Count > 0 || LandCombatRules.HasTarget(u) || u.BoardShipId != 0
-                || healing.Contains(u.Id) || busy.Contains(u.Id)) continue;
+                || healing.Contains(u.Id) || busy.Contains(u.Id) || force.Contains(u.Id)) continue;
             var island = UnitRules.IslandIndex(_sim, u);
             if (threats.Any(t => t.Island == island)) continue;
             BuildingState? castle = null;
@@ -255,14 +299,28 @@ public sealed partial class MediumAi
         long residents = 0;
         foreach (var b in _sim.State.Buildings.Values)
             if (b.OwnerId == _pid && b.Residence is { } r) residents += r.Residents;
-        return (int)Math.Min(GarrisonMax, GarrisonBase + residents / GarrisonResidentsPerUnit);
+        var size = (int)Math.Min(GarrisonMax, GarrisonBase + residents / GarrisonResidentsPerUnit);
+        if (_diff.GarrisonScale == 1.0) return size;
+        return Math.Max(1, (int)Math.Round(size * _diff.GarrisonScale, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>Garrison plus the units an attack needs on top of it.</summary>
+    internal int ArmyTarget()
+    {
+        var extra = Stage switch
+        {
+            OffenseStage.Idle => 0,
+            OffenseStage.Gather => _diff.AttackForceSize,
+            _ => OffenseUnitIds().Count,
+        };
+        return Math.Min(UnitRules.Military(_sim).MaxUnitsPerPlayer, GarrisonTarget() + extra);
     }
 
     /// <summary>Queues one training order at a time while the garrison (units + queued) is short: musketeers while there
     /// are fewer than infantry (once unlocked and armed), else infantry, else musketeers.</summary>
     private void TrainGarrison(BuildingState castle)
     {
-        var missing = GarrisonTarget() - UnitRules.CountUnitsWithTraining(_sim.State, _pid);
+        var missing = ArmyTarget() - UnitRules.CountUnitsWithTraining(_sim.State, _pid);
         if (missing <= 0 || castle.Training is { Count: > 0 } || Settlement(castle.SettlementId) is not { } s) return;
         var infantry = _sim.Content.FindUnit(InfantryId);
         var musketeer = _sim.Content.FindUnit(MusketeerId);
@@ -274,6 +332,7 @@ public sealed partial class MediumAi
             else if (u.DefId == MusketeerId) musketeerCount++;
         }
         var order = musketeerCount < infantryCount ? new[] { musketeer, infantry } : new[] { infantry, musketeer };
+        if (_diff.AdaptiveUnitMix && CounterUnit() is { } counter) order = [counter, .. order];
         var perOrder = _sim.Content.GetBuilding(castle.DefId).UnitsPerOrder;
         foreach (var unit in order)
         {
@@ -294,12 +353,12 @@ public sealed partial class MediumAi
     /// sword production, enough for up to <see cref="SwordUnitsPerTrip"/> missing infantry, minus the home stock.</summary>
     internal int SwordsToBuy(SettlementState home)
     {
-        if (_sim.State.Match.PeacefulMode || !Alerted() || _sim.Content.FindUnit(InfantryId) is not { } infantry) return 0;
+        if (_sim.State.Match.PeacefulMode || !KeepsArmy() || _sim.Content.FindUnit(InfantryId) is not { } infantry) return 0;
         var per = 0;
         foreach (var g in infantry.Cost.Goods)
             if (g.Resource == SwordsId) per += g.Amount;
         if (per == 0) return 0;
-        var missing = GarrisonTarget() - UnitRules.CountUnitsWithTraining(_sim.State, _pid);
+        var missing = ArmyTarget() - UnitRules.CountUnitsWithTraining(_sim.State, _pid);
         if (missing <= 0) return 0;
         var hasCastle = false;
         foreach (var b in _sim.State.Buildings.Values)
@@ -310,6 +369,7 @@ public sealed partial class MediumAi
                 return 0;
         }
         if (!hasCastle) return 0;
-        return Math.Max(0, Math.Min(missing, SwordUnitsPerTrip) * per - ConstructionRules.Available(home, SwordsId));
+        var perTrip = Stage == OffenseStage.Gather ? SwordUnitsPerTrip + _diff.AttackForceSize : SwordUnitsPerTrip;
+        return Math.Max(0, Math.Min(missing, perTrip) * per - ConstructionRules.Available(home, SwordsId));
     }
 }

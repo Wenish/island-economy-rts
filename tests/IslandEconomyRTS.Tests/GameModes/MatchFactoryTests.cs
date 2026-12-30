@@ -48,15 +48,69 @@ public class MatchFactoryTests
     }
 
     [Fact]
-    public void Ai_difficulty_choices_mark_unimplemented_ones()
+    public void Victory_targets_must_be_inside_their_range()
+    {
+        foreach (var v in TestUtil.Content.VictoryConditions.Where(v => v.HasTargetRange))
+        {
+            var config = MatchConfigs.Singleplayer(victoryConditionId: v.Id);
+            config.StartingTreasuryOverride = 0;
+            Assert.Empty(MatchFactory.Validate(TestUtil.Content, config));
+            foreach (var ok in new[] { v.MinTarget, v.MaxTarget })
+            {
+                config.VictoryTargetOverride = ok;
+                Assert.Empty(MatchFactory.Validate(TestUtil.Content, config));
+            }
+            foreach (var bad in new[] { v.MinTarget - 1, v.MaxTarget + 1 })
+            {
+                config.VictoryTargetOverride = bad;
+                Assert.Contains(MatchFactory.Validate(TestUtil.Content, config), e => e.Contains("Victory target must be between"));
+            }
+        }
+        Assert.Empty(MatchFactory.Validate(TestUtil.Content, MatchConfigs.EconomicSkirmish(target: 1)));
+    }
+
+    [Fact]
+    public void Wealth_target_must_exceed_the_starting_treasury()
+    {
+        var config = MatchConfigs.Singleplayer(victoryConditionId: "wealth", victoryTarget: 20000);
+        Assert.Empty(MatchFactory.Validate(TestUtil.Content, config));
+        config.StartingConditionsId = "rich";
+        Assert.Contains(MatchFactory.Validate(TestUtil.Content, config), e => e.Contains("starting treasury"));
+        config.StartingTreasuryOverride = 19999;
+        Assert.Empty(MatchFactory.Validate(TestUtil.Content, config));
+        config.StartingTreasuryOverride = 30000;
+        Assert.Contains(MatchFactory.Validate(TestUtil.Content, config), e => e.Contains("starting treasury"));
+    }
+
+    [Fact]
+    public void Military_victory_needs_war_and_two_sides()
+    {
+        var config = MatchConfigs.Singleplayer(aiCount: 2, victoryConditionId: "military");
+        Assert.Empty(MatchFactory.Validate(TestUtil.Content, config));
+        config.PeacefulMode = true;
+        Assert.Contains(MatchFactory.Validate(TestUtil.Content, config), e => e.Contains("peaceful"));
+        config.PeacefulMode = false;
+        foreach (var slot in config.Slots) slot.Team = 1;
+        Assert.Contains(MatchFactory.Validate(TestUtil.Content, config), e => e.Contains("two opposing sides"));
+        config.Slots[0].Team = 0;
+        Assert.Empty(MatchFactory.Validate(TestUtil.Content, config));
+        var solo = MatchConfigs.Singleplayer(aiCount: 0, victoryConditionId: "military");
+        Assert.Contains(MatchFactory.Validate(TestUtil.Content, solo), e => e.Contains("two opposing sides"));
+    }
+
+    [Fact]
+    public void Ai_difficulty_choices_are_all_playable_and_described()
     {
         var choices = MatchFactory.AiDifficulties(TestUtil.Content);
         Assert.Equal(["easy", "medium", "hard", "unbeatable"], choices.Select(c => c.Id));
-        var medium = choices.Single(c => c.Id == "medium");
-        Assert.True(medium.Implemented);
-        Assert.Null(medium.Note);
-        Assert.All(choices.Where(c => c.Id != "medium"), c => { Assert.False(c.Implemented); Assert.Contains("Medium", c.Note); });
-        Assert.Equal("medium", MatchFactory.EffectiveAiDifficulty(TestUtil.Content, "unbeatable").Id);
+        Assert.All(choices, c =>
+        {
+            Assert.True(c.Implemented);
+            Assert.Null(c.Note);
+            Assert.Equal(TestUtil.Content.FindAiDifficulty(c.Id)!.Description, c.Description);
+            Assert.NotEmpty(c.Description);
+            Assert.Equal(c.Id, MatchFactory.EffectiveAiDifficulty(TestUtil.Content, c.Id).Id);
+        });
         Assert.Equal("medium", MatchFactory.EffectiveAiDifficulty(TestUtil.Content, null).Id);
     }
 

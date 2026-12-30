@@ -13,7 +13,7 @@ using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.World;
 
 /// <summary>DD-019 WP-4: runtime cost of a large generated map with N Medium AIs. Usage:
-/// Benchmark --bigmap &lt;mapId&gt; [--ais N] [--ticks N] [--seed N] [--units N per player, marching]. Reports match setup, tick avg/p95/max
+/// Benchmark --bigmap &lt;mapId&gt; [--ais N] [--ticks N] [--seed N] [--units N per player, marching] [--difficulty id]. Reports match setup, tick avg/p95/max
 /// (+ ticks over the 50 ms budget), per-system profile, GC bytes per tick, working set, save size, host snapshot
 /// cost (state JSON + gzip, as sent every 5 ticks), replay checksum cost (SHA256 of the state JSON, every 40 ticks),
 /// client rebuild cost (decode + GameSimulation.FromState) and water-navigation A* expansions per tick.</summary>
@@ -64,13 +64,16 @@ internal static class BigMap
             initial = MatchFactory.Create(content, config).State;
         }
         setup.Stop();
+        var difficulty = Array.IndexOf(args, "--difficulty") is var di and >= 0 ? args[di + 1] : null;
+        if (difficulty is not null)
+            foreach (var ai in initial.AiStates.Values) ai.DifficultyId = ai.EffectiveDifficultyId = difficulty;
         // Same state and pipeline order, each system wrapped by a timer (benchmark-only; the sim never reads clocks).
         var wrapped = SystemPipeline.CreateDefault().Select(s => new ProfiledSystem(s)).ToList();
         var sim = GameSimulation.FromState(content, initial, wrapped.Cast<ISimulationSystem>().ToList());
         var nav = WaterNavigation.For(sim);
         var marches = units > 0 ? SpawnMarchingUnits(sim, units) : [];
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"bigmap {mapId}: {sim.Map.Width}x{sim.Map.Height}, {ais} Medium AIs, seed {seed}, {ticks} ticks ({ticks / (double)SimConstants.TicksPerMinute:F1} game min), setup {setup.Elapsed.TotalMilliseconds:F0} ms"));
+            $"bigmap {mapId}: {sim.Map.Width}x{sim.Map.Height}, {ais} {difficulty ?? "Medium"} AIs, seed {seed}, {ticks} ticks ({ticks / (double)SimConstants.TicksPerMinute:F1} game min), setup {setup.Elapsed.TotalMilliseconds:F0} ms"));
         if (units > 0) Console.WriteLine($"land units: {sim.State.Units.Count} on {marches.Count} home islands, marching between two far points every 30 game s");
 
         var samples = new double[ticks];

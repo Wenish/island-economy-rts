@@ -498,7 +498,9 @@ public sealed record AiDifficultyDefinition
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
-    /// <summary>Only Medium is implemented in 0.0.1; others are selectable but marked.</summary>
+    /// <summary>Short description shown in the match setup.</summary>
+    public string Description { get; init; } = "";
+    /// <summary>A difficulty that is not implemented plays as the default one (Medium).</summary>
     public required bool Implemented { get; init; }
     public required double DecisionIntervalSeconds { get; init; }
     public required int MaxParallelConstructions { get; init; }
@@ -506,6 +508,28 @@ public sealed record AiDifficultyDefinition
     public required int ReserveCoins { get; init; }
     public required int SecondSettlementMinResidents { get; init; }
     public required double ReactionDelaySeconds { get; init; }
+
+    // DD-133: the defaults below are Medium's behaviour.
+    /// <summary>Highest population tier order the AI plans for and upgrades to.</summary>
+    public int MaxTierOrder { get; init; } = 4;
+    /// <summary>Most production islands founded after the home island (0 = unlimited).</summary>
+    public int MaxProductionIslands { get; init; }
+    public bool BuildsSecondCity { get; init; } = true;
+    /// <summary>Trade ships built on top of the usual fleet.</summary>
+    public int ExtraTradeShips { get; init; }
+    /// <summary>Lowers a tier's tax below 70 happiness and raises it above 85, up to the target rate.</summary>
+    public bool AdaptiveTaxes { get; init; }
+    /// <summary>Opinion at or below which the AI sends an ultimatum (0 = never).</summary>
+    public int UltimatumOpinion { get; init; } = 25;
+    public bool DeclaresWarForLand { get; init; }
+    public bool StandingArmy { get; init; }
+    public double GarrisonScale { get; init; } = 1.0;
+    public double AttackDelaySeconds { get; init; } = 300;
+    /// <summary>Units of an attack force (0 = no offense).</summary>
+    public int AttackForceSize { get; init; } = 6;
+    public double AttackCooldownSeconds { get; init; } = 600;
+    public int Warships { get; init; }
+    public bool AdaptiveUnitMix { get; init; }
 }
 
 public sealed record StartingConditionsDefinition
@@ -518,10 +542,15 @@ public sealed record StartingConditionsDefinition
     public required IReadOnlyList<ResourceAmount> ShipCargo { get; init; }
 }
 
+/// <summary>DD-134. Append new values at the end.</summary>
 public enum VictoryType
 {
     None,
     SettlerResidents,
+    Population,
+    Wealth,
+    Score,
+    Military,
 }
 
 public sealed record VictoryConditionDefinition
@@ -530,9 +559,25 @@ public sealed record VictoryConditionDefinition
     public required string Name { get; init; }
     public required VictoryType Type { get; init; }
     public int DefaultTarget { get; init; }
+    /// <summary>DD-134: lowest allowed target (0 together with <see cref="MaxTarget"/> 0 = no range).</summary>
+    public int MinTarget { get; init; }
+    /// <summary>DD-134: highest allowed target.</summary>
+    public int MaxTarget { get; init; }
+    /// <summary>DD-134: step of the target stepper in the match setup.</summary>
+    public int TargetStep { get; init; }
+    /// <summary>DD-134: what the target counts, e.g. "coins".</summary>
+    public string Unit { get; init; } = "";
     /// <summary><see cref="VictoryType.SettlerResidents"/>: residents of this tier or higher count as progress.</summary>
     public string? TierId { get; init; }
     public string Description { get; init; } = "";
+
+    /// <summary>DD-134: the condition ends the match once a player reaches a target value.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasTarget => Type is not (VictoryType.None or VictoryType.Military);
+
+    /// <summary>DD-134: <see cref="MinTarget"/> and <see cref="MaxTarget"/> bound the target.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasTargetRange => MinTarget != 0 || MaxTarget != 0;
 }
 
 public sealed record TaxRateDefinition

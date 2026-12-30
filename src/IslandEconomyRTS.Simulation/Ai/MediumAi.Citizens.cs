@@ -22,7 +22,7 @@ public sealed partial class MediumAi
     /// <summary>Tier order the AI plans up to: one above its highest own residence tier, between
     /// <see cref="BasePlannedTierOrder"/> and <see cref="MaxPlannedTierOrder"/>, so early play stays unchanged and
     /// higher tiers add their chains progressively.</summary>
-    private static int PlanCap(GameSimulation sim, int ownerId)
+    private static int PlanCap(GameSimulation sim, int ownerId, int maxTierOrder)
     {
         var highest = 0;
         foreach (var b in sim.State.Buildings.Values)
@@ -30,14 +30,38 @@ public sealed partial class MediumAi
             if (b.OwnerId != ownerId || b.IsRuin || b.Residence is not { } r || r.Residents <= 0) continue;
             if (sim.Content.FindTier(r.TierId) is { } tier && tier.Order > highest) highest = tier.Order;
         }
-        var cap = Math.Clamp(highest + 1, BasePlannedTierOrder, MaxPlannedTierOrder);
+        var limit = Math.Min(MaxPlannedTierOrder, maxTierOrder);
+        var cap = Math.Min(limit, Math.Clamp(highest + 1, BasePlannedTierOrder, MaxPlannedTierOrder));
         // Ratchet: a downgrade must not drop the chains the higher tier already needed.
         if (sim.State.AiStates.TryGetValue(ownerId, out var ai))
         {
-            if (ai.Memory.TryGetValue("planCap", out var stored) && stored > cap) cap = (int)stored;
+            if (ai.Memory.TryGetValue("planCap", out var stored) && stored > cap) cap = Math.Min(limit, (int)stored);
             else ai.Memory["planCap"] = cap;
         }
         return cap;
+    }
+
+    internal int PlanCap() => PlanCap(_sim, _pid, TierLimit);
+
+    private Census CensusOf(SettlementState s) => new(_sim, s, TierLimit);
+
+    /// <summary>DD-133: highest tier order this difficulty upgrades to. DD-134: a goal of a higher tier lifts it.</summary>
+    internal int TierLimit => _diff.MaxTierOrder >= MaxPlannedTierOrder ? _diff.MaxTierOrder : Math.Max(_diff.MaxTierOrder, GoalTierOrder);
+
+    /// <summary>True if the difficulty stops below the highest tier the AI plans for.</summary>
+    private bool TierCapped => TierLimit < MaxPlannedTierOrder;
+
+    private bool AboveTierLimit(PopulationTierDefinition tier) => TierCapped && tier.Order > TierLimit;
+
+    private bool NeededBelowTierLimit(string serviceId)
+    {
+        foreach (var tier in _sim.Content.Tiers)
+        {
+            if (tier.Order >= TierLimit) continue;
+            foreach (var need in tier.Needs)
+                if (need.Kind == NeedKind.Service && need.Target == serviceId) return true;
+        }
+        return false;
     }
 
     private int _cropGroupsCap;
@@ -74,9 +98,15 @@ public sealed partial class MediumAi
     /// <see cref="CitizenExtraResidences"/> once it has houses at <see cref="MaxPlannedTierOrder"/> or above.</summary>
     private int HomeResidenceCap(Census c)
     {
+        // DD-133: a late expansion threshold needs room for that many houses of the first cloth tier.
+        var cap = MaxHomeResidences;
         foreach (var tier in _sim.Content.Tiers)
-            if (tier.Order >= BasePlannedTierOrder && c.HappinessByTier.ContainsKey(tier.Id)) return MaxHomeResidences + CitizenExtraResidences;
-        return MaxHomeResidences;
+        {
+            if (tier.Order >= BasePlannedTierOrder && c.HappinessByTier.ContainsKey(tier.Id)) return Math.Max(cap, MaxHomeResidences + CitizenExtraResidences);
+            if (tier.Order < BasePlannedTierOrder && tier.MaxResidentsPerResidence > 0 && ClothPerHouse(tier.Id) > 0)
+                cap = Math.Max(cap, (_diff.SecondSettlementMinResidents + tier.MaxResidentsPerResidence - 1) / tier.MaxResidentsPerResidence);
+        }
+        return cap;
     }
 
     // ---------------------------------------------------------------- supply estimates
@@ -169,7 +199,7 @@ public sealed partial class MediumAi
     {
         get
         {
-            var cap = PlanCap(_sim, _pid);
+            var cap = PlanCap();
             if (_cropGroups is null || _cropGroupsCap != cap)
             {
                 _cropGroups = BuildCropGroups(cap);
@@ -281,7 +311,7 @@ public sealed partial class MediumAi
     /// production island grows it (the AI memory holds the island count at marking time).</summary>
     private void MarkSaturatedCropGroups()
     {
-        if (_player.Treasury < _diff.ReserveCoins + SaturationCoins) return;
+        if (SavingForWealth || _player.Treasury < _diff.ReserveCoins + SaturationCoins) return;
         foreach (var group in CropGroups)
         {
             var key = SaturatedKey(group);
@@ -586,6 +616,11 @@ public sealed partial class MediumAi
             foreach (var (b, from, to) in candidates)
             {
                 if (b.Residence!.AutoUpgrade != keep) continue;
+                if (AboveTierLimit(to) || SavingForWealth)
+                {
+                    want[b.Id] = false;
+                    continue;
+                }
                 var ok = Fits(from, to, keep ? UpgradeKeepFactor : 1.0) && (keep || ServicesReady(b, from));
                 want[b.Id] = ok;
                 if (!ok)

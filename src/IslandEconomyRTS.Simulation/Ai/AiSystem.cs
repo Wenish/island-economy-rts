@@ -19,8 +19,9 @@ public sealed class AiSystem : ISimulationSystem
         {
             if (!sim.State.Players.TryGetValue(ai.PlayerId, out var player) || player.IsDefeated || !player.IsAi) continue;
             if (ai.Paused || sim.State.Tick < ai.NextDecisionTick) continue;
+            // The chosen level comes first, so saves from before DD-133 pick up the difficulty they asked for.
             var difficulty = MatchFactory.EffectiveAiDifficulty(sim.Content,
-                string.IsNullOrEmpty(ai.EffectiveDifficultyId) ? ai.DifficultyId : ai.EffectiveDifficultyId);
+                string.IsNullOrEmpty(ai.DifficultyId) ? ai.EffectiveDifficultyId : ai.DifficultyId);
             if (ai.EffectiveDifficultyId != difficulty.Id) ai.EffectiveDifficultyId = difficulty.Id;
             ai.NextDecisionTick = sim.State.Tick + Math.Max(1, SimTime.SecondsToTicks(difficulty.DecisionIntervalSeconds));
             new MediumAi(sim, ai, difficulty).Decide();

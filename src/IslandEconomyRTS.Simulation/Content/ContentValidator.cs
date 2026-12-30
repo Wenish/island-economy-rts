@@ -355,9 +355,46 @@ public static class ContentValidator
             if (s.Treasury < 0) e.Add($"{ctx}: negative treasury.");
         }
 
+        var topTierOrder = db.Tiers.Count == 0 ? 0 : db.Tiers.Max(t => t.Order);
+        var taxRule = db.Balance.TaxRate;
+        foreach (var a in db.AiDifficulties)
+        {
+            var ctx = $"ai difficulty '{a.Id}'";
+            if (string.IsNullOrWhiteSpace(a.Name)) e.Add($"{ctx}: name required.");
+            if (a.DecisionIntervalSeconds <= 0) e.Add($"{ctx}: decisionIntervalSeconds must be > 0.");
+            if (a.MaxParallelConstructions < 1) e.Add($"{ctx}: maxParallelConstructions must be >= 1.");
+            if (a.TargetTaxRatePercent < taxRule.MinPercent || a.TargetTaxRatePercent > taxRule.MaxPercent
+                || taxRule.StepPercent > 0 && (a.TargetTaxRatePercent - taxRule.MinPercent) % taxRule.StepPercent != 0)
+                e.Add($"{ctx}: targetTaxRatePercent must be a valid tax rate.");
+            if (a.ReserveCoins < 0) e.Add($"{ctx}: reserveCoins cannot be negative.");
+            if (a.SecondSettlementMinResidents < 0) e.Add($"{ctx}: secondSettlementMinResidents cannot be negative.");
+            if (a.ReactionDelaySeconds < 0) e.Add($"{ctx}: reactionDelaySeconds cannot be negative.");
+            if (a.MaxTierOrder < 0 || a.MaxTierOrder > topTierOrder) e.Add($"{ctx}: maxTierOrder must be in [0,{topTierOrder}].");
+            if (a.MaxProductionIslands < 0) e.Add($"{ctx}: maxProductionIslands cannot be negative.");
+            if (a.ExtraTradeShips < 0) e.Add($"{ctx}: extraTradeShips cannot be negative.");
+            if (a.UltimatumOpinion is < 0 or > 100) e.Add($"{ctx}: ultimatumOpinion must be in [0,100].");
+            if (a.GarrisonScale <= 0 || a.GarrisonScale > 5) e.Add($"{ctx}: garrisonScale must be in (0,5].");
+            if (a.AttackDelaySeconds < 0) e.Add($"{ctx}: attackDelaySeconds cannot be negative.");
+            if (a.AttackForceSize < 0) e.Add($"{ctx}: attackForceSize cannot be negative.");
+            if (a.AttackCooldownSeconds < 0) e.Add($"{ctx}: attackCooldownSeconds cannot be negative.");
+            if (a.Warships < 0) e.Add($"{ctx}: warships cannot be negative.");
+        }
+
         foreach (var v in db.VictoryConditions)
         {
-            if (v.Type != VictoryType.None && v.DefaultTarget <= 0) e.Add($"victory '{v.Id}': target must be > 0.");
+            if (v.HasTarget)
+            {
+                if (v.DefaultTarget <= 0) e.Add($"victory '{v.Id}': target must be > 0.");
+                if (v.HasTargetRange)
+                {
+                    if (v.MinTarget <= 0 || v.MaxTarget < v.MinTarget) e.Add($"victory '{v.Id}': needs 0 < minTarget <= maxTarget.");
+                    else if (v.DefaultTarget < v.MinTarget || v.DefaultTarget > v.MaxTarget)
+                        e.Add($"victory '{v.Id}': defaultTarget must be in [{v.MinTarget},{v.MaxTarget}].");
+                }
+                if (v.TargetStep < 0) e.Add($"victory '{v.Id}': targetStep cannot be negative.");
+            }
+            else if (v.DefaultTarget != 0 || v.HasTargetRange || v.TargetStep != 0)
+                e.Add($"victory '{v.Id}': this type has no target.");
             if (v.Type == VictoryType.SettlerResidents && (v.TierId is null || db.FindTier(v.TierId) is null))
                 e.Add($"victory '{v.Id}': unknown tierId '{v.TierId}'.");
         }

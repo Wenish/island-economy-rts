@@ -57,7 +57,7 @@ public sealed partial class MediumAi
         {
             if (b.OwnerId != _pid || b.Residence is not { } r || content.FindTier(r.TierId) is not { } tier) continue;
             tiers.Add(tier.Id);
-            if (tier.UpgradeToTierId is { } next) tiers.Add(next);
+            if (tier.UpgradeToTierId is { } next && !(TierCapped && content.FindTier(next) is { } n && AboveTierLimit(n))) tiers.Add(next);
         }
         var goods = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var id in tiers)

@@ -236,10 +236,11 @@ public class ContentTests
     }
 
     [Fact]
-    public void AiDifficulties_OnlyMediumImplemented()
+    public void AiDifficulties_AllFourImplemented()
     {
         Assert.Equal(["easy", "medium", "hard", "unbeatable"], Db.AiDifficulties.Select(a => a.Id));
-        Assert.Equal(["medium"], Db.AiDifficulties.Where(a => a.Implemented).Select(a => a.Id));
+        Assert.Equal(["Easy", "Medium", "Hard", "Unbeatable"], Db.AiDifficulties.Select(a => a.Name));
+        Assert.All(Db.AiDifficulties, a => { Assert.True(a.Implemented); Assert.False(string.IsNullOrWhiteSpace(a.Description)); });
     }
 
     [Fact]

@@ -36,6 +36,9 @@ public sealed class PlayerState
     public FinanceLedger Finance { get; set; } = new();
 
     public bool IsDefeated { get; set; }
+    /// <summary>DD-134 military victory: the player has owned a settlement, so losing the last one defeats them.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HadSettlement { get; set; }
 
     /// <summary>Goods produced over the whole match (1 score point each, see <see cref="Systems.ScoreRules"/>).</summary>
     public long GoodsProduced { get; set; }

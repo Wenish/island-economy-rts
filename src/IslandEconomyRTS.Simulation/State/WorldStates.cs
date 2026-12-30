@@ -80,7 +80,7 @@ public sealed class AiState
 }
 
 /// <summary>Match victory state. <see cref="Progress"/> is updated for every mode (UI), the match only ends for
-/// conditions with a target.</summary>
+/// conditions other than the Continuous Game.</summary>
 public sealed class VictoryState
 {
     public string ConditionId { get; set; } = "continuous";
@@ -91,6 +91,9 @@ public sealed class VictoryState
     public bool Continued { get; set; }
     /// <summary>Winning player id (0 = none / no winner yet).</summary>
     public int WinnerPlayerId { get; set; }
+    /// <summary>DD-134: lobby team of the winner (0 = the winner has no team).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int WinnerTeam { get; set; }
     public long EndedTick { get; set; }
     /// <summary>Human-readable reason the match ended (e.g. "Player 1 reached 200 Settler residents").</summary>
     public string? EndReason { get; set; }
@@ -101,6 +104,10 @@ public sealed class VictoryState
 
     /// <summary>True once a winner was decided, also while the match continues after it.</summary>
     public bool HasResult => IsEnded || Continued;
+
+    /// <summary>DD-134: <paramref name="player"/> won the match, alone or with the winner's lobby team.</summary>
+    public bool IsWinner(PlayerState player) =>
+        WinnerPlayerId != 0 && (player.Id == WinnerPlayerId || (WinnerTeam != 0 && player.Team == WinnerTeam));
 
     /// <summary>Match duration in game seconds when it ended (0 while no result exists).</summary>
     public double DurationSeconds => HasResult ? Core.SimTime.TicksToSeconds(EndedTick) : 0;

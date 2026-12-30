@@ -209,16 +209,19 @@ public class AiTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Not_implemented_difficulty_plays_as_medium_and_says_so()
+    public void Chosen_difficulty_plays_as_itself_also_from_an_old_save()
     {
         var config = MatchConfigs.AiOnly(1, seed: 3).Calm();
         config.Slots[0].AiDifficultyId = "hard";
         var sim = MatchFactory.Create(TestUtil.Content, config);
         var ai = sim.State.AiStates[1];
         Assert.Equal("hard", ai.DifficultyId);
-        Assert.Equal("medium", ai.EffectiveDifficultyId);
+        Assert.Equal("hard", ai.EffectiveDifficultyId);
+        // Saves from before DD-133 recorded Medium as the effective level.
+        ai.EffectiveDifficultyId = "medium";
         sim.RunTicks(SimConstants.TicksPerMinute);
-        Assert.Contains(ai.Log, e => e.Text.Contains("not implemented"));
+        Assert.Equal("hard", ai.EffectiveDifficultyId);
+        Assert.DoesNotContain(ai.Log, e => e.Text.Contains("not implemented"));
         Assert.NotEqual(AiPhases.Start, ai.Phase);
     }
 

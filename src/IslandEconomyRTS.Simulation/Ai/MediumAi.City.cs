@@ -35,7 +35,7 @@ public sealed partial class MediumAi
     /// residence or tier service finds no site.</summary>
     private bool CityDue(SettlementState home, Census c)
     {
-        if (City() is not null || PlanCap(_sim, _pid) < BasePlannedTierOrder + 1) return false;
+        if (!_diff.BuildsSecondCity || City() is not null || PlanCap() < BasePlannedTierOrder + 1) return false;
         if (_ai.Memory.TryGetValue("cityRetry", out var retry) && Tick < retry) return false;
         if (c.Count(AiContentIds.Marketplace) < MaxMarketplaces && !SiteCoolingDown(home, AiContentIds.Marketplace)) return false;
         return LandShort(home) || SiteCoolingDown(home, AiContentIds.PioneerResidence) || EconomyWaitsForSite(home);
@@ -63,7 +63,7 @@ public sealed partial class MediumAi
         }
         else if (c.Count(AiContentIds.Fisherman) < Math.Min(MaxCityFishers, 1 + c.Residences / 6) && Can(AiContentIds.Fisherman))
             next = new SiteRequest(AiContentIds.Fisherman);
-        else if (c.Count(AiContentIds.Forester) < Math.Min(MaxCityForesters, 1 + c.Residences / 8) && Can(AiContentIds.Forester))
+        else if (c.Count(AiContentIds.Forester) < (SavingForWealth ? 1 : Math.Min(MaxCityForesters, 1 + c.Residences / 8)) && Can(AiContentIds.Forester))
             next = new SiteRequest(AiContentIds.Forester);
         else if (CityClothChain(city, c, home) is { } cloth)
             next = cloth;
@@ -76,6 +76,11 @@ public sealed partial class MediumAi
             _serviceHouse = null;
             next = NextService(city, c);
             _serviceHouse = null;
+            if (SavingForWealth)
+            {
+                if (next is { } essential && TryBuild(city, essential)) c.Add(essential.BuildingId);
+                return;
+            }
             if (next is null && c.Residences < MaxCityResidences && Can(AiContentIds.PioneerResidence)
                 && Affordable(AiContentIds.PioneerResidence))
                 next = new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, market.Origin.Offset(1, 1));
@@ -93,7 +98,8 @@ public sealed partial class MediumAi
     private SiteRequest? CityClothChain(SettlementState city, Census c, Census home)
     {
         if (!Unlocked(city, Def(AiContentIds.Weaver)) || !Unlocked(city, Def(AiContentIds.SheepFarm))) return null;
-        var demand = home.PlannedDemand.GetValueOrDefault(AiContentIds.Cloth) + c.PlannedDemand.GetValueOrDefault(AiContentIds.Cloth)
+        var demand = (SavingForWealth ? home.CommittedClothDemand + c.CommittedClothDemand
+            : home.PlannedDemand.GetValueOrDefault(AiContentIds.Cloth) + c.PlannedDemand.GetValueOrDefault(AiContentIds.Cloth))
             + ProcessorDemand(home, AiContentIds.Cloth);
         if (ClothSupply(includeConstruction: true) >= demand) return null;
         bool Ready(string id) => !SiteCoolingDown(city, id) && _player.Treasury - Def(id).BuildCost.Coins >= _diff.ReserveCoins / 2
@@ -124,8 +130,9 @@ public sealed partial class MediumAi
         foreach (var (good, head) in HomeProcessors(homeTown))
         {
             if (!SiteCoolingDown(homeTown, head.Id) || !Unlocked(city, head) || SiteCoolingDown(city, head.Id)) continue;
-            var demand = home.PlannedDemand.GetValueOrDefault(good) + c.PlannedDemand.GetValueOrDefault(good);
-            if (!ProcessorShort(good, head, demand)) continue;
+            var demand = SavingForWealth ? CommittedDemandOf(home, good) + CommittedDemandOf(c, good)
+                : home.PlannedDemand.GetValueOrDefault(good) + c.PlannedDemand.GetValueOrDefault(good);
+            if (SavingForWealth && demand <= 0 || !ProcessorShort(good, head, demand)) continue;
             wait = _player.Treasury - head.BuildCost.Coins < _diff.ReserveCoins / 2
                 || head.BuildCost.Goods.Any(g => ConstructionRules.Available(city, g.Resource) < g.Amount);
             if (wait) return null;
@@ -146,8 +153,8 @@ public sealed partial class MediumAi
     /// lowest home stock first, at most half the cargo slots.</summary>
     private List<string> CityExports(SettlementState city, SettlementState home)
     {
-        var h = new Census(_sim, home);
-        var c = new Census(_sim, city);
+        var h = CensusOf(home);
+        var c = CensusOf(city);
         var goods = new List<string>();
         foreach (var good in _sim.Content.Goods)
         {
@@ -164,7 +171,7 @@ public sealed partial class MediumAi
     /// processors it does not make itself (tiers.json, then goods order).</summary>
     private List<string> CityGoods(SettlementState city)
     {
-        var c = new Census(_sim, city);
+        var c = CensusOf(city);
         var goods = new List<string>();
         foreach (var good in _sim.Content.Goods)
             if (c.Demand.GetValueOrDefault(good.Id) > 0 || c.PlannedDemand.GetValueOrDefault(good.Id) > 0) goods.Add(good.Id);

@@ -159,6 +159,10 @@ public static class SettlementTransfer
         var state = sim.State;
         var oldOwner = settlement.OwnerId;
         if (oldOwner == newOwner || !state.Players.ContainsKey(newOwner)) return;
+        // DD-134: a settlement lost before the next victory check still counts as once owned.
+        if (!state.Victory.Continued && state.Players.TryGetValue(oldOwner, out var loser)
+            && sim.Content.FindVictoryCondition(state.Victory.ConditionId)?.Type == VictoryType.Military)
+            loser.HadSettlement = true;
 
         settlement.OwnerId = newOwner;
         settlement.TradeOffers.Clear();
@@ -217,19 +221,73 @@ public static class SettlementTransfer
 /// <summary>DD-073: a player without settlement, ship and land unit is defeated.</summary>
 public static class DefeatRules
 {
-    /// <summary>Marks newly defeated players (ascending id) and emits <see cref="SimEventType.PlayerDefeated"/>.</summary>
-    public static void Check(GameSimulation sim)
+    /// <summary>Marks newly defeated players (ascending id) and emits <see cref="SimEventType.PlayerDefeated"/>.
+    /// With <paramref name="military"/> (DD-134) a player who once owned a settlement and owns none is defeated too;
+    /// their remaining ships and units are removed.</summary>
+    public static void Check(GameSimulation sim, bool military = false)
     {
         var state = sim.State;
         HashSet<int>? alive = null;
+        HashSet<int>? settled = null;
+        if (military)
+        {
+            settled = [];
+            foreach (var s in state.Settlements.Values) settled.Add(s.OwnerId);
+        }
         foreach (var p in state.Players.Values)
         {
             if (p.IsDefeated) continue;
+            if (settled is not null)
+            {
+                if (settled.Contains(p.Id))
+                {
+                    p.HadSettlement = true;
+                    continue;
+                }
+                if (p.HadSettlement)
+                {
+                    RemoveForces(sim, p.Id);
+                    alive?.Remove(p.Id);
+                }
+            }
             alive ??= AlivePlayers(state);
             if (alive.Contains(p.Id)) continue;
             p.IsDefeated = true;
             sim.Emit(new SimEvent(state.Tick, SimEventType.PlayerDefeated, p.Id) { EntityId = p.Id });
             GrantTriumphalArches(sim, p.Id);
+        }
+    }
+
+    /// <summary>Removes every ship and unit of <paramref name="playerId"/> with the combat cleanup.</summary>
+    private static void RemoveForces(GameSimulation sim, int playerId)
+    {
+        var state = sim.State;
+        var ships = new List<ShipState>();
+        foreach (var s in state.Ships.Values)
+            if (s.OwnerId == playerId) ships.Add(s);
+        foreach (var ship in ships)
+        {
+            Maritime.NavalCombatSystem.DestroyShip(sim, ship, 0, SimConstants.NoPlayer);
+            foreach (var route in state.TradeRoutes.Values)
+                if (route.Vehicle == TradeVehicle.Ship) route.ShipIds.Remove(ship.Id);
+            foreach (var u in state.Units.Values)
+            {
+                if (u.AttackTargetShipId == ship.Id) LandCombatRules.DropTarget(sim, u);
+                if (u.BoardShipId == ship.Id) u.BoardShipId = 0;
+            }
+        }
+
+        var units = new List<UnitState>();
+        foreach (var u in state.Units.Values)
+            if (u.OwnerId == playerId) units.Add(u);
+        foreach (var unit in units)
+        {
+            if (unit.EmbarkedShipId != 0 && state.Ships.TryGetValue(unit.EmbarkedShipId, out var carrier))
+            {
+                carrier.EmbarkedUnitIds?.Remove(unit.Id);
+                carrier.DisembarkUnitIds?.Remove(unit.Id);
+            }
+            LandCombatRules.KillUnit(sim, unit, 0);
         }
     }
 

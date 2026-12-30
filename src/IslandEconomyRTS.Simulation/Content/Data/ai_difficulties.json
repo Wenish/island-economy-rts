@@ -1,6 +1,34 @@
 [
-  { "id": "easy", "name": "Easy (not implemented)", "implemented": false, "decisionIntervalSeconds": 6, "maxParallelConstructions": 1, "targetTaxRatePercent": 90, "reserveCoins": 1500, "secondSettlementMinResidents": 200, "reactionDelaySeconds": 20 },
-  { "id": "medium", "name": "Medium", "implemented": true, "decisionIntervalSeconds": 10, "maxParallelConstructions": 2, "targetTaxRatePercent": 100, "reserveCoins": 800, "secondSettlementMinResidents": 120, "reactionDelaySeconds": 8 },
-  { "id": "hard", "name": "Hard (not implemented)", "implemented": false, "decisionIntervalSeconds": 2, "maxParallelConstructions": 3, "targetTaxRatePercent": 110, "reserveCoins": 500, "secondSettlementMinResidents": 80, "reactionDelaySeconds": 4 },
-  { "id": "unbeatable", "name": "Unbeatable (not implemented)", "implemented": false, "decisionIntervalSeconds": 1, "maxParallelConstructions": 4, "targetTaxRatePercent": 120, "reserveCoins": 300, "secondSettlementMinResidents": 60, "reactionDelaySeconds": 1 }
+  {
+    "id": "easy", "name": "Easy", "implemented": true,
+    "description": "Grows slowly, stops at citizens and only defends itself.",
+    "decisionIntervalSeconds": 20, "maxParallelConstructions": 1, "targetTaxRatePercent": 90, "reserveCoins": 1500, "secondSettlementMinResidents": 200, "reactionDelaySeconds": 20,
+    "maxTierOrder": 2, "maxProductionIslands": 2, "buildsSecondCity": false, "extraTradeShips": 0, "adaptiveTaxes": false,
+    "ultimatumOpinion": 0, "declaresWarForLand": false, "standingArmy": false, "garrisonScale": 0.75,
+    "attackDelaySeconds": 300, "attackForceSize": 0, "attackCooldownSeconds": 600, "warships": 0, "adaptiveUnitMix": false
+  },
+  {
+    "id": "medium", "name": "Medium", "implemented": true,
+    "description": "Builds a full economy and attacks when at war.",
+    "decisionIntervalSeconds": 10, "maxParallelConstructions": 2, "targetTaxRatePercent": 100, "reserveCoins": 800, "secondSettlementMinResidents": 120, "reactionDelaySeconds": 8,
+    "maxTierOrder": 4, "maxProductionIslands": 0, "buildsSecondCity": true, "extraTradeShips": 0, "adaptiveTaxes": false,
+    "ultimatumOpinion": 25, "declaresWarForLand": false, "standingArmy": false, "garrisonScale": 1.0,
+    "attackDelaySeconds": 300, "attackForceSize": 6, "attackCooldownSeconds": 600, "warships": 0, "adaptiveUnitMix": false
+  },
+  {
+    "id": "hard", "name": "Hard", "implemented": true,
+    "description": "Expands early, keeps a standing army and a warship, and goes to war for land.",
+    "decisionIntervalSeconds": 6, "maxParallelConstructions": 3, "targetTaxRatePercent": 110, "reserveCoins": 500, "secondSettlementMinResidents": 80, "reactionDelaySeconds": 4,
+    "maxTierOrder": 4, "maxProductionIslands": 0, "buildsSecondCity": true, "extraTradeShips": 1, "adaptiveTaxes": true,
+    "ultimatumOpinion": 35, "declaresWarForLand": true, "standingArmy": true, "garrisonScale": 1.25,
+    "attackDelaySeconds": 180, "attackForceSize": 9, "attackCooldownSeconds": 480, "warships": 1, "adaptiveUnitMix": false
+  },
+  {
+    "id": "unbeatable", "name": "Unbeatable", "implemented": true,
+    "description": "Builds fast, adapts its army to yours and attacks with a large force and warships.",
+    "decisionIntervalSeconds": 4, "maxParallelConstructions": 4, "targetTaxRatePercent": 120, "reserveCoins": 300, "secondSettlementMinResidents": 60, "reactionDelaySeconds": 1,
+    "maxTierOrder": 4, "maxProductionIslands": 0, "buildsSecondCity": true, "extraTradeShips": 1, "adaptiveTaxes": true,
+    "ultimatumOpinion": 40, "declaresWarForLand": true, "standingArmy": true, "garrisonScale": 1.5,
+    "attackDelaySeconds": 120, "attackForceSize": 12, "attackCooldownSeconds": 360, "warships": 2, "adaptiveUnitMix": true
+  }
 ]
