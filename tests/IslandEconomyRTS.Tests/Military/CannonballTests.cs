@@ -186,6 +186,18 @@ public class CannonballTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Ship_IsHitAlongItsWholeHull()
+    {
+        var sim = AtWar();
+        var ship = Ship(sim, 2, 20.5, SeaRow, "large_warship"); // 3.14 x 1.10, bow towards +X
+        Assert.True(CannonballRules.DistanceToHull(sim, ship, 21.9, SeaRow) < 0);
+        Assert.Equal(0.45, CannonballRules.DistanceToHull(sim, ship, 20.5, SeaRow + 1), 6);
+        ship.Rotation = Math.PI / 2;
+        Assert.True(CannonballRules.DistanceToHull(sim, ship, 21.9, SeaRow) > 0.5);
+        Assert.True(CannonballRules.DistanceToHull(sim, ship, 20.5, SeaRow + 1.4) < 0);
+    }
+
+    [Fact]
     public void Building_TakesDirectHitsOnly_UnitsBesideItAreSplashed()
     {
         var sim = AtWar();

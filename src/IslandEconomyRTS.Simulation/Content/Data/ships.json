@@ -7,7 +7,7 @@
     "repairCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "cloth", "amount": 5 } ] },
     "buildTimeSeconds": 60, "shipyardBuildingId": "small_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_small_trading",
+    "visualId": "ship_small_trading", "hullLength": 1.78, "hullBeam": 0.82,
     "maxCannons": 2, "attackRange": 7.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
   },
   {
@@ -18,7 +18,7 @@
     "repairCost": { "coins": 800, "goods": [ { "resource": "wood", "amount": 45 }, { "resource": "cloth", "amount": 5 } ] },
     "buildTimeSeconds": 90, "shipyardBuildingId": "large_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_large_trading",
+    "visualId": "ship_large_trading", "hullLength": 2.74, "hullBeam": 1.14,
     "maxCannons": 4, "attackRange": 7.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
   },
   {
@@ -29,7 +29,7 @@
     "repairCost": { "coins": 900, "goods": [ { "resource": "wood", "amount": 35 }, { "resource": "cloth", "amount": 10 } ] },
     "buildTimeSeconds": 75, "shipyardBuildingId": "small_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_small_warship",
+    "visualId": "ship_small_warship", "hullLength": 2.28, "hullBeam": 0.75,
     "maxCannons": 8, "attackRange": 8.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0, "sight": 12, "idleChaseDistance": 16, "unitCapacity": 4
   },
   {
@@ -40,7 +40,7 @@
     "repairCost": { "coins": 1500, "goods": [ { "resource": "wood", "amount": 60 }, { "resource": "cloth", "amount": 15 } ] },
     "buildTimeSeconds": 120, "shipyardBuildingId": "large_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_large_warship",
+    "visualId": "ship_large_warship", "hullLength": 3.14, "hullBeam": 1.10,
     "maxCannons": 16, "attackRange": 8.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0, "sight": 12, "idleChaseDistance": 16, "unitCapacity": 8
   },
   {
@@ -52,7 +52,7 @@
     "repairCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "cloth", "amount": 7 } ] },
     "buildTimeSeconds": 60, "shipyardBuildingId": "small_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_troop_transport",
+    "visualId": "ship_troop_transport", "hullLength": 2.20, "hullBeam": 0.90,
     "maxCannons": 0, "attackRange": 0, "damagePerCannon": 0, "attackCooldownSeconds": 3.0,
     "unitCapacity": 12, "unlock": { "tierId": "settlers", "minResidents": 200 }
   },
@@ -64,7 +64,7 @@
     "repairCost": { "coins": 0, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "cloth", "amount": 15 } ] },
     "buildTimeSeconds": 75,
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_pirate",
+    "visualId": "ship_pirate", "hullLength": 2.40, "hullBeam": 0.68,
     "maxCannons": 10, "attackRange": 8.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
   },
   {
@@ -75,7 +75,7 @@
     "repairCost": { "coins": 0, "goods": [ { "resource": "wood", "amount": 30 }, { "resource": "cloth", "amount": 5 } ] },
     "buildTimeSeconds": 60,
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_pirate_settler",
+    "visualId": "ship_pirate_settler", "hullLength": 2.12, "hullBeam": 0.94,
     "maxCannons": 0, "attackRange": 0, "damagePerCannon": 0, "attackCooldownSeconds": 3.0
   }
 ]

@@ -63,7 +63,7 @@ public sealed class CannonballSystem : ISimulationSystem
         foreach (var ship in sim.State.Ships.Values)
         {
             if (ship.Health <= 0) continue;
-            var share = CannonballRules.DamageShare(def, UnitRules.Distance(ball.ToX, ball.ToY, ship.X, ship.Y) - LandCombatRules.ShipHalfSize);
+            var share = CannonballRules.DamageShare(def, CannonballRules.DistanceToHull(sim, ship, ball.ToX, ball.ToY));
             if (share <= 0 || !DiplomacyRules.CanAttackShip(sim, ball.OwnerId, ship)) continue;
             HitShip(sim, ball, ship, LandCombatRules.Damage(ball.Damage, (unitDef?.VsShip ?? 1) * share));
         }

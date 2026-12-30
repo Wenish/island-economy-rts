@@ -277,6 +277,7 @@ public static class ContentValidator
             if (s.CargoSlots <= 0 || s.SlotCapacity <= 0 || s.MaxSpeed <= 0 || s.MaxHealth <= 0) e.Add($"{ctx}: invalid stats.");
             if (s.Acceleration <= 0 || s.TurnRateDegreesPerSecond <= 0 || s.DockingRange < 1.5 || s.LoadUnitsPerSecond <= 0 || s.BuildTimeSeconds < 0)
                 e.Add($"{ctx}: invalid movement/docking stats.");
+            if (s.HullBeam <= 0 || s.HullLength < s.HullBeam) e.Add($"{ctx}: hullLength must be at least hullBeam, both > 0.");
             if (s.Sight < 0 || s.IdleChaseDistance < 0 || (s.Sight > 0) != (s.IdleChaseDistance > 0)
                 || (s.Sight > 0 && (s.MaxCannons <= 0 || s.Sight < s.AttackRange)))
                 e.Add($"{ctx}: sight and idleChaseDistance belong together, need cannons and sight >= attackRange.");

@@ -93,6 +93,18 @@ public static class CannonballRules
     private static int FlightTicks(CannonballDefinition def, double distance) =>
         Math.Max(1, SimTime.SecondsToTicks(Math.Max(def.MinFlightSeconds, distance / def.Speed)));
 
+    /// <summary>Distance from a point to the hull of a ship (rounded at bow and stern), below 0 inside.</summary>
+    public static double DistanceToHull(GameSimulation sim, ShipState ship, double x, double y)
+    {
+        var def = sim.Content.GetShip(ship.DefId);
+        var (dx, dy) = (x - ship.X, y - ship.Y);
+        var (cos, sin) = (Math.Cos(ship.Rotation), Math.Sin(ship.Rotation));
+        var half = (def.HullLength - def.HullBeam) / 2;
+        var along = dx * cos + dy * sin;
+        var across = dy * cos - dx * sin;
+        return UnitRules.Distance(along, across, Math.Clamp(along, -half, half), 0) - def.HullBeam / 2;
+    }
+
     /// <summary>Share of the damage at this distance (tiles) from the impact to the edge of what is hit: full in the middle, then
     /// falling evenly to the edge of the splash, 0 beyond.</summary>
     public static double DamageShare(CannonballDefinition def, double distance)

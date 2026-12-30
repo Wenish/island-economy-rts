@@ -344,6 +344,9 @@ public sealed record ShipDefinition
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
+    /// <summary>DD-156: hull of the model in tiles (docs/art-direction/ships.md); cannonballs hit this shape.</summary>
+    public double HullLength { get; init; } = 2.0;
+    public double HullBeam { get; init; } = 0.8;
     public required double MaxSpeed { get; init; }
     public required double Acceleration { get; init; }
     public required double TurnRateDegreesPerSecond { get; init; }

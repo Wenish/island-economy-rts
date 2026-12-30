@@ -229,6 +229,7 @@ public class PirateWaveTests
         var weak = GameSimulation.CreateShip(sim.State, warDef, 2, dock.X + 0.5, dock.Y + 0.5, 0);
         weak.MountedCannons = 1;
         weak.AttackTargetBuildingId = kontor.Id;
+        foreach (var s in CrewShips(sim, -1)) s.Health = 100_000; // DD-156: the settler ship lies at the Kontor and gets splinters
         strong.Stance = weak.Stance = UnitStance.Hold; // DD-155: they would hunt down the settler ship on their own
         var treasury = crew.Treasury;
         var income1 = sim.State.Players[1].Finance.Lifetime.TradeIncome;
