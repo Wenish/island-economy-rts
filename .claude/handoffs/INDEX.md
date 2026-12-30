@@ -116,3 +116,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-30 map-audio-preview: Five local previews for opening the map
 - [done] 2026-12-30 map-air: Airier sailcloth previews
 - [done] 2026-12-30 map-scroll: Quieter air behind parchment
+- [done] 2026-12-30 map-paper: New paper sounds with fixed light air
