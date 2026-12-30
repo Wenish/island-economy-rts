@@ -38,7 +38,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
   - Eigenes Truppentransportschiff mit automatischem Verladen statt Ein- und Ausladen nur über Handelsschiffe (DD-072).
   - Freie Bewegung mit Radius, Formationen und AoE2-Steuerung (DD-074).
   - Wachturm auch im Inland und gegen Landeinheiten, mit Unterhaltsstaffel gegen Turm-Spam (DD-076).
-  - Die KI verteidigt in diesem Stand nur (DD-075).
+  - Die KI verteidigt sich und greift ab Mittel im Krieg an (DD-133).
 
 ## Spielregeln (Startwerte, alle in `units.json` und `buildings.json`)
 
@@ -181,12 +181,21 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 
 - Neue Zeile `Military` in der Finanzübersicht: Unterhalt der Landeinheiten (außer beim Heilen), der Burgen und der Wachtürme inklusive Staffel. Der Unterhalt der Kriegsschiffe bleibt in der Schiffszeile.
 
-### KI (DD-075, nur Verteidigung)
+### KI (DD-133, Verteidigung und Angriff)
 
 - Auslöser: Krieg oder Bedrohung (feindliche Einheiten oder Truppentransporter innerhalb von 20 Feldern um eigene Inseln) **und** vorhandene Waffen oder Geld, um Schwerter zu kaufen.
 - Die mittlere KI baut dann eine Burg auf der Heimatinsel, bildet eine Garnison aus (Ziel: 4 + 1 je 150 Einwohner, höchstens 16) und kauft Schwerter beim Händler, wenn sie keine eigene Produktion hat.
 - Sie schickt die Garnison gegen Belagerer an ihren Kontoren und Verwundete unter 40 % HP zum Heilen.
-- Sie greift selbst nicht an und lädt keine Truppen auf Schiffe.
+- Ab Mittel greift sie im Krieg selbst an (`Ai/MediumAi.Offense.cs`). Die Werte je Stufe stehen in `ai_difficulties.json`.
+  - **Phasen:** Sammeln, Einschiffen, Landen, Belagern, Rückzug. Der Zustand liegt in `AiState.Memory`.
+  - **Ziel:** ein gegnerisches Kontor nach Entfernung und Verteidigung. Die Heimatinsel eines Gegners greifen nur Schwer und Unschlagbar an.
+  - **Truppe:** 6 / 9 / 12 Einheiten zusätzlich zur Garnison. Unschlagbar wählt die Einheiten nach dem Konterkreis.
+  - **Weg:** über Land auf derselben Insel, sonst mit einem `troop_transport`.
+  - **Belagerung:** zuerst blockierende Türme und Burgen, dann das Kontor.
+  - **Rückzug:** unter 40 % der Truppe, nach 6 Minuten Belagerung, bei Frieden oder nach der Eroberung.
+  - **Warnung:** `AiInvasionLaunched` meldet dem Angegriffenen den Aufbruch.
+  - **Kriegsschiffe:** Schwer eines, Unschlagbar zwei. Sie begleiten den Transporter, greifen feindliche Schiffe an und patrouillieren sonst vor der Heimat.
+  - **Krieg um Land:** Schwer und Unschlagbar ab 60 Spielminuten bei voller Heimatinsel, ohne freie Insel in Reichweite und mit mindestens 1,3-facher Stärke. Menschen bekommen zuerst ein Ultimatum.
 - Umsetzung (`Ai/MediumAi.Military.cs`, `ManageMilitary` bei jeder KI-Entscheidung, alle 10 s, im Friedensmodus nie):
   - **Alarm** hält 180 s nach dem letzten Auslöser: Krieg mit irgendeinem Spieler, feindliche Landeinheiten auf einer eigenen Insel oder höchstens 20 Felder um ein eigenes Kontor, feindliche Schiffe mit Truppen an Bord in diesem Umkreis, fremder Einnahme-Fortschritt an einem eigenen Kontor.
   - Bei Alarm: Burg über den normalen Bauweg (Freischaltung und Geld vorausgesetzt), immer nur ein `trainUnits`-Auftrag gleichzeitig, Infanterie und – sobald freigeschaltet und bewaffnet – abwechselnd Musketiere. Fehlen Schwerter und eine eigene Schwertschmiede, kauft das Hauptschiff bis zu 5 Einheiten Schwerter je Fahrt beim Händler.

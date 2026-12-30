@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-30 ai-victory-audio: Four AI difficulties with attacks, more victory conditions, full audio (DD-133..135)
 - [done] 2026-12-26 steady-suggestions: Guide suggestions stay in place, the road comes before the next building (DD-132)
 - [done] 2026-12-25 hide-ui: F10 hides the UI and the markings in the world (DD-131)
 - [done] 2026-12-25 guide-citizens: Guide suggests building sites and goes on to the first Citizen house (DD-130)

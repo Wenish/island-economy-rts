@@ -21,6 +21,41 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-135 – Ton und Musik
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Das Spiel bekommt Musik, Umgebungsgeräusche, Geräusche der Welt und der Oberfläche aus CC0-Aufnahmen, keine Originaldateien aus Anno 1602.
+  - **Musik:** ruhige Stücke mit historischem Charakter, im Spiel mit 1 bis 3 Minuten Pause dazwischen.
+  - **Umgebung:** Meer, Wind, Vögel, Wald, Hafen und Stadt je nach Kameraausschnitt, nachts Grillen, dazu Regen, Sturm und Donner.
+  - **Welt:** laufende Betriebe, Arbeitshiebe, Tiere, Schiffe, Kampf und Signale für Meldungen. Beim Herauszoomen treten Einzelgeräusche zurück, in der Pause verstummt die Arbeit, das Spieltempo ändert die Tonhöhe nicht.
+  - **Einstellungen:** Regler für Gesamt, Musik, Umgebung, Effekte und Oberfläche sowie „Im Hintergrund stumm“.
+- Betrifft: GDD §27, Feature-Matrix „Neu im Rework“
+
+### DD-134 – Weitere Siegbedingungen
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Neben Endlosspiel (Standard) und Wirtschafts-Skirmish gibt es fünf weitere Siegbedingungen. Die Zielwerte sind Startwerte in `victory_conditions.json`.
+  - **Bevölkerung:** 1.000 Bewohner (100 bis 20.000). **Aristokraten:** 500 (40 bis 5.000). **Vermögen:** 100.000 Taler (20.000 bis 1.000.000), immer über dem Startgeld. **Punktzahl:** 20.000 Punkte (1.000 bis 200.000).
+  - **Militär:** Alle Gegner sind besiegt. Wer einmal eine Siedlung hatte und keine mehr besitzt, scheidet aus. Nicht im Friedensmodus und nur mit mindestens zwei Seiten.
+  - **Teams:** Gewinnt ein Spieler, gewinnt sein Lobby-Team mit. Zielwerte gelten pro Spieler.
+  - **KI:** spielt auf das Ziel hin. Im Militärmodus erklärt sie ab Mittel nach 45 Spielminuten Krieg.
+  - **Oberfläche:** Auswahl in der Lobby, Zielkarte für jede Bedingung, Warnung bei 75 % und 90 % eines Gegners.
+- Betrifft: GDD §20.2, §20.7, §20.8, Feature-Matrix §1 und „Neu im Rework“
+- Ersetzt: DD-053 nur in der Aussage, dass Punkte den Sieg nie beeinflussen
+
+### DD-133 – Vier KI-Schwierigkeitsstufen und KI-Angriffe
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Leicht, Mittel, Schwer und Unschlagbar sind spielbar. Alle nutzen dieselbe KI und dieselben Befehle wie Menschen, ohne versteckte Boni. Die Werte stehen in `ai_difficulties.json`.
+  - **Leicht:** entscheidet alle 20 s, ein Bau gleichzeitig, höchstens Bürger, höchstens zwei Produktionsinseln, keine zweite Stadt, keine Ultimaten und keine Angriffe.
+  - **Mittel:** Wirtschaft unverändert. Im Krieg greift sie nach 5 Minuten mit 6 Einheiten an.
+  - **Schwer:** alle 6 s, drei Bauten, frühere Expansion, ein zusätzliches Handelsschiff, stehende Armee, ein Kriegsschiff, Krieg bei Landmangel.
+  - **Unschlagbar:** alle 4 s, vier Bauten, größere Armee, angepasster Einheitenmix, zwei Kriegsschiffe.
+  - **Angriff:** Die KI sammelt eine Truppe, bringt sie bei Bedarf mit einem Truppentransporter hin, zerstört blockierende Türme und Burgen und nimmt das Kontor ein. Bei Verlusten, nach 6 Minuten oder bei Frieden zieht sie sich zurück. Der Angegriffene wird gewarnt.
+  - Die Verteidigung aus DD-075 bleibt bestehen.
+- Betrifft: GDD §17, §21, docs/design/MilitarySystem.md, Feature-Matrix §1, §11, §12
+- Ersetzt: DD-075
+
 ### DD-132 – Bauvorschläge des Guides bleiben stehen
 - Datum: 2026-12-26
 - Status: Gültig
@@ -593,7 +628,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-075 – KI verteidigt nur
 - Datum: 2026-12-21
-- Status: Gültig
+- Status: Superseded by DD-133
 - Entscheidung: Die mittlere KI nutzt das Landmilitär in diesem Stand nur zur Verteidigung. Bei Krieg oder Bedrohung (feindliche Einheiten oder Truppentransporter innerhalb von 20 Feldern um eigene Inseln) und vorhandenen Waffen oder Geld baut sie eine Burg auf der Heimatinsel, bildet eine Garnison aus (4 + 1 je 150 Einwohner, höchstens 16), kauft Schwerter beim Händler, wenn sie keine eigene Produktion hat, schickt die Garnison gegen Belagerer an ihren Kontoren und Verwundete unter 40 % HP zum Heilen. Sie greift nicht an und lädt keine Truppen auf Schiffe. Alles über dieselben Befehle wie Menschen.
 - Begründung: Nutzerentscheidung; die Werte hat der Nutzer delegiert.
 - Betrifft: GDD §17, §21.4 (Military AI), [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix §11, §12

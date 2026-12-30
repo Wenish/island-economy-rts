@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.85 |
+| Version | 0.86 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1803,7 +1803,7 @@ Landeinheiten können:
 
 Kampf gibt es nur bei Feindschaft (Krieg oder Piraten, `DiplomacyRules.AreHostile`). Schaden = Grundschaden × Multiplikator, ohne Zufall. Einheiten greifen feindliche Einheiten, Gebäude mit Lebenspunkten (Türme, Burgen, Mauern, Tore, Piratengebäude) und – als Musketiere und Kanoniere – Schiffe an; bewaffnete Schiffe beschießen Einheiten mit halbem Schaden. Per Rechtsklick auf ein feindliches Schiff laufen Musketiere und Kanoniere zum nächsten Uferpunkt in Reichweite und folgen dem Schiff entlang der Küste (`attackShipUnits`, DD-077). Spieler-Kontore, Wohnhäuser und Betriebe sind nicht angreifbar; eine Siedlung wird durch Einnahme des Kontors erobert (§4.5, DD-073). Ein Spieler ohne Siedlung, Schiff und Landeinheit ist besiegt.
 
-Truppen fahren mit dem Truppentransporter (`troop_transport`, 12 Plätze) oder mit Kriegsschiffen (klein 4, groß 8 Plätze); Handelsschiffe tragen keine Truppen. Ein Rechtsklick genügt: Schiff und Einheiten suchen die Verladestelle selbst, Ausladen geht ebenso; sinkt das Schiff, sterben die Truppen an Bord (DD-072). Die mittlere KI verteidigt sich nur (DD-075). Details in [MilitarySystem.md](design/MilitarySystem.md).
+Truppen fahren mit dem Truppentransporter (`troop_transport`, 12 Plätze) oder mit Kriegsschiffen (klein 4, groß 8 Plätze); Handelsschiffe tragen keine Truppen. Ein Rechtsklick genügt: Schiff und Einheiten suchen die Verladestelle selbst, Ausladen geht ebenso; sinkt das Schiff, sterben die Truppen an Bord (DD-072). Die KI verteidigt sich und greift ab Mittel im Krieg an (DD-133). Details in [MilitarySystem.md](design/MilitarySystem.md).
 
 ## 17.6 Defensive Structures
 
@@ -2008,6 +2008,8 @@ Der Skirmish-Modus unterstützt Partien mit konfigurierbaren Siegbedingungen.
 
 Menschliche Spieler und KI-Spieler können gemeinsam innerhalb derselben Inselwelt spielen.
 
+Zur Wahl stehen Wirtschafts-Skirmish (Siedler), Bevölkerung, Aristokraten, Vermögen, Punktzahl und Militär (DD-134, §20.7).
+
 ## 20.3 Supported Match Types
 
 | Match Type | Supported |
@@ -2080,9 +2082,11 @@ Mindestens eine wirtschaftliche und eine militärische Siegbedingung sollen in d
 
 Weitere Siegbedingungen können ergänzt werden.
 
+Umsetzung (DD-134): Bevölkerung 1.000, Aristokraten 500, Vermögen 100.000 Taler und Punktzahl 20.000 als einstellbare Standardziele. Im Militärsieg scheidet aus, wer seine letzte Siedlung verliert. Ein Lobby-Team gewinnt gemeinsam, die Zielwerte gelten pro Spieler. Die KI richtet sich nach dem gewählten Ziel.
+
 ## 20.8 Match Results
 
-Nach Abschluss einer Partie werden Statistiken angezeigt.
+Nach Abschluss einer Partie werden Statistiken angezeigt. Der Ergebnisbildschirm beschriftet Kennzahl und Rangliste nach der gewählten Siegbedingung (DD-134).
 
 Vorgesehene Statistiken:
 
@@ -2143,6 +2147,8 @@ Die erste Version unterstützt vier KI-Schwierigkeitsgrade.
 | Unbeatable | Höchste Planungseffizienz, starke Anpassungsfähigkeit und optimierte wirtschaftliche sowie militärische Entscheidungen |
 
 Unbeatable beschreibt die höchste Schwierigkeitsstufe und keine Garantie, dass die KI nicht besiegt werden kann.
+
+Alle vier Stufen sind umgesetzt (DD-133). Leicht bleibt bei Bürgern und greift nicht an, Mittel greift im Krieg an, Schwer und Unschlagbar halten eine stehende Armee und Kriegsschiffe und erklären bei Landmangel Krieg. Die Werte stehen in `ai_difficulties.json`.
 
 ## 21.3 Difficulty Scaling
 
@@ -2224,6 +2230,8 @@ Versteckte Ressourcenboni sollen grundsätzlich vermieden werden.
 - Verteidigung
 - Angriffe
 - Schutz wichtiger Handelsrouten
+
+Angriffe laufen in Phasen: Truppe sammeln, einschiffen, landen, belagern, zurückziehen (DD-133, [MilitarySystem.md](design/MilitarySystem.md)).
 
 ### Strategic AI
 
@@ -2870,6 +2878,10 @@ Beispiele:
 Die Musik soll den historischen und gemütlichen Charakter des Spiels unterstützen.
 
 Die musikalische Ausrichtung soll langfristige Spielsitzungen ermöglichen, ohne aufdringlich zu wirken.
+
+## 27.5 Umsetzung (DD-135)
+
+Alle Klänge sind CC0-Aufnahmen. Die Umgebung mischt sich nach dem Kameraausschnitt, Tageszeit und Wetter. Einzelgeräusche werden beim Herauszoomen leiser, in der Pause verstummt die Arbeit. Zwischen Musikstücken liegen 1 bis 3 Minuten Pause. Die Lautstärke ist für Gesamt, Musik, Umgebung, Effekte und Oberfläche einstellbar.
 
 ---
 
@@ -3891,3 +3903,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.83 | Guide mit Bauvorschlägen bis zum ersten Bürgerhaus (DD-130, §26.14) |
 | 0.84 | UI im Spiel mit F10 ausblenden (DD-131, §26.2, §26.11) |
 | 0.85 | Bauvorschläge des Guides bleiben stehen, zuerst die Strasse (DD-132, §26.14) |
+| 0.86 | KI-Schwierigkeitsstufen und Angriffe (DD-133, §21), weitere Siegbedingungen (DD-134, §20), Ton und Musik (DD-135, §27) |

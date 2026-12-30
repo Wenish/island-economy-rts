@@ -169,4 +169,4 @@ Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and 
 
 Scenario 13 has one too (`--scenario military --scenario-test`, headless, under 3 minutes): it clicks a slope tile, boards and unloads via right clicks, fights and captures the AI Kontor, and checks markers, health bars, the capture bar and the unit panel.
 
-For AI versus AI run `dotnet run -c Release --project tools/Benchmark -- --pacing --mode ai --minutes 60`. Only Medium has distinct behaviour. Easy, Hard and Unbeatable currently run Medium. For two humans, co-op with separate economies, Steam and saved matches see [multiplayer](technical/Multiplayer.md).
+For AI versus AI run `dotnet run -c Release --project tools/Benchmark -- --pacing --mode ai --minutes 60`. Easy, Medium, Hard and Unbeatable each have their own behaviour (DD-133). For two humans, co-op with separate economies, Steam and saved matches see [multiplayer](technical/Multiplayer.md).
