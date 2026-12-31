@@ -80,12 +80,16 @@ public sealed partial class GameRoot : Node3D
         AddChild(puffs);
         puffs.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab == "doorstep") ArtLab.ShowPuffs(sim, puffs, heights);
+        var wildlife = new WildlifeRenderer { Name = "Wildlife", Puffs = puffs };
+        AddChild(wildlife);
+        wildlife.Initialize(Driver, heights);
+        if (LaunchOptions.ArtLab?.StartsWith("wildlife", StringComparison.Ordinal) == true) ArtLab.ShowWildlife(sim, wildlife);
         Felling = new FellingRenderer { Name = "Felling", Puffs = puffs };
         Impacts = new ImpactRenderer { Name = "Impacts" };
         AddChild(Impacts);
         Impacts.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab == "impacts") ArtLab.ShowImpacts(Impacts, heights);
-        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Felling = Felling, Spray = new SprayRenderer { Name = "Spray" }, Boats = new FishingBoats() };
+        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Wild = wildlife, Felling = Felling, Spray = new SprayRenderer { Name = "Spray" }, Boats = new FishingBoats() };
         AddChild(buildings);
         buildings.Initialize(Driver, heights);
         AddChild(buildings.Spray); // after the buildings, whose fire carts report to it

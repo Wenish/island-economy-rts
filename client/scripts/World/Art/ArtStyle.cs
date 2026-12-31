@@ -233,6 +233,13 @@ public static class ArtStyle
     public static readonly Paint Muzzle = new(new Color(0.900f, 0.700f, 0.610f));
     /// <summary>Mostly cream, a warmer one and rarely a brown one (last).</summary>
     public static readonly Color[] SheepTints = [Colors.White, new(0.985f, 0.950f, 0.890f), new(0.950f, 0.925f, 0.885f), new(0.660f, 0.510f, 0.400f)];
+    /// <summary>Game of the woods (DD-163): much lighter than the shade below the trees, so that it reads at the edge.</summary>
+    public static readonly Paint Deer = new(new Color(0.690f, 0.430f, 0.240f));
+    public static readonly Paint DeerBelly = new(new Color(0.880f, 0.735f, 0.560f));
+    public static readonly Paint Antler = new(new Color(0.560f, 0.440f, 0.320f));
+    public static readonly Paint Boar = new(new Color(0.335f, 0.262f, 0.215f));
+    public static readonly Paint BoarBristle = new(new Color(0.215f, 0.172f, 0.150f));
+    public static readonly Paint Piglet = new(new Color(0.660f, 0.460f, 0.290f));
     public static readonly Paint FireRed = new(new Color(0.780f, 0.215f, 0.150f), Surface.RoofTile);
     public static readonly Paint SignalRed = new(new Color(0.780f, 0.215f, 0.150f));
 

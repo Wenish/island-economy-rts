@@ -3,10 +3,10 @@ using S = IslandEconomyRTS.Client.World.ArtStyle;
 
 namespace IslandEconomyRTS.Client.World;
 
-public enum Species { Sheep, Cow }
+public enum Species { Sheep, Cow, Deer, Boar }
 
-/// <summary>Sheep and cows as toy animals: round body, big head, short legs. Everything faces +Z with the feet at y = 0.
-/// Body, head and leg are separate meshes, head and leg with their joint in the origin, so that <see cref="HerdRenderer"/>
+/// <summary>Sheep, cows and the game of the woods as toy animals: round body, big head, short legs. Everything faces +Z with the feet at y = 0.
+/// Body, head and leg are separate meshes, head and leg with their joint in the origin, so that <see cref="AnimalBatch"/>
 /// can move them. Guide: <c>docs/art-direction/asset-production-guide.md</c>.</summary>
 public static class AnimalModels
 {
@@ -17,11 +17,22 @@ public static class AnimalModels
     private static readonly Joints SheepJoints = new(new Vector3(0, 0.170f, 0.095f), new Vector3(0, 0.115f, 0.118f), 0.85f, 0.090f, 0.046f, 0.062f, 0.32f);
     private static readonly Joints CowJoints = new(new Vector3(0, 0.255f, 0.150f), new Vector3(0, 0.165f, 0.185f), 1.00f, 0.135f, 0.062f, 0.112f, 0.48f);
 
-    public static Joints Of(Species species) => species == Species.Sheep ? SheepJoints : CowJoints;
+    private static readonly Joints DeerJoints = new(new Vector3(0, 0.270f, 0.125f), new Vector3(0, 0.205f, 0.150f), 1.90f, 0.190f, 0.042f, 0.112f, 0.50f);
+    private static readonly Joints BoarJoints = new(new Vector3(0, 0.150f, 0.120f), new Vector3(0, 0.122f, 0.130f), 0.50f, 0.085f, 0.046f, 0.088f, 0.44f);
+
+    public static Joints Of(Species species) => species switch
+    {
+        Species.Sheep => SheepJoints, Species.Cow => CowJoints, Species.Deer => DeerJoints, _ => BoarJoints,
+    };
 
     /// <summary>Different meshes per species. White sheep also differ by the tint of the instance.</summary>
-    public static int Coats(Species species) => species == Species.Sheep ? SheepCoats.Length : CowCoats.Length;
+    public static int Coats(Species species) => species switch
+    {
+        Species.Sheep => SheepCoats.Length, Species.Cow => CowCoats.Length, Species.Deer => 3, _ => 2,
+    };
 
+    /// <summary>Coats of the game (DD-163).</summary>
+    public const int Hind = 0, Buck = 1, Fawn = 2, Sow = 0, Piglet = 1;
     public const int BlackSheep = 1;
     /// <summary>Index into the cow coats. <see cref="DraughtOx"/> also pulls at the mill of a farm.</summary>
     public const int BrownCow = 0, LightCow = 1, DraughtOx = 2, BlackCowWhitePatches = 3, WhiteCowBlackPatches = 4;
@@ -37,13 +48,40 @@ public static class AnimalModels
 
     private static readonly Dictionary<(Species, int, int), ArrayMesh> Cache = new();
 
-    public static ArrayMesh Body(Species species, int coat) => Get(species, coat, 0, b => { if (species == Species.Sheep) SheepBody(b, SheepCoats[coat].Wool); else CowBody(b, CowCoats[coat].Coat, CowCoats[coat].Patch); });
+    public static ArrayMesh Body(Species species, int coat) => Get(species, coat, 0, b =>
+    {
+        switch (species)
+        {
+            case Species.Sheep: SheepBody(b, SheepCoats[coat].Wool); break;
+            case Species.Cow: CowBody(b, CowCoats[coat].Coat, CowCoats[coat].Patch); break;
+            case Species.Deer: DeerBody(b, coat); break;
+            default: BoarBody(b, coat); break;
+        }
+    });
     /// <summary>What is left of a sheep under its fleece, which is <see cref="Body"/> (DD-124).</summary>
     public static ArrayMesh ShornBody(int coat) => Get(Species.Sheep, coat, 3, b => SheepShorn(b, SheepCoats[coat].Wool));
     /// <summary>Middle of the fleece, it shrinks towards this point.</summary>
     public static readonly Vector3 FleeceCore = new(0, 0.140f, -0.005f);
-    public static ArrayMesh Head(Species species, int coat) => Get(species, coat, 1, b => { if (species == Species.Sheep) SheepHead(b, SheepCoats[coat].Wool, SheepCoats[coat].Face); else CowHead(b, CowCoats[coat].Coat, CowCoats[coat].Patch); });
-    public static ArrayMesh Leg(Species species, int coat) => Get(species, coat, 2, b => { if (species == Species.Sheep) SheepLeg(b, SheepCoats[coat].Face); else CowLeg(b, CowCoats[coat].Coat); });
+    public static ArrayMesh Head(Species species, int coat) => Get(species, coat, 1, b =>
+    {
+        switch (species)
+        {
+            case Species.Sheep: SheepHead(b, SheepCoats[coat].Wool, SheepCoats[coat].Face); break;
+            case Species.Cow: CowHead(b, CowCoats[coat].Coat, CowCoats[coat].Patch); break;
+            case Species.Deer: DeerHead(b, coat); break;
+            default: BoarHead(b, coat); break;
+        }
+    });
+    public static ArrayMesh Leg(Species species, int coat) => Get(species, coat, 2, b =>
+    {
+        switch (species)
+        {
+            case Species.Sheep: SheepLeg(b, SheepCoats[coat].Face); break;
+            case Species.Cow: CowLeg(b, CowCoats[coat].Coat); break;
+            case Species.Deer: DeerLeg(b, coat); break;
+            default: BoarLeg(b, coat); break;
+        }
+    });
 
     private static ArrayMesh Get(Species species, int coat, int part, Action<BuildingKit> build)
     {
@@ -148,4 +186,91 @@ public static class AnimalModels
             b.At(new Vector3(x * CowJoints.HipX, CowJoints.Hip, z * CowJoints.HipZ), 0f, () => CowLeg(b, paint));
         b.M.Placed(new Transform3D(new Basis(Vector3.Right, grazing ? CowJoints.Nod : 0f), grazing ? CowJoints.Graze : CowJoints.Head), () => CowHead(b, paint, patch));
     }
+
+    // ---------------------------------------------------------------- deer
+
+    private static Paint DeerCoat(int coat) => coat switch { Buck => S.Deer.Darkened(0.10f), Fawn => S.Deer.Lightened(0.10f), _ => S.Deer };
+
+    private static void DeerBody(BuildingKit b, int coat)
+    {
+        var (paint, core) = (DeerCoat(coat), new Vector3(0, 0.225f, 0));
+        b.M.Lump(new Vector3(0, 0.232f, 0.004f), new Vector3(0.062f, 0.066f, 0.145f), paint, 1, 0f, 1, core);
+        b.M.Lump(new Vector3(0, 0.240f, 0.086f), new Vector3(0.064f, 0.074f, 0.070f), paint, 1, 0f, 2, core); // shoulders
+        b.M.Lump(new Vector3(0, 0.244f, -0.092f), new Vector3(0.068f, 0.074f, 0.074f), paint, 1, 0f, 3, core); // hips
+        b.M.Lump(new Vector3(0, 0.192f, 0.004f), new Vector3(0.044f, 0.036f, 0.108f), S.DeerBelly, 0, 0f);
+        // The white rump is what one sees of a deer that runs away.
+        b.M.Lump(new Vector3(0, 0.246f, -0.146f), new Vector3(0.044f, 0.046f, 0.026f), S.Bone, 0, 0f);
+        b.Strut(new Vector3(0, 0.285f, -0.150f), new Vector3(0, 0.250f, -0.186f), 0.022f, paint.Darkened(0.12f)); // tail
+        if (coat != Fawn) return;
+        foreach (var (x, y, z) in new[] { (0.050f, 0.276f, 0.040f), (0.054f, 0.272f, -0.020f), (0.052f, 0.284f, -0.080f), (0.030f, 0.298f, 0.010f), (0.030f, 0.302f, -0.055f) })
+            foreach (var s in new[] { -1f, 1f })
+                b.M.Box(new Vector3(s * x, y, z), new Vector3(0.016f, 0.012f, 0.018f), S.Bone); // spots
+    }
+
+    private static void DeerHead(BuildingKit b, int coat)
+    {
+        var paint = DeerCoat(coat);
+        b.Strut(new Vector3(0, -0.030f, -0.020f), new Vector3(0, 0.120f, 0.050f), 0.058f, paint); // neck
+        b.M.Lump(new Vector3(0, 0.136f, 0.066f), new Vector3(0.038f, 0.038f, 0.048f), paint, 1, 0f);
+        b.M.Lump(new Vector3(0, 0.122f, 0.112f), new Vector3(0.024f, 0.022f, 0.034f), S.DeerBelly, 0, 0f);
+        b.M.Box(new Vector3(0, 0.122f, 0.138f), new Vector3(0.020f, 0.014f, 0.014f), S.Coal.On(Surface.Plain)); // nose
+        foreach (var s in new[] { -1f, 1f })
+        {
+            b.M.Box(new Vector3(s * 0.034f, 0.136f, 0.082f), new Vector3(0.010f, 0.016f, 0.014f), S.Coal.On(Surface.Plain)); // eye
+            b.Strut(new Vector3(s * 0.024f, 0.158f, 0.044f), new Vector3(s * 0.076f, 0.192f, 0.030f), 0.026f, paint.Darkened(0.12f)); // ear
+            if (coat != Buck) continue;
+            // Larger than real: from above the antlers are the buck.
+            b.Strut(new Vector3(s * 0.014f, 0.166f, 0.056f), new Vector3(s * 0.056f, 0.262f, 0.024f), 0.015f, S.Antler);
+            b.Strut(new Vector3(s * 0.056f, 0.262f, 0.024f), new Vector3(s * 0.050f, 0.330f, 0.060f), 0.013f, S.Antler);
+            b.Strut(new Vector3(s * 0.034f, 0.212f, 0.040f), new Vector3(s * 0.050f, 0.250f, 0.100f), 0.012f, S.Antler);
+            b.Strut(new Vector3(s * 0.056f, 0.262f, 0.024f), new Vector3(s * 0.100f, 0.304f, 0.004f), 0.012f, S.Antler);
+        }
+    }
+
+    private static void DeerLeg(BuildingKit b, int coat)
+    {
+        var paint = DeerCoat(coat).Darkened(0.12f);
+        b.M.TaperedBox(new Vector3(0, -0.165f, 0), new Vector2(0.018f, 0.020f), new Vector2(0.034f, 0.044f), 0.195f, paint);
+        b.M.Box(new Vector3(0, -0.190f, 0.002f), new Vector3(0.022f, 0.026f, 0.026f), S.Trousers.Darkened(0.2f));
+    }
+
+    // ---------------------------------------------------------------- wild boar
+
+    private static void BoarBody(BuildingKit b, int coat)
+    {
+        var (paint, core) = (coat == Piglet ? S.Piglet : S.Boar, new Vector3(0, 0.140f, 0));
+        b.M.Lump(new Vector3(0, 0.148f, -0.010f), new Vector3(0.076f, 0.078f, 0.150f), paint, 1, 0.02f, 1, core);
+        b.M.Lump(new Vector3(0, 0.164f, 0.070f), new Vector3(0.080f, 0.088f, 0.084f), paint, 1, 0.02f, 2, core); // high shoulders
+        b.M.Lump(new Vector3(0, 0.146f, -0.092f), new Vector3(0.072f, 0.072f, 0.070f), paint, 1, 0.02f, 3, core);
+        b.Strut(new Vector3(0, 0.170f, -0.155f), new Vector3(0, 0.105f, -0.180f), 0.014f, paint.Darkened(0.2f)); // tail
+        if (coat == Piglet)
+        {
+            foreach (var s in new[] { -1f, 0f, 1f })
+                b.Strut(new Vector3(s * 0.044f, 0.238f - 0.018f * s * s, 0.070f), new Vector3(s * 0.040f, 0.212f - 0.014f * s * s, -0.110f), 0.017f, S.DeerBelly);
+            return;
+        }
+        // Bristles along the back.
+        for (var i = 0; i < 6; i++)
+        {
+            var z = 0.110f - i * 0.040f;
+            b.Strut(new Vector3(0, 0.215f - 0.008f * i, z), new Vector3(0, 0.276f - 0.012f * i, z - 0.030f), 0.026f, S.BoarBristle);
+        }
+    }
+
+    private static void BoarHead(BuildingKit b, int coat)
+    {
+        var paint = coat == Piglet ? S.Piglet : S.Boar;
+        b.M.Lump(new Vector3(0, 0.004f, 0.030f), new Vector3(0.062f, 0.064f, 0.068f), paint, 1, 0f);
+        b.Strut(new Vector3(0, -0.004f, 0.060f), new Vector3(0, -0.034f, 0.138f), 0.054f, paint.Lightened(0.06f)); // snout
+        b.M.Box(new Vector3(0, -0.058f, 0.142f), new Vector3(0.046f, 0.042f, 0.014f), S.Muzzle.Darkened(0.35f));
+        foreach (var s in new[] { -1f, 1f })
+        {
+            b.M.Box(new Vector3(s * 0.044f, 0.016f, 0.076f), new Vector3(0.012f, 0.014f, 0.012f), S.Coal.On(Surface.Plain)); // eye
+            b.Strut(new Vector3(s * 0.036f, 0.046f, 0.016f), new Vector3(s * 0.066f, 0.100f, 0.004f), 0.032f, S.BoarBristle); // ear
+            if (coat != Piglet) b.Strut(new Vector3(s * 0.026f, -0.036f, 0.112f), new Vector3(s * 0.044f, 0.004f, 0.124f), 0.012f, S.Bone); // tusk
+        }
+    }
+
+    private static void BoarLeg(BuildingKit b, int coat) =>
+        b.M.TaperedBox(new Vector3(0, -0.085f, 0), new Vector2(0.026f, 0.028f), new Vector2(0.042f, 0.046f), 0.110f, coat == Piglet ? S.Piglet.Darkened(0.15f) : S.BoarBristle);
 }

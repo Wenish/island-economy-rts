@@ -80,7 +80,7 @@ internal sealed class WorkerFigure
     private static readonly ArrayMesh Boot = FigureKit.Leg();
     private static readonly ArrayMesh Sleeve = FigureKit.Arm(ArtStyle.Canvas.On(Surface.Plain));
     private static readonly ArrayMesh Pack = FigureKit.Pack();
-    private static readonly ArrayMesh Game = FigureKit.Prey();
+    private static readonly ArrayMesh Game = FigureKit.Prey(), BoarGame = FigureKit.BoarPrey();
     private static readonly ArrayMesh DarkArm = FigureKit.Arm(ArtStyle.SkinDark, ArtStyle.SkinDark);
     private static readonly ArrayMesh Line = FigureKit.Line(), Float = FigureKit.Catch(false), Fish = FigureKit.Catch(true);
     private static readonly ArrayMesh Bundle = FigureKit.FleeceBundle();
@@ -140,6 +140,8 @@ internal sealed class WorkerFigure
     internal bool Visible => _root.Visible;
     internal Vector3 Position => _root.GlobalPosition;
     internal PuffRenderer? Puffs { get; init; }
+    /// <summary>Game that is afraid of this worker, or that he hunts (DD-163).</summary>
+    internal WildlifeRenderer? Wild { get; init; }
     internal float PuffSize { get; init; } = 1f;
     internal FellingRenderer? Felling { get; init; }
     /// <summary>Boat of a fisher, null if his hut has none (DD-151).</summary>
@@ -404,6 +406,8 @@ internal sealed class WorkerFigure
         {
             _hunt = HuntingTrips.Find(sim, b, b.Id + (int)(sim.State.Tick / 97));
             _huntLayout = sim.Grid.LayoutVersion;
+            if (_huntTicks != int.MaxValue) Wild?.Forget(b.Id);
+            _load.Mesh = Game;
         }
         _huntTicks = b.ProductionTicks;
         if (_hunt is not null && _huntLayout != sim.Grid.LayoutVersion)
@@ -415,10 +419,22 @@ internal sealed class WorkerFigure
         var work = new WorkTime(_own, Seconds(ticks - HarvestRules.WalkTicks(trip.Path)), Seconds(HuntingTrips.WorkTicks));
         var at = new Vector2((float)hunter.X, (float)hunter.Y);
         var aim = new Vector2(trip.Target.X - trip.Path[^1].X, trip.Target.Y - trip.Path[^1].Y);
+        // DD-163: rather at an animal in front of him than just into the wood.
+        if (Wild is not null)
+        {
+            if (hunter.Returning)
+            {
+                if (Wild.Take(b.Id) is { } prey) _load.Mesh = prey == Species.Boar ? BoarGame : Game;
+            }
+            else if (!hunter.Extracting) Wild.Stalk(b.Id, new Vector2(trip.Path[^1].X + 0.5f, trip.Path[^1].Y + 0.5f));
+            else if (Wild.Aim(b.Id, at) is { } game) aim = (game - at).Normalized();
+        }
         var height = heights.TileTop((int)hunter.X, (int)hunter.Y);
         Pose(hunter, work, hunter.Extracting ? aim : null, height, -1, time, presence: Doorstep.Presence(sim.Grid, at.X, at.Y));
         var shot = WorkMotion.ShotAt * work.Total;
-        if (_own == Trade.Hunter && _aimed < shot && work.Seconds >= shot && work.Seconds - _aimed < 1f)
+        var shoots = _aimed < shot && work.Seconds >= shot && work.Seconds - _aimed < 1f;
+        if (shoots) Wild?.Shoot(b.Id, at);
+        if (shoots && _own == Trade.Hunter)
         {
             Puffs?.Add(new Vector3(at.X + aim.X * 0.55f, height + 0.30f, at.Y + aim.Y * 0.55f), 0.7f);
             WorldAudio.Active?.Play(SoundId.Musket, new Vector3(at.X, height + 0.3f, at.Y), 0.5f);
@@ -502,6 +518,8 @@ internal sealed class WorkerFigure
         _root.GlobalTransform = new Transform3D(new Basis(Vector3.Up, _heading.Yaw).ScaledLocal(scale), ground + Vector3.Up * (lift - sink * scale.Y));
         if (_presence is { } before && Doorstep.Crosses(before, presence)) Puffs?.Add(ground, PuffSize);
         _presence = presence;
+        // Hunters stalk, only their shot is heard.
+        if (_own is not (Trade.Hunter or Trade.Archer)) Wild?.Notice(_ground);
 
         if (ViewDetail.Zoom > FarZoom && time.Seconds >= 0f && _frames++ % 3 != 0) return;
         // Kneeling: one foot ahead, the other shin on the ground.

@@ -102,9 +102,9 @@ public sealed partial class BuildingRenderer : Node3D
         /// <summary>It has left the station: the next ways out start at a house, not at home.</summary>
         private bool _out;
 
-        public FireCart(Node3D parent, PuffRenderer? puffs = null)
+        public FireCart(Node3D parent, PuffRenderer? puffs = null, WildlifeRenderer? wild = null)
         {
-            _pusher = new WorkerFigure(parent, coat: Coat) { Puffs = puffs, PuffSize = 1.5f };
+            _pusher = new WorkerFigure(parent, coat: Coat) { Puffs = puffs, PuffSize = 1.5f, Wild = wild };
             _cart = new MeshInstance3D { Name = "FireCart", Mesh = CartMesh, Visible = false };
             parent.AddChild(_cart);
         }
@@ -163,6 +163,8 @@ public sealed partial class BuildingRenderer : Node3D
 
     /// <summary>Dust in front of buildings; set before <see cref="Initialize"/>.</summary>
     public PuffRenderer? Puffs { get; set; }
+    /// <summary>Game of the woods, afraid of the workers and hunted by some of them (DD-163).</summary>
+    public WildlifeRenderer? Wild { get; set; }
     /// <summary>Jets of the fire carts; set before <see cref="Initialize"/>.</summary>
     public SprayRenderer? Spray { get; set; }
     /// <summary>Trees under the axe; set before <see cref="Initialize"/>.</summary>
@@ -320,11 +322,11 @@ public sealed partial class BuildingRenderer : Node3D
             e.Top = node.Mesh.GetAabb().End.Y + .4f;
             if (!b.IsRuin)
             {
-                if (def.ServiceId is { } service && service == _sim.Content.Balance.FireStationServiceId) e.Cart = new FireCart(node, Puffs);
+                if (def.ServiceId is { } service && service == _sim.Content.Balance.FireStationServiceId) e.Cart = new FireCart(node, Puffs, Wild);
                 else if (WorkMotion.TradeOf(def) is var trade && (trade != Trade.Carrier || def.FetchRadius > 0))
                     e.Worker = new WorkerFigure(node, trade, native: trade == Trade.Angler && def.FactionOnly == "natives")
                     {
-                        Puffs = Puffs, Felling = Felling,
+                        Puffs = Puffs, Felling = Felling, Wild = Wild,
                         Boat = Boats is not null && trade == Trade.Angler && FishingTrips.HasBoat(b)
                             ? new FishingBoat(node, def.FactionOnly switch { "pirates" => BoatKind.Pirate, "natives" => BoatKind.Canoe, _ => BoatKind.Rowing }, ShoreDocks.Facing(_heights.Map, def, b.Origin, b.Rotation), Boats)
                             : null,

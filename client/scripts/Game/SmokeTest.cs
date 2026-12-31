@@ -684,6 +684,131 @@ public sealed partial class SmokeTest : Node
         if (coats.Count != AnimalModels.Coats(Species.Sheep) + AnimalModels.Coats(Species.Cow)) throw new InvalidOperationException($"only {coats.Count} coats in 60 farms");
     }
 
+    /// <summary>DD-163: how many groups a map has, where they go, that they flee and come back, and what hunters do to them.</summary>
+    private static void CheckWildlife(GameSimulation match)
+    {
+        void Expect(bool ok, string what) { if (!ok) throw new InvalidOperationException($"wildlife: {what}"); }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var species in new[] { Species.Deer, Species.Boar })
+            for (var coat = 0; coat < AnimalModels.Coats(species); coat++)
+            {
+                var triangles = (AnimalModels.Body(species, coat).GetFaces().Length + AnimalModels.Head(species, coat).GetFaces().Length + 4 * AnimalModels.Leg(species, coat).GetFaces().Length) / 3;
+                Expect(triangles is > 100 and <= 620, $"{species} {coat} has {triangles} triangles");
+            }
+        var (real, forest) = (match.Map, 0);
+        for (var i = 0; i < real.TileCount; i++) if (real.GetTerrain(i) == TerrainType.Forest) forest++;
+        var (sim, player) = ArtLab.Create("wildlife");
+        var counted = new WildlifeRenderer();
+        counted.Settle(() => match, new TerrainHeights(real));
+        var groups = counted.Groups.Count;
+        Expect(groups * 100 <= forest && groups * 260 >= forest, $"{groups} groups in {forest} forest tiles");
+        counted.Free();
+
+        var wild = new WildlifeRenderer { Everywhere = true };
+        wild.Settle(() => sim, new TerrainHeights(sim.Map));
+        void Run(float seconds, Action? each = null)
+        {
+            for (var t = 0f; t < seconds; t += 0.1f)
+            {
+                wild.Advance(0.1f, sim.Grid.LayoutVersion);
+                each?.Invoke();
+                foreach (var g in wild.Groups)
+                {
+                    Expect(g.Animals.Count + g.Missing <= g.Size, $"{g.Animals.Count} animals in a group of {g.Size}");
+                    foreach (var a in g.Animals)
+                    {
+                        Expect(wild.Ground.Open(a.At), $"{g.Species} at {a.At} on closed ground, {g.State}");
+                        if (g.State == WildGroup.Mood.Here && a.Pose != Pose.Walk) Expect(wild.Ground.ToTrunk(a.At) > 0.08f, $"{g.Species} stands in a trunk at {a.At}");
+                    }
+                    if (g.Quarry is { } q) Expect(wild.Ground.Open(q.At) && !g.Animals.Contains(q), $"the {g.Species} a hunter is after is at {q.At}");
+                    if (g.State == WildGroup.Mood.Here) Expect(wild.Ground.Noise(g.Home) is null, $"{g.Species} at home beside a building at {g.Home}");
+                }
+            }
+        }
+        Run(1f);
+        var here = wild.Groups.Where(g => g.State == WildGroup.Mood.Here).ToList();
+        Expect(here.Count >= 3 && here.Any(g => g.Species == Species.Deer) && here.Any(g => g.Species == Species.Boar), $"only {here.Count} of {wild.Groups.Count} groups came");
+        string Looks(WildGroup g) => string.Join(" ", g.Animals.OrderBy(a => a.Number).Select(a => $"{a.Number}:{a.Coat}:{a.Size}:{a.Tint.ToHtml()}"));
+        Expect(here.All(g => g.Animals.Count == g.Size), "a group is not complete at the start");
+        var looks = here.ToDictionary(g => g, Looks);
+        Run(60f);
+        Expect(here.All(g => g.State == WildGroup.Mood.Here), "a group left without a reason");
+
+        // A soldier walks up to a group: all run, nobody is left, later the same animals come back.
+        var shy = here[0];
+        var soldier = new UnitState { Id = sim.State.AllocateEntityId(), DefId = sim.Content.Units.First().Id, OwnerId = player, X = shy.Animals[0].At.X + 3, Y = shy.Animals[0].At.Y };
+        sim.State.Units.Add(soldier.Id, soldier);
+        Run(0.2f);
+        Expect(shy.State == WildGroup.Mood.Alarmed, $"{shy.State} with a soldier close by");
+        Run(1.5f);
+        Expect(shy.State == WildGroup.Mood.Fleeing, $"{shy.State} after the alarm");
+        Run(13f);
+        Expect(shy.State == WildGroup.Mood.Away && shy.Animals.Count == 0, "the group is still there after the flight");
+        sim.State.Units.Remove(soldier.Id);
+        var gone = 0f;
+        while (shy.State == WildGroup.Mood.Away && gone < 300f) { Run(1f); gone += 1f; }
+        Expect(gone is > 25f and < 300f, $"back after {gone} s");
+        Run(20f);
+        Expect(Looks(shy) == looks[shy], $"other animals came back: {Looks(shy)} instead of {looks[shy]}");
+
+        // The others flee while a hunter waits for one of them. He gives up: it goes after them, and all come back.
+        var torn = wild.Groups.First(g => g.CanHunt && g.Animals.Count == g.Size);
+        wild.Stalk(98, torn.Home);
+        Expect(torn.Quarry is not null && torn.Animals.Count == torn.Size - 1, "nobody comes to a hunter right beside the group");
+        torn.Alarm(torn.Home + Vector2.One);
+        Run(15f);
+        Expect(torn.State == WildGroup.Mood.Away && torn.Quarry is not null, "the quarry left with the others");
+        wild.Forget(98);
+        for (var t = 0; t < 300 && torn.State != WildGroup.Mood.Here; t++) Run(1f);
+        Run(1f);
+        Expect(torn.State == WildGroup.Mood.Here && torn.Quarry is null && torn.Animals.Count == torn.Size, $"{torn.Animals.Count} of {torn.Size} are back");
+
+        // Hunters: every group with somebody to spare gives one animal, then has its rest, and gets a new one.
+        var (shots, lured) = (0, 0);
+        foreach (var g in wild.Groups.Where(g => g.CanHunt).ToList())
+        {
+            if (!g.CanHunt || g.Animals.Count < g.Size) continue;
+            var (adults, young, all) = (g.Adults, g.Animals.Count(a => a.Young), Looks(g));
+            var stand = wild.Ground.Edge(g.Home, 7f, new Random(5)) ?? g.Home;
+            wild.Stalk(99, stand);
+            if (g.Quarry is null) { wild.Forget(99); continue; }
+            lured++;
+            Run(11f);
+            var aim = wild.Aim(99, stand);
+            wild.Shoot(99, stand);
+            Run(0.5f);
+            if (aim is null) { wild.Forget(99); continue; }
+            shots++;
+            Expect(g.Carcass is { Young: false } && g.State != WildGroup.Mood.Here, "no adult fell, or the others stayed");
+            Run(2f);
+            Expect(g.Carcass!.Fallen >= 1f && wild.Take(99) == g.Species && g.Carcass is null, "the hunter does not get what he shot");
+            wild.Forget(99);
+            Expect(!g.CanHunt && g.Missing == 1, "no rest after a shot");
+            var waited = 0;
+            while ((g.Missing > 0 || g.State != WildGroup.Mood.Here || g.Animals.Exists(a => a.Grown < 1f)) && waited++ < 600)
+            {
+                Run(1f);
+                if (g.State == WildGroup.Mood.Here && g.Missing > 0) Expect(g.Adults == adults - 1 && g.Adults >= WildGroup.KeptAdults && g.Animals.Count(a => a.Young) == young, "wrong animals after the shot");
+            }
+            Expect(waited is > 60 and < 600 && Looks(g) == all, $"no replacement after {waited} s");
+            if (shots == 2) break;
+        }
+        Expect(shots > 0, $"no animal shot, {lured} came");
+
+        // A house beside a group: it moves away for good.
+        var pushed = wild.Groups.First(g => g.State == WildGroup.Mood.Here);
+        var house = new BuildingState { Id = sim.State.AllocateEntityId(), DefId = "hunting_lodge", OwnerId = player, Origin = new TilePos(Mathf.FloorToInt(pushed.Home.X), Mathf.FloorToInt(pushed.Home.Y)) };
+        foreach (var a in pushed.Animals) Expect(a.At.DistanceTo(pushed.Home) < 9f, $"an animal strayed to {a.At} from {pushed.Home}");
+        sim.State.Buildings.Add(house.Id, house);
+        sim.Grid.Rebuild();
+        var before = pushed.Home;
+        // Whoever stands on the site runs out of it.
+        for (var t = 0f; t < 200f; t += 0.1f) wild.Advance(0.1f, sim.Grid.LayoutVersion);
+        Expect(pushed.State != WildGroup.Mood.Here || pushed.Home.DistanceTo(before) >= WildGround.QuietDistance, "a group stays beside a new house");
+        wild.Free();
+        GD.Print($"SMOKE: wildlife ok, {here.Count} of {wild.Groups.Count} groups, {shots} shot, {lured} lured, {groups} groups in {forest} forest tiles, {watch.ElapsedMilliseconds} ms");
+    }
+
     private void RunStep()
     {
         switch (_step)
@@ -699,6 +824,7 @@ public sealed partial class SmokeTest : Node
                 CheckMountainNiches();
                 CheckNativeVillage();
                 CheckHerds();
+                CheckWildlife(Sim);
                 CheckPonyCoats();
                 CheckGraphics();
             CheckAtmosphere();

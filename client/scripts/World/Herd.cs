@@ -7,7 +7,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>One sheep or cow. Positions are world tiles (X, Z).</summary>
+/// <summary>One animal of a farm or of the woods. Positions are world tiles (X, Z).</summary>
 internal sealed class Animal
 {
     /// <summary>Fixed place in the herd. The look follows from it and from the farm, so all clients see the same animals.</summary>
@@ -30,10 +30,37 @@ internal sealed class Animal
     public int Tile = -1;
     // Shown movement, all eased: distance walked as angle, how much the legs swing, head down, lying down, size at the barn.
     public float Gait, Swing, Nod, Lie, Grown = 1f, Age;
+    /// <summary>Only game (DD-163): runs in leaps, holds the head still towards a danger, shot and tipped over.</summary>
+    public float Gallop, Alert, Fallen;
     /// <summary>Length of the wool, 1 full to 0 shorn (DD-124).</summary>
     public float Wool = 1f;
-    /// <summary>Stands still for the shepherd.</summary>
+    /// <summary>Stands still for the shepherd or in front of the hunter.</summary>
     public bool Held;
+
+    /// <summary>Turns towards a point and goes there. <paramref name="stride"/>: how far the legs turn per tile. Returns the way made and
+    /// what was left before.</summary>
+    public (float Move, float Left) Go(Vector2 goal, float dt, float speed, float turning, float stride)
+    {
+        var to = goal - At;
+        var left = to.Length();
+        if (left < 0.03f) return (0f, left);
+        var turn = Mathf.AngleDifference(Yaw, Mathf.Atan2(to.X, to.Y));
+        Yaw += Mathf.Clamp(turn, -turning * dt, turning * dt);
+        // Turn on the spot first, so nobody walks sideways.
+        var move = Math.Min(left, speed * dt * Mathf.Clamp(1.4f - Mathf.Abs(turn) * 1.6f, 0f, 1f));
+        At += to / left * move;
+        Gait += move / Size * stride;
+        return (move, left);
+    }
+
+    public void Ease(float dt)
+    {
+        Ease(ref Swing, Pose == Pose.Walk ? 1f : 0f, 9f, dt);
+        Ease(ref Nod, Pose == Pose.Graze ? 1f : 0f, 4f, dt);
+        Ease(ref Lie, Pose == Pose.Lie ? 1f : 0f, 3f, dt);
+    }
+
+    public static void Ease(ref float value, float goal, float rate, float dt) => value += (goal - value) * (1f - Mathf.Exp(-rate * dt));
 }
 
 internal enum Pose { Graze, Look, Walk, Lie }
@@ -176,7 +203,7 @@ internal sealed partial class Herd
                 (a.Yard, a.Spot, a.At, a.Roam, a.Yaw) = (true, World(at), World(at), roam, WorldYaw(yaw));
                 Idle(a);
                 a.Wait *= _random.NextSingle();
-                Ease(a, 10f);
+                a.Ease(10f);
                 Animals.Add(a);
             }
         for (var guard = 0; guard < MaxSheep + 2; guard++)
@@ -250,7 +277,7 @@ internal sealed partial class Herd
             a.Yaw = Next(-Mathf.Pi, Mathf.Pi);
             Idle(a);
             a.Wait *= _random.NextSingle();
-            Ease(a, 10f);
+            a.Ease(10f);
         }
         else
         {
@@ -415,7 +442,7 @@ internal sealed partial class Herd
             if (a.Pose == Pose.Walk) Step(a, dt);
             else if (a.Held) a.Pose = Pose.Look;
             else if ((a.Wait -= dt) <= 0) Decide(a);
-            Ease(a, dt);
+            a.Ease(dt);
             if (a.Leaving && a.Path.Count == 0) Animals.RemoveAt(i);
         }
         AdvanceShepherd(dt);
@@ -428,30 +455,15 @@ internal sealed partial class Herd
             if (!a.Leaving) Idle(a);
             return;
         }
-        var to = a.Path[0] - a.At;
-        var left = to.Length();
+        var speed = (Species == Species.Sheep ? 0.27f : 0.22f) * (a.Hurry ? 2.2f : a.Leaving ? 1.5f : 1f);
+        var (move, left) = a.Go(a.Path[0], dt, speed, 3.2f, Species == Species.Sheep ? 30f : 21f);
         if (left < 0.03f)
         {
             a.Path.RemoveAt(0);
             return;
         }
-        var turn = Mathf.AngleDifference(a.Yaw, Mathf.Atan2(to.X, to.Y));
-        a.Yaw += Mathf.Clamp(turn, -3.2f * dt, 3.2f * dt);
-        var speed = (Species == Species.Sheep ? 0.27f : 0.22f) * (a.Hurry ? 2.2f : a.Leaving ? 1.5f : 1f);
-        // Turn on the spot first, so nobody walks sideways.
-        var move = Math.Min(left, speed * dt * Mathf.Clamp(1.4f - Mathf.Abs(turn) * 1.6f, 0f, 1f));
-        a.At += to / left * move;
-        a.Gait += move / a.Size * (Species == Species.Sheep ? 30f : 21f);
         // Grows out of the dark gate and shrinks back into it.
         if (a.Leaving && a.Path.Count == 1) a.Grown = Mathf.Clamp(left / 0.28f, 0.05f, 1f);
         else if (a.Grown < 1f) a.Grown = Math.Min(1f, a.Grown + move / 0.28f);
-    }
-
-    private static void Ease(Animal a, float dt)
-    {
-        void To(ref float value, float goal, float rate) => value += (goal - value) * (1f - Mathf.Exp(-rate * dt));
-        To(ref a.Swing, a.Pose == Pose.Walk ? 1f : 0f, 9f);
-        To(ref a.Nod, a.Pose == Pose.Graze ? 1f : 0f, 4f);
-        To(ref a.Lie, a.Pose == Pose.Lie ? 1f : 0f, 3f);
     }
 }

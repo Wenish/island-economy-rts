@@ -7,21 +7,13 @@ using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>DD-091: sheep and cows on the pasture and in the yard of their farms (<see cref="Herd"/>). One MultiMesh per body, head and
-/// leg of each coat, no node per animal. Presentation only: nothing here reaches the simulation.</summary>
+/// <summary>DD-091: sheep and cows on the pasture and in the yard of their farms (<see cref="Herd"/>), drawn by
+/// <see cref="AnimalBatch"/>. Presentation only: nothing here reaches the simulation.</summary>
 public sealed partial class HerdRenderer : Node3D
 {
     private const double CheckSeconds = 1.0;
     /// <summary>Animals do not run faster than this at high game speed.</summary>
     private const float MaxPace = 2f;
-
-    private sealed class Batch
-    {
-        public required MultiMesh Body, Head, Leg;
-        /// <summary>Body under the fleece, only drawn where the wool is short.</summary>
-        public MultiMesh? Shorn;
-        public int Count, Bare;
-    }
 
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
@@ -29,7 +21,7 @@ public sealed partial class HerdRenderer : Node3D
     private readonly HashSet<int> _taken = [];
     private readonly Dictionary<int, WorkerFigure> _shepherds = [];
     private readonly List<int> _gone = [];
-    private readonly Batch[][] _batches = new Batch[2][];
+    private AnimalBatch _animals = null!;
     private int _layout = int.MinValue;
     private double _check;
     private bool _started;
@@ -43,32 +35,8 @@ public sealed partial class HerdRenderer : Node3D
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
         (_driver, _heights) = (driver, heights);
-        foreach (var species in new[] { Species.Sheep, Species.Cow })
-        {
-            _batches[(int)species] = new Batch[AnimalModels.Coats(species)];
-            for (var coat = 0; coat < _batches[(int)species].Length; coat++)
-                _batches[(int)species][coat] = new Batch
-                {
-                    Body = NewPart($"{species}Body{coat}", AnimalModels.Body(species, coat)),
-                    Head = NewPart($"{species}Head{coat}", AnimalModels.Head(species, coat)),
-                    Leg = NewPart($"{species}Legs{coat}", AnimalModels.Leg(species, coat)),
-                    Shorn = species == Species.Sheep ? NewPart($"SheepShorn{coat}", AnimalModels.ShornBody(coat)) : null,
-                };
-        }
+        _animals = new AnimalBatch(this, heights, Species.Sheep, Species.Cow);
         Check();
-    }
-
-    private MultiMesh NewPart(string name, Mesh mesh)
-    {
-        var parts = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh };
-        AddChild(new MultiMeshInstance3D
-        {
-            Name = name,
-            Multimesh = parts,
-            // The animals move all the time: one box for the map is cheaper than measuring them every frame.
-            CustomAabb = new Aabb(new Vector3(0, -2, 0), new Vector3(_heights.Width, 12, _heights.Height)),
-        });
-        return parts;
     }
 
     /// <summary>Follows the farms: new and removed ones, changed pasture, yield, pause and fire.</summary>
@@ -146,72 +114,13 @@ public sealed partial class HerdRenderer : Node3D
         int sheep = 0, cows = 0;
         foreach (var herd in _herds.Values)
             if (herd.Species == Species.Sheep) sheep += herd.Animals.Count; else cows += herd.Animals.Count;
-        for (var species = 0; species < _batches.Length; species++)
-            foreach (var batch in _batches[species])
-            {
-                batch.Count = batch.Bare = 0;
-                // Growing empties the buffer, so it happens before anybody is drawn.
-                var room = species == (int)Species.Sheep ? sheep : cows;
-                if (batch.Body.InstanceCount >= room) continue;
-                room = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)room);
-                (batch.Body.InstanceCount, batch.Head.InstanceCount, batch.Leg.InstanceCount) = (room, room, room * 4);
-                if (batch.Shorn is { } shorn) shorn.InstanceCount = room;
-            }
+        _animals.Begin(Species.Sheep, sheep);
+        _animals.Begin(Species.Cow, cows);
         foreach (var herd in _herds.Values)
         {
             if (!ViewDetail.Sees(herd.Centre.X, herd.Centre.Y, 10f)) continue;
-            foreach (var a in herd.Animals) Put(herd.Species, a);
+            foreach (var a in herd.Animals) _animals.Put(herd.Species, a);
         }
-        foreach (var species in _batches)
-            foreach (var batch in species)
-            {
-                batch.Body.VisibleInstanceCount = batch.Head.VisibleInstanceCount = batch.Count;
-                batch.Leg.VisibleInstanceCount = batch.Count * 4;
-                if (batch.Shorn is { } shorn) shorn.VisibleInstanceCount = batch.Bare;
-            }
-    }
-
-    private void Put(Species species, Animal a)
-    {
-        var kept = ViewDetail.Animals.Size(a.Size * 53.7f % 1f);
-        if (kept <= 0f) return;
-        var batch = _batches[(int)species][a.Coat];
-        var i = batch.Count++;
-        var joints = AnimalModels.Of(species);
-        var size = a.Size * a.Grown * kept;
-        var stride = Mathf.Sin(a.Gait) * 0.55f * a.Swing;
-        // The body rises twice per step, lambs leap.
-        var bounce = Mathf.Abs(Mathf.Sin(a.Gait)) * a.Swing * (a.Young && a.Hurry ? 0.050f : 0.008f);
-        var sink = a.Lie * joints.Hip * 0.72f;
-        var ground = _heights.HeightAt(a.At.X, a.At.Y);
-        var body = new Transform3D(new Basis(Vector3.Up, a.Yaw).Scaled(Vector3.One * size), new Vector3(a.At.X, ground + (bounce - sink) * size, a.At.Y));
-        // Nibbling with the head down, chewing and looking round with the head up.
-        var nibble = Mathf.Sin(a.Age * 5.5f) * 0.07f * a.Nod;
-        var look = Mathf.Sin(a.Age * 0.7f + a.Size * 40f) * Mathf.Sin(a.Age * 0.31f) * 0.55f * (1f - a.Nod) * (1f - 0.7f * a.Swing);
-        var head = new Basis(Vector3.Up, look) * new Basis(Vector3.Right, Mathf.Lerp(Mathf.Sin(a.Age * 1.3f) * 0.04f, joints.Nod + nibble, a.Nod));
-        if (a.Young) head = head.Scaled(Vector3.One * 1.22f);
-        var tint = a.Tint;
-        var fleece = body;
-        if (a.Wool < 1f && batch.Shorn is { } shorn)
-        {
-            // The fleece shrinks into the thin body, and comes out of it again.
-            var wool = Mathf.Max(0.01f, a.Wool <= 0f ? 0f : 0.50f + 0.50f * a.Wool);
-            fleece = body * new Transform3D(Basis.FromScale(Vector3.One * wool), AnimalModels.FleeceCore * (1f - wool));
-            shorn.SetInstanceTransform(batch.Bare, body);
-            shorn.SetInstanceColor(batch.Bare++, tint);
-        }
-        batch.Body.SetInstanceTransform(i, fleece);
-        batch.Body.SetInstanceColor(i, tint);
-        batch.Head.SetInstanceTransform(i, body * new Transform3D(head, joints.Head.Lerp(joints.Graze, a.Nod)));
-        batch.Head.SetInstanceColor(i, tint);
-        for (var leg = 0; leg < 4; leg++)
-        {
-            var (x, z) = (leg % 2 == 0 ? -1f : 1f, leg < 2 ? 1f : -1f);
-            // Diagonal legs swing together. Lying down they fold under the belly.
-            var angle = (x * z > 0 ? stride : -stride) + a.Lie * (z > 0 ? -1.35f : 1.35f);
-            var hip = new Vector3(x * joints.HipX, joints.Hip - bounce * 0.4f + a.Lie * 0.012f, z * joints.HipZ);
-            batch.Leg.SetInstanceTransform(i * 4 + leg, body * new Transform3D(new Basis(Vector3.Right, angle).Scaled(Vector3.One * (1f - 0.35f * a.Lie)), hip));
-            batch.Leg.SetInstanceColor(i * 4 + leg, tint);
-        }
+        _animals.End();
     }
 }

@@ -175,13 +175,27 @@ public static partial class FigureKit
     public static ArrayMesh Prey()
     {
         var b = NewKit();
-        var coat = S.Cow.Lerp(S.Ochre.Color, 0.35f);
+        var coat = S.Deer;
         b.M.Lump(new Vector3(0, 0.120f, 0.040f), new Vector3(0.150f, 0.050f, 0.055f), coat, 1, 0.02f);
         b.Strut(new Vector3(0.130f, 0.120f, 0.045f), new Vector3(0.180f, 0.070f, 0.095f), 0.042f, coat);
         b.M.Lump(new Vector3(0.190f, 0.055f, 0.110f), new Vector3(0.032f, 0.036f, 0.044f), coat.Darkened(0.08f), 1, 0f);
         foreach (var x in new[] { -0.125f, 0.095f })
             b.Strut(new Vector3(x, 0.105f, 0.050f), new Vector3(x * 1.05f, -0.010f, 0.115f), 0.022f, coat.Darkened(0.18f));
         b.M.Lump(new Vector3(-0.155f, 0.125f, 0.030f), new Vector3(0.022f, 0.022f, 0.022f), S.Bone, 0, 0f); // tail
+        return b.M.ToMesh(Materials.Painted);
+    }
+
+    /// <summary>A wild boar over the shoulders of the hunter (DD-163).</summary>
+    public static ArrayMesh BoarPrey()
+    {
+        var b = NewKit();
+        b.M.Lump(new Vector3(0, 0.125f, 0.035f), new Vector3(0.150f, 0.066f, 0.068f), S.Boar, 1, 0.02f);
+        b.M.Lump(new Vector3(0.150f, 0.100f, 0.065f), new Vector3(0.052f, 0.050f, 0.052f), S.Boar.Lightened(0.05f), 1, 0f);
+        b.Strut(new Vector3(0.170f, 0.090f, 0.085f), new Vector3(0.215f, 0.050f, 0.120f), 0.040f, S.Boar.Lightened(0.08f)); // snout
+        b.Strut(new Vector3(0.190f, 0.078f, 0.120f), new Vector3(0.198f, 0.112f, 0.132f), 0.011f, S.Bone); // tusk
+        b.Strut(new Vector3(-0.100f, 0.180f, 0.020f), new Vector3(0.100f, 0.190f, 0.020f), 0.030f, S.BoarBristle);
+        foreach (var x in new[] { -0.110f, 0.090f })
+            b.Strut(new Vector3(x, 0.100f, 0.050f), new Vector3(x * 1.05f, 0.015f, 0.110f), 0.030f, S.BoarBristle);
         return b.M.ToMesh(Materials.Painted);
     }
 

@@ -15,6 +15,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
 /// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124),
+/// "wildlife" deer and wild boar in all poses, in their woods and in front of hunters (DD-163),
 /// "fire" fire carts at work on burning houses (DD-129), "impacts" cannonballs that hit (DD-157), "paving" every road finish as street and square, with marketplaces.
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
@@ -93,9 +94,10 @@ public static partial class ArtLab
         var herds = mode == "herds";
         var doorstep = mode == "doorstep";
         var workers = mode == "workers";
+        var wildlife = mode == "wildlife" || mode.StartsWith("wildlife:", StringComparison.Ordinal);
         var fire = mode == "fire";
         var paving = mode == "paving";
-        var sheet = fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
+        var sheet = wildlife || fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var ships = IsShips(mode) || mode == "impacts";
         var fishing = mode == "fishing" || mode.StartsWith("fishing:", StringComparison.Ordinal);
@@ -106,7 +108,7 @@ public static partial class ArtLab
         var mountain = mode == "mountain";
         var peaks = mode == "peaks";
         var range = mode == "range";
-        var rows = ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
+        var rows = ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
         files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || peaks || range || mountain || ships, coast, mountain);
@@ -120,6 +122,7 @@ public static partial class ArtLab
         else if (herds) FillHerds(sim, player);
         else if (doorstep) FillDoorstep(sim, player);
         else if (workers) FillWorkers(sim, player);
+        else if (wildlife) FillWildlife(sim, player);
         else if (fire) FillFire(sim, player);
         else if (paving) FillPaving(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
@@ -134,7 +137,7 @@ public static partial class ArtLab
         if (ships) FillShips(sim, player, ids);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();
-        if (workers) SetHunters(sim);
+        if (workers || wildlife) SetHunters(sim, wildlife && ids.Length > 0 ? float.Parse(ids[0], System.Globalization.CultureInfo.InvariantCulture) : null);
         if (coast)
         {
             var k = 0;
@@ -664,9 +667,78 @@ public static partial class ArtLab
         }
     }
 
-    private static void SetHunters(GameSimulation sim)
+    /// <summary>Woods around a meadow (DD-163).</summary>
+    private static string[] WildMap()
     {
-        float[] moments = [2.5f, 3.98f, 8f];
+        var rows = SheetMap();
+        for (var y = 0; y < SheetSize; y++)
+        {
+            var row = rows[y].ToCharArray();
+            for (var x = 0; x < SheetSize; x++)
+            {
+                var (dx, dy) = (x - SheetSize / 2, y - SheetSize / 2);
+                var wood = Math.Sin(x * 0.31 + 1.3) + Math.Sin(y * 0.27 + 0.4) + 0.6 * Math.Sin((x - y) * 0.45);
+                if (row[x] == 'g' && dx * dx + dy * dy > 110 && wood > -0.3) row[x] = 'f';
+            }
+            rows[y] = new string(row);
+        }
+        return rows;
+    }
+
+    private static void FillWildlife(GameSimulation sim, int player)
+    {
+        Put(sim, player, "hunting_lodge", 28, 21, 0);
+        Put(sim, player, "hunting_lodge", 41, 54, 0);
+        Put(sim, player, "native_hunting_hut", 40, 27, 0);
+    }
+
+    /// <summary>All poses on the meadow, every row one coat. The hunters of the lab have an animal in front of them where a group is near,
+    /// one group is about to run and one runs.</summary>
+    public static void ShowWildlife(GameSimulation sim, World.WildlifeRenderer renderer)
+    {
+        (World.Species Species, int Coat)[] rows =
+            [(World.Species.Deer, World.AnimalModels.Buck), (World.Species.Deer, World.AnimalModels.Hind), (World.Species.Deer, World.AnimalModels.Fawn), (World.Species.Boar, World.AnimalModels.Sow), (World.Species.Boar, World.AnimalModels.Piglet)];
+        World.Pose[] poses = [World.Pose.Look, World.Pose.Graze, World.Pose.Lie, World.Pose.Walk, World.Pose.Walk, World.Pose.Walk, World.Pose.Look];
+        for (var r = 0; r < rows.Length; r++)
+        for (var i = 0; i < poses.Length; i++)
+        {
+            var (right, down) = ((i - 3) * 0.75f, (r - 2) * 0.85f);
+            var young = rows[r].Coat == (rows[r].Species == World.Species.Deer ? World.AnimalModels.Fawn : World.AnimalModels.Piglet);
+            var a = new World.Animal { Number = i, Coat = rows[r].Coat, Tint = Colors.White, Size = young ? 0.69f : 1.15f, Young = young, Pose = poses[i], Yaw = 2.0f, Gait = 1.2f + i * 1.9f };
+            a.At = new Vector2(SheetSize / 2 + (right + down) * 0.8f, SheetSize / 2 + (down - right) * 0.8f);
+            a.Ease(10f);
+            if (i is 4 or 5) a.Gallop = 1f;
+            if (i == 6) a.Fallen = 1f;
+            renderer.Shown.Add((rows[r].Species, a));
+        }
+        renderer.Everywhere = true;
+        void Run(float seconds) { for (var t = 0f; t < seconds; t += 0.05f) renderer.Advance(0.05f, sim.Grid.LayoutVersion); }
+        Run(20f);
+        var hunters = new List<(int Lodge, Vector2 Stand, float Worked)>();
+        foreach (var b in sim.State.Buildings.Values)
+            if (Simulation.Systems.HuntingTrips.Find(sim, b, b.Id + (int)(sim.State.Tick / 97)) is { } trip)
+                hunters.Add((b.Id, new Vector2(trip.Path[^1].X + 0.5f, trip.Path[^1].Y + 0.5f), (float)(b.ProductionTicks - Simulation.Systems.HarvestRules.WalkTicks(trip.Path)) / Simulation.Core.SimConstants.TicksPerSecond));
+        foreach (var (lodge, stand, _) in hunters) renderer.Stalk(lodge, stand);
+        Run(12f);
+        foreach (var (lodge, stand, worked) in hunters)
+        {
+            GD.Print($"ART LAB: hunter at {stand} after {worked:0.0} s aims at {renderer.Aim(lodge, stand)}");
+            if (worked > 3.9f) renderer.Shoot(lodge, stand);
+        }
+        Run(0.35f);
+        var calm = renderer.Groups.Where(g => g.State == World.WildGroup.Mood.Here && g.Quarry is null).ToList();
+        if (calm.Count > 1) calm[1].Flee(calm[1].Home + new Vector2(2f, 2f));
+        Run(0.7f);
+        if (calm.Count > 0) calm[0].Alarm(calm[0].Home + new Vector2(3f, 0f));
+        Run(0.25f);
+        renderer.Everywhere = false;
+        foreach (var g in renderer.Groups) GD.Print($"ART LAB: {g.Animals.Count} of {g.Size} {g.Species} {g.State} at {g.Home}");
+    }
+
+    private static void SetHunters(GameSimulation sim, float? moment)
+    {
+        // "wildlife:<seconds>" shows all hunters at the same moment of their work.
+        float[] moments = moment is { } m ? [m, m, m] : [2.5f, 3.98f, 8f];
         var i = 0;
         foreach (var b in sim.State.Buildings.Values)
         {
