@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-160 – Der Kai schliesst an alle Gebäude am Ufer an
+- Datum: 2026-12-31
+- Status: Gültig
+- Entscheidung: Der Kai passt zu jedem Gebäude, neben dem er liegt. Reine Darstellung ohne Einfluss auf Regeln, Kosten oder Spielstände.
+  - **Eine Linie:** Die Kaimauern von Kontor, Werften und Hafenamt stehen auf derselben Linie wie die Kaistrasse. Mauer und Randstein laufen ohne Kerbe durch.
+  - **Keine Schlitze:** Der Kai schliesst seine Seite auch gegen Gebäude. Neben Fischerhütten, Piraten- und Eingeborenenhütten zeigt er dort Mauer und Randstein. Neben Gebäuden mit eigenem Steinkai läuft der Belag direkt an deren Randstein.
+- Betrifft: GDD §9.2, `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Anlegestelle als Weg“
+- Ergänzt: DD-095, DD-159
+
 ### DD-159 – Mauerruinen sind Breschen, Holz steht auf Holz, Hafengebäude und Mauern schliessen aneinander an
 - Datum: 2026-12-31
 - Status: Gültig

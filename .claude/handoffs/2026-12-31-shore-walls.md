@@ -85,6 +85,9 @@ Check: art lab scene with every waterfront building between walls, from the sea 
   island instead of using the breach
 - 2026-12-31: Medium AI has no warships, so it avoids walled islands; inland ring walls out of ship range stay a limit of the AI
 
+- 2026-12-31: DD-160 follow-up: quay roads fit next to every building. Building quays moved onto the line of the quay road instead of the
+  other way round, because quay roads also have to meet each other and the foundations; the footprint check allows exactly that overhang at the front
+
 ## Open questions
 
 - None. The user confirmed on 2026-12-31: ruins of walls, gates and palisades are passable, wooden walls get a wooden base.

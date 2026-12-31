@@ -52,7 +52,8 @@ The default camera sees the front and the right side (+X), but all four sides ge
 | Fence | 0.17 to 0.20 |
 
 **Footprint rule:** every vertex, including eaves and flags, stays inside W x H. The lab prints `ART LAB: OUTSIDE ...` for each
-violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarries stand on level ground, and
+violation and the smoke test fails on it. Leave 0.05 to spare. Only the front wall of a stone harbour quay may reach over the edge, by as much as a
+quay road does (`ShoreDocks.FrontLimit`). Mines and quarries stand on level ground, and
 `MountainModel` leads the rock around them: keep the portal at the front (+Z), because workers walk out there, and model only a thin
 collar of rock around it. The real mountain rises right behind, from z = 0 at a mine and from z = -0.28 at a quarry, so blocks must reach back to z = -0.47. Judge them with `--art-lab=mountain`, and together with the water mill in the world:
 `--scenario chains` at `42,36,12` and `120,37,12`, `--scenario economy2` at `27,50,12`.
@@ -79,9 +80,13 @@ quay wall there, also at rivers and in the build preview. Do not model it into t
 Wood stands on wood (DD-159): below palisades and wooden gates it draws `RoadMeshes.TimberTop` and `TimberWall`, whose piles continue
 the stakes (`ShoreDocks.OnTimber`, pieces that cost no bricks).
 
-**Waterfront next to walls** (DD-159): a waterfront model fills its tiles up to `QuayInset` from the edge on both sides and at the front,
+**Waterfront next to walls** (DD-159): a waterfront model fills its tiles up to `QuayInset` from the edge on both sides and up to the edge at the front,
 all the way down. No open water beside or before it inside the footprint, or a wall next to it leaves a hole. The foundation closes
 the last joint. Check with `--art-lab=harbour`, which puts every harbour building between walls, gates, towers and palisades.
+
+**Quay roads next to buildings** (DD-160): the front wall of a stone quay stands in one line with the quay road (`RoadMeshes.WallFace`) and runs to the edge
+of the footprint, set by the `Row` argument of `StoneQuay`. The quay road closes its own side (`ShoreDocks.EdgeTowards`): towards buildings in
+`ShoreDocks.StoneFront` without a coping, because they bring one, towards huts and camps with one. Check with `--art-lab=quays`.
 
 **Breaches** (DD-159): ruins of wall pieces are walked through (`ruin_wall`, `ruin_palisade`): stumps only in the corners, rubble up to about
 0.1 between them.
