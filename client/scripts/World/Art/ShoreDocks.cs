@@ -20,6 +20,8 @@ public static class ShoreDocks
         "trading_post", "small_shipyard", "large_shipyard", "harbour_office", "fishermans_hut",
         "pirate_trading_post", "pirate_hideout", "pirate_fortress", "pirate_fisher", "native_fisher",
     ];
+    /// <summary>Waterfront buildings that end in a stone quay with a coping on both sides.</summary>
+    private static readonly HashSet<string> StoneFront = ["trading_post", "small_shipyard", "large_shipyard", "harbour_office"];
     /// <summary>Land left on a lowered tile (0 = open water, 255 = coast): none, also under a quay (road kind) on the last coast tile
     /// before the sea. The sea reaches the foot of the wall (DD-095), any rest would be a slope that covers landings and steps.</summary>
     private const byte OpenWater = 0;
@@ -92,6 +94,24 @@ public static class ShoreDocks
 
     private static bool HasWaterfront(GameSimulation sim, TilePos p) =>
         sim.Map.InBounds(p) && sim.State.Buildings.TryGetValue(sim.Grid.BuildingAt(p), out var b) && IsWaterfront(b.DefId);
+
+    /// <summary>How far a model may reach at the front (local +Z). DD-160: the quay wall of a harbour building stands in one line with
+    /// quay roads, whose face and coping lie just before the tile edge, over the sea. Every other model stays inside its footprint.</summary>
+    public static float FrontLimit(BuildingDefinition def) =>
+        def.Footprint.Height / 2f + (StoneFront.Contains(def.Id) ? RoadMeshes.WallFace - 0.5f + RoadMeshes.CopingLip + RoadMeshes.Apart : 0f);
+
+    /// <summary>What a quay road shows on one side.</summary>
+    public enum QuayEdge { Joined, Wall, Side }
+
+    /// <summary>DD-160: edge of a quay road towards this tile. Waterfront buildings stand a little inside their footprint and huts have open
+    /// water in front, so the quay closes its side there too: with a coping towards huts and camps, without one where the
+    /// building brings its own.</summary>
+    public static QuayEdge EdgeTowards(GameSimulation sim, TilePos p)
+    {
+        if (OpenSide(sim, p.X, p.Y)) return QuayEdge.Wall;
+        if (!sim.Map.InBounds(p) || !sim.State.Buildings.TryGetValue(sim.Grid.BuildingAt(p), out var b) || !IsWaterfront(b.DefId)) return QuayEdge.Joined;
+        return StoneFront.Contains(b.DefId) ? QuayEdge.Side : QuayEdge.Wall;
+    }
 
     /// <summary>A quay or foundation shows its wall towards this tile: open bank, water, a river or the map border. Other quays, the
     /// plateau, harbour buildings, walls and towers lie at the same level and close the side.</summary>

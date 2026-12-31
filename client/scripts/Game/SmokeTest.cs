@@ -664,7 +664,7 @@ public sealed partial class SmokeTest : Node
                     {
                         var bounds = BuildingMeshFactory.Get(BuildingMeshFactory.VisualIdFor(def), fp.Width, fp.Height, look).GetAabb();
                         if (bounds.Size.Y <= 0 || bounds.Position.X < -fp.Width / 2f || bounds.End.X > fp.Width / 2f ||
-                            bounds.Position.Z < -fp.Height / 2f || bounds.End.Z > fp.Height / 2f)
+                            bounds.Position.Z < -fp.Height / 2f || bounds.End.Z > ShoreDocks.FrontLimit(def))
                             throw new InvalidOperationException($"Mesh outside {fp.Width}×{fp.Height} footprint of {def.Id}, look {look}: {bounds}");
                     }
                     if (def.Gate)

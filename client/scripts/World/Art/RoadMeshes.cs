@@ -8,7 +8,7 @@ namespace IslandEconomyRTS.Client.World;
 /// neighbours join without gaps.</summary>
 public static class RoadMeshes
 {
-    private static ArrayMesh? _quayTop, _quayWall, _timberTop, _timberWall;
+    private static ArrayMesh? _quayTop, _quayWall, _quaySide, _timberTop, _timberWall;
 
     /// <summary>DD-095 stone quay: paving of large grey flagstones at island level. The pattern repeats per tile, so a row
     /// of quays reads as one promenade.</summary>
@@ -17,6 +17,10 @@ public static class RoadMeshes
     /// <summary>DD-095 quay wall for one open side. Faces +Z at the tile edge; the pattern has a period of one tile, so walls
     /// of neighbouring quays join without a seam.</summary>
     public static ArrayMesh QuayWall => _quayWall ??= Build(k => QuayFace(k, -0.5f, 0.5f, WallFace));
+
+    /// <summary>DD-160 side of a quay towards a harbour building with a stone quay of its own: the same masonry without a coping, so
+    /// the paving runs on to the coping of the building.</summary>
+    public static ArrayMesh QuaySide => _quaySide ??= Build(k => QuayFace(k, -0.5f, 0.5f, 0.5f - Apart, coping: false));
 
     /// <summary>DD-159 timber deck below palisades and wooden gates at the shore.</summary>
     public static ArrayMesh TimberTop => _timberTop ??= Build(k =>
@@ -47,7 +51,8 @@ public static class RoadMeshes
 
     /// <summary>Courses of the quay wall above the water line, how far its face stands out of the tile edge, the coping and
     /// how far it overhangs the face.</summary>
-    private const float Course = 0.15f, WallFace = 0.505f, WallThick = 0.14f, Coping = 0.075f;
+    public const float WallFace = 0.505f;
+    private const float Course = 0.15f, WallThick = 0.14f, Coping = 0.075f;
     public const float CopingLip = 0.022f;
     /// <summary>Step between surfaces that would otherwise lie in one plane and flicker.</summary>
     public const float Apart = 0.003f;
@@ -78,8 +83,9 @@ public static class RoadMeshes
     /// ashlar courses from the paving (y = 0) straight down to the sea floor, a light coping on top and a dark wet band at
     /// the water line. Blocks follow the tile grid (borders at <paramref name="edge"/> + n). <paramref name="ends"/> lengthens
     /// the coping at both ends, so two walls meet at a corner without a notch. A wall whose top stands <paramref name="lift"/>
-    /// above island level still ends at the water line and the sea floor.</summary>
-    public static void QuayFace(MeshKit k, float x0, float x1, float face, float edge = -0.5f, float ends = 0f, float lift = 0f)
+    /// above island level still ends at the water line and the sea floor. <paramref name="endRight"/> is the length at x1 where
+    /// it differs from the one at x0.</summary>
+    public static void QuayFace(MeshKit k, float x0, float x1, float face, float edge = -0.5f, float ends = 0f, float lift = 0f, float? endRight = null, bool coping = true)
     {
         var water = -S.HarbourWater - lift;
         var mid = (x0 + x1) / 2f;
@@ -111,9 +117,11 @@ public static class RoadMeshes
                 }
             }
         }
+        if (!coping) return;
         // Coping: lighter cap stones flush with the paving, standing a little out over the face.
         const float depth = 0.17f;
-        k.Box(new Vector3(mid, -Coping, face + CopingLip - depth / 2f), new Vector3(x1 - x0 + 2f * ends, Coping + 0.012f, depth), S.StoneLight.On(Surface.Plain).Darkened(0.04f), S.StoneLight.On(Surface.Plain));
+        var (c0, c1) = (x0 - ends, x1 + (endRight ?? ends));
+        k.Box(new Vector3((c0 + c1) / 2f, -Coping, face + CopingLip - depth / 2f), new Vector3(c1 - c0, Coping + 0.012f, depth), S.StoneLight.On(Surface.Plain).Darkened(0.04f), S.StoneLight.On(Surface.Plain));
         for (var i = Mathf.FloorToInt((x0 - edge) * 4f) + 1; edge + i / 4f < x1 - 0.02f; i++)
             if (edge + i / 4f > x0 + 0.02f)
                 k.Box(new Vector3(edge + i / 4f, -Coping - 0.001f, face + CopingLip + 0.0005f), new Vector3(0.010f, Coping + 0.004f, 0.002f), S.StoneDark.On(Surface.Plain));

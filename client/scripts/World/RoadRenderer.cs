@@ -23,6 +23,8 @@ public sealed partial class RoadRenderer : Node3D
     private Layer[] _timberWalls = [];
     private readonly Dictionary<(RoadKind Kind, bool Left, bool Right), Layer> _bridges = new();
     private Layer[] _quayWalls = [];
+    /// <summary>DD-160: sides towards harbour buildings with a stone quay.</summary>
+    private Layer[] _quaySides = [];
     /// <summary>Common clearance for all built surfaces above the plateau.</summary>
     private const float SurfaceLift = 0.012f;
     /// <summary>Sides of a tile in the order of the wall layers.</summary>
@@ -85,12 +87,14 @@ public sealed partial class RoadRenderer : Node3D
         _quays = new Layer(this, "Quays", RoadMeshes.QuayTop, false, width, tile => new Transform3D(Basis.Identity, DeckAt(tile)));
         _timberDecks = new Layer(this, "TimberDecks", RoadMeshes.TimberTop, false, width, tile => new Transform3D(Basis.Identity, DeckAt(tile)));
         _quayWalls = new Layer[Sides.Length];
+        _quaySides = new Layer[Sides.Length];
         _timberWalls = new Layer[Sides.Length];
         _bridges.Clear();
         for (var s = 0; s < Sides.Length; s++)
         {
             var side = s;
             _quayWalls[s] = new Layer(this, $"QuayWalls{s}", RoadMeshes.QuayWall, true, width, tile => WallAt(tile, side));
+            _quaySides[s] = new Layer(this, $"QuaySides{s}", RoadMeshes.QuaySide, false, width, tile => WallAt(tile, side));
             _timberWalls[s] = new Layer(this, $"TimberWalls{s}", RoadMeshes.TimberWall, true, width, tile => WallAt(tile, side));
         }
         Rebuild();
@@ -107,7 +111,7 @@ public sealed partial class RoadRenderer : Node3D
         _version = _driver.LayoutVersion;
         _quays.Clear();
         _timberDecks.Clear();
-        foreach (var walls in _quayWalls.Concat(_timberWalls)) walls.Clear();
+        foreach (var walls in _quayWalls.Concat(_quaySides).Concat(_timberWalls)) walls.Clear();
         foreach (var bridge in _bridges.Values) bridge.Clear();
         foreach (var road in _sim.State.Roads.Values)
         {
@@ -119,7 +123,10 @@ public sealed partial class RoadRenderer : Node3D
                 case RoadKind.Quay:
                     _quays.Add(road.Tile);
                     for (var s = 0; s < Sides.Length; s++)
-                        if (ShoreDocks.OpenSide(_sim, road.Tile.X + Sides[s].Dx, road.Tile.Y + Sides[s].Dy)) _quayWalls[s].Add(road.Tile);
+                    {
+                        var edge = ShoreDocks.EdgeTowards(_sim, new TilePos(road.Tile.X + Sides[s].Dx, road.Tile.Y + Sides[s].Dy));
+                        if (edge != ShoreDocks.QuayEdge.Joined) (edge == ShoreDocks.QuayEdge.Side ? _quaySides : _quayWalls)[s].Add(road.Tile);
+                    }
                     break;
             }
         }
@@ -137,7 +144,7 @@ public sealed partial class RoadRenderer : Node3D
         }
         _quays.Fill();
         _timberDecks.Fill();
-        foreach (var walls in _quayWalls.Concat(_timberWalls)) walls.Fill();
+        foreach (var walls in _quayWalls.Concat(_quaySides).Concat(_timberWalls)) walls.Fill();
         foreach (var bridge in _bridges.Values) bridge.Fill();
     }
 

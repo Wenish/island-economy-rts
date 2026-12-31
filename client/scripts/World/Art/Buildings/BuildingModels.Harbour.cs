@@ -65,7 +65,7 @@ public static partial class BuildingModels
         // Back two rows: warehouse and counting house on a cobbled yard. Front row: stone quay over the water (DD-095).
         const float quay = 0f;
         b.M.Box(new Vector3(0, -0.10f, -0.485f), new Vector3(2.92f, 0.11f, 1.97f), S.StoneDark, S.Cobble);
-        StoneQuay(b, -1.5f, 1.5f, 0.5f, 1.5f, true, true, true);
+        StoneQuay(b, -1.5f, 1.5f, 0.5f, 1.5f, true, true, true, row: Row.Both);
         SideWalls(b, 3f, -1.48f, 0.5f);
         var hall = b.AddHouse(new Vector3(-0.42f, quay, -0.78f), 1.80f, 1.12f, 0.80f, 0.82f, S.PlasterWarm, S.RoofTile, true, S.Timbered, 0.10f, 0.18f);
         b.On(hall, Side.Front, () =>
@@ -111,7 +111,7 @@ public static partial class BuildingModels
     /// it on both sides. Steps in the quay wall lead down to a landing at the water, solid down to the sea floor.</summary>
     private static void FishermansHut(BuildingKit b)
     {
-        const float face = 0.27f, front = 0.5f - QuayInset, side = 0.5f - QuayInset, turn = 0.14f;
+        const float face = 0.27f, front = 0.5f, side = 0.5f - QuayInset, edge = 0.5f - RoadMeshes.Apart, turn = 0.14f;
         const int steps = 9;
         var landing = -S.HarbourWater + 0.15f;
         // The whole tile is open water (ShoreDocks): one masonry block carries house and quay, ashlar on the sides that show.
@@ -121,16 +121,16 @@ public static partial class BuildingModels
         RoadMeshes.QuayFace(b.M, -side + RoadMeshes.Apart, side - RoadMeshes.Apart, face, -0.5f, RoadMeshes.CopingLip);
         SideWalls(b, 1f, -side, face - RoadMeshes.Apart);
         // Steps along the front from the left end of the quay down to the landing on the right, the place of the fisher (FisherSpot).
-        const float x0 = -side, tread = (turn - x0) / steps;
+        const float x0 = -edge, tread = (turn - x0) / steps;
         for (var i = 0; i < steps; i++)
         {
             var top = landing * (i + 1) / steps;
             b.M.Box(new Vector3(x0 + (i + 0.5f) * tread, -S.HarbourDepth, (face + front) / 2f), new Vector3(tread, S.HarbourDepth + top, front - face),
                 S.Stone.Darkened(0.05f + 0.04f * (i % 2)), S.StoneLight.On(Surface.Plain).Darkened(0.04f * (i % 2)));
         }
-        b.M.Box(new Vector3((turn + side) / 2f, -S.HarbourDepth, (face + front) / 2f), new Vector3(side - turn, S.HarbourDepth + landing - 0.03f, front - face), S.StoneDark.On(Surface.Plain).Darkened(0.12f));
+        b.M.Box(new Vector3((turn + edge) / 2f, -S.HarbourDepth, (face + front) / 2f), new Vector3(edge - turn, S.HarbourDepth + landing - 0.03f, front - face), S.StoneDark.On(Surface.Plain).Darkened(0.12f));
         for (var i = 0; i < 3; i++)
-            b.M.Box(new Vector3((turn + side) / 2f, landing - 0.035f, face + (i + 0.5f) * (front - face) / 3f), new Vector3(side - turn, 0.035f, (front - face) / 3f - 0.008f), S.WoodLight.Darkened(0.06f * i));
+            b.M.Box(new Vector3((turn + edge) / 2f, landing - 0.035f, face + (i + 0.5f) * (front - face) / 3f), new Vector3(edge - turn, 0.035f, (front - face) / 3f - 0.008f), S.WoodLight.Darkened(0.06f * i));
         // Mooring posts, a hand rope along the steps.
         foreach (var x in new[] { turn + 0.03f, side - 0.04f }) b.M.Cylinder(new Vector3(x, landing - 0.3f, front - 0.035f), 0.030f, 0.46f, S.WoodDark, 6, 0.027f, S.WoodLight);
 
@@ -164,23 +164,32 @@ public static partial class BuildingModels
     /// <summary>How far quay walls of buildings stand inside the footprint edge, so the coping stays inside it.</summary>
     private const float QuayInset = 0.03f;
 
+    /// <summary>DD-160: which parts of a building's quay line up with quay roads beside it. The front wall stands in one line with theirs, and
+    /// at an outer side it runs on to the edge of the footprint.</summary>
+    [Flags]
+    public enum Row { None = 0, Front = 1, Left = 3, Right = 5, Both = 7 }
+
     /// <summary>DD-095 stone quay from <paramref name="x0"/> to <paramref name="x1"/> and <paramref name="z0"/> to
     /// <paramref name="z1"/>: flagstones at <paramref name="top"/> (0 = level with quay roads), ashlar walls down to the sea
     /// floor on the open sides, <see cref="QuayInset"/> inside the given edges. <paramref name="edgeX"/> and
     /// <paramref name="edgeZ"/> are tile borders (0.5 for odd footprints, 0 for even ones), so stones and blocks line up with
     /// the quay roads beside the building.</summary>
     public static void StoneQuay(BuildingKit b, float x0, float x1, float z0, float z1, bool front, bool left, bool right, bool back = false,
-        float top = 0f, float edgeX = 0.5f, float edgeZ = 0.5f) => b.At(new Vector3(0, top, 0), 0, () =>
+        float top = 0f, float edgeX = 0.5f, float edgeZ = 0.5f, Row row = Row.None) => b.At(new Vector3(0, top, 0), 0, () =>
     {
         var (fx0, fx1) = (left ? x0 + QuayInset : x0, right ? x1 - QuayInset : x1);
-        var (fz0, fz1) = (back ? z0 + QuayInset : z0, front ? z1 - QuayInset : z1);
+        var (fz0, fz1) = (back ? z0 + QuayInset : z0, !front ? z1 : row == Row.None ? z1 - QuayInset : z1 - 0.5f + RoadMeshes.WallFace);
         b.M.Box(new Vector3((fx0 + fx1) / 2f, -S.HarbourDepth - top, (fz0 + fz1) / 2f), new Vector3(fx1 - fx0 - 0.02f, S.HarbourDepth + top - 0.11f, fz1 - fz0 - 0.02f), S.Stone);
         // The slab ends under the coping, and at a corner each wall ends just behind the face of the other one.
         const float lip = RoadMeshes.CopingLip, under = 0.01f, apart = RoadMeshes.Apart;
         RoadMeshes.Flagstones(b.M, left ? fx0 + under : fx0, right ? fx1 - under : fx1, back ? fz0 + under : fz0, front ? fz1 - under : fz1, edgeX, edgeZ);
         var (wx0, wx1) = (left ? fx0 + apart : fx0, right ? fx1 - apart : fx1);
         var (wz0, wz1) = (back ? fz0 + apart : fz0, front ? fz1 - apart : fz1);
-        if (front) RoadMeshes.QuayFace(b.M, wx0, wx1, fz1, edgeX, lip, top);
+        if (front)
+        {
+            bool outer0 = row.HasFlag(Row.Left), outer1 = row.HasFlag(Row.Right);
+            RoadMeshes.QuayFace(b.M, outer0 ? x0 : wx0, outer1 ? x1 : wx1, fz1, edgeX, outer0 ? 0f : lip, top, outer1 ? 0f : lip);
+        }
         if (back) b.At(Vector3.Zero, Mathf.Pi, () => RoadMeshes.QuayFace(b.M, -wx1, -wx0, -fz0, -edgeX, lip, top));
         if (right) b.At(Vector3.Zero, Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, -wz1, -wz0, fx1, -edgeZ, lip, top));
         if (left) b.At(Vector3.Zero, -Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, wz0, wz1, -fx0, edgeZ, lip, top));
@@ -223,8 +232,8 @@ public static partial class BuildingModels
         // Slipway: ways of heavy timber on the yard that run down a stone ramp into the water.
         const float slip = 0.71f, hull = -0.25f, lip = 0.5f, toe = 1.47f, half = 0.56f;
         var low = -S.HarbourWater - 0.25f;
-        StoneQuay(b, -1.5f, slip - half + QuayInset, lip, 1.5f, true, true, true);
-        StoneQuay(b, slip + half - QuayInset, 1.5f, lip, 1.5f, true, true, true);
+        StoneQuay(b, -1.5f, slip - half + QuayInset, lip, 1.5f, true, true, true, row: Row.Left);
+        StoneQuay(b, slip + half - QuayInset, 1.5f, lip, 1.5f, true, true, true, row: Row.Right);
         SideWalls(b, 3f, -1.48f, lip);
         {
             float rx0 = slip - half, rx1 = slip + half;
@@ -269,10 +278,10 @@ public static partial class BuildingModels
     {
         // Right: walled dry dock with a warship. Left: sail loft, gun park and a stone quay at the water.
         const float quay = 0.20f, deck = 0f, dock0 = 0.22f, dock1 = 1.66f, back = -1.62f;
-        StoneQuay(b, dock0 - 0.24f, dock0, back, 2f, true, false, false, false, quay, 0f, 0f);
+        StoneQuay(b, dock0 - 0.24f, dock0, back, 2f, true, false, false, false, quay, 0f, 0f, Row.Front);
         StoneQuay(b, dock0 - 0.24f, dock1, back - 0.30f, back, false, false, false, false, quay, 0f, 0f);
-        StoneQuay(b, dock1, 2f, back - 0.30f, 2f, true, false, true, false, quay, 0f, 0f);
-        StoneQuay(b, -2f, dock0 - 0.24f, 1f, 2f, true, true, false, false, deck, 0f, 0f);
+        StoneQuay(b, dock1, 2f, back - 0.30f, 2f, true, false, true, false, quay, 0f, 0f, Row.Right);
+        StoneQuay(b, -2f, dock0 - 0.24f, 1f, 2f, true, true, false, false, deck, 0f, 0f, Row.Left);
         b.At(Vector3.Zero, -Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, -1.98f, 1f, 2f - QuayInset, 0f));
         const float mid = (dock0 + dock1) / 2f;
         b.M.Box(new Vector3(mid, -S.HarbourDepth, (back + 1.90f) / 2f), new Vector3(dock1 - dock0, S.HarbourDepth + 0.02f, 1.90f - back), S.StoneDark, S.Wood.Darkened(0.05f));
@@ -371,7 +380,7 @@ public static partial class BuildingModels
         b.At(light + new Vector3(0, 0, 0.27f), 0, () => b.Window(0, 1.00f, 0.13f, 0.18f));
         b.At(light + new Vector3(0.285f, 0, 0), Mathf.Pi / 2f, () => { b.Window(0, 0.28f, 0.14f, 0.19f); b.Window(-0.0f, 1.00f, 0.13f, 0.18f); });
         // Quay, signal mast and a few goods.
-        StoneQuay(b, -1f, 1f, 0f, 1f, true, true, true, false, quay, 0f, 0f);
+        StoneQuay(b, -1f, 1f, 0f, 1f, true, true, true, false, quay, 0f, 0f, Row.Both);
         SideWalls(b, 2f, -0.98f, 0f, 0f);
         var mast = new Vector3(-0.62f, quay, 0.60f);
         b.M.Cylinder(mast, 0.032f, 1.50f, S.WoodLight, 6, 0.020f);

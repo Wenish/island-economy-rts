@@ -101,7 +101,8 @@ public static partial class ArtLab
         var fishing = mode == "fishing" || mode.StartsWith("fishing:", StringComparison.Ordinal);
         var walls = mode == "walls";
         var harbour = mode == "harbour";
-        var coast = fishing || walls || harbour || mode == "coast" || (ships && ids.Contains("harbour"));
+        var quays = mode == "quays";
+        var coast = fishing || walls || harbour || quays || mode == "coast" || (ships && ids.Contains("harbour"));
         var mountain = mode == "mountain";
         var peaks = mode == "peaks";
         var range = mode == "range";
@@ -125,6 +126,7 @@ public static partial class ArtLab
         else if (fishing) FillFishing(sim, player);
         else if (walls) FillWalls(sim, player);
         else if (harbour) FillHarbour(sim, player);
+        else if (quays) FillQuays(sim, player);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
         else if (range) FillRange(sim, player);
@@ -342,6 +344,30 @@ public static partial class ArtLab
         }
         Put(sim, player, "city_gate", 14, 14, 0).IsRuin = true;
         Put(sim, player, "city_gate", 14, 17, 0);
+    }
+
+    /// <summary>Quay roads between all buildings of the waterfront, walls, gates and towers, with roads that lead inland.</summary>
+    private static void FillQuays(GameSimulation sim, int player)
+    {
+        foreach (var (id, x, y, r) in new[]
+        {
+            ("trading_post", 13, 31, 0), ("fishermans_hut", 17, 33, 0), ("wall", 19, 33, 0), ("gate", 21, 33, 0), ("watchtower", 23, 32, 0), ("palisade", 26, 33, 0),
+            ("small_shipyard", 31, 13, 3), ("harbour_office", 32, 17, 3), ("large_shipyard", 30, 20, 3), ("fishermans_hut", 33, 25, 3), ("wooden_gate", 33, 26, 0),
+            ("pirate_fisher", 6, 14, 1), ("native_fisher", 6, 16, 1), ("fishermans_hut", 6, 18, 1), ("fishermans_hut", 6, 19, 1), ("trading_post", 6, 22, 1),
+        }) Put(sim, player, id, x, y, r);
+        for (var i = 12; i <= 27; i++)
+        {
+            Road(i, 33, RoadKind.Quay);
+            Road(33, i, RoadKind.Quay);
+            Road(6, i, RoadKind.Quay);
+        }
+        foreach (var (x, y) in new[] { (16, 32), (18, 32), (20, 32), (22, 32), (25, 32), (32, 16), (32, 19), (32, 24), (7, 17), (7, 20) }) Road(x, y, x % 4 == 0 ? RoadKind.Paved : RoadKind.Road);
+
+        void Road(int x, int y, RoadKind kind)
+        {
+            if (!sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y)))
+                sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = kind };
+        }
     }
 
     /// <summary>Huts of all factions on the four sides of the coast island, a few of them stopped: their boats wait at the landing.</summary>
@@ -830,7 +856,7 @@ public static partial class ArtLab
             for (var v = 0; v < World.BuildingModels.Variants(visual); v++)
             {
                 var box = World.BuildingMeshFactory.Get(visual, w, h, v).GetAabb();
-                if (box.Position.X < -w / 2f || box.End.X > w / 2f || box.Position.Z < -h / 2f || box.End.Z > h / 2f)
+                if (box.Position.X < -w / 2f || box.End.X > w / 2f || box.Position.Z < -h / 2f || box.End.Z > World.ShoreDocks.FrontLimit(def))
                     GD.Print($"ART LAB: OUTSIDE {def.Id} variant {v}: x {box.Position.X:0.00}..{box.End.X:0.00} of {w / 2f:0.0}, z {box.Position.Z:0.00}..{box.End.Z:0.00} of {h / 2f:0.0}");
             }
         }
