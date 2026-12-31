@@ -2,7 +2,7 @@
 
 Status: done
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: user answers the open question about ruins of walls
+Next step: none
 
 ## Goal
 
@@ -51,6 +51,26 @@ Check: pictures, footprint report of the art lab
 Agent: inline
 Do: DD-158, GDD, MilitarySystem, art guide, matrix
 
+### WP-5 Ruins of wall pieces are a breach (DD-159) [x]
+Agent: inline
+Do: `ruinPassable` in data and `LandNavigation`, own low ruin model, tests, LandNavigation.md rule 3
+Check: `WallBreachTests`
+
+### WP-6 AI opens a breach with warships (DD-159) [x]
+Agent: inline
+Do: `MediumAi.Offense` – no landing place: armed warships shoot the wall piece that leads to the Trading Post, then the transport lands
+Check: `AiOffenseTests`
+
+### WP-7 Timber foundation below palisade and wooden gate [x]
+Agent: inline
+Do: timber deck and pile wall in `RoadMeshes`, layers in `RoadRenderer`, preview in `BuildTool`
+Check: art lab scene `walls`
+
+### WP-8 Walls, gates and towers join the waterfront buildings (user, 2026-12-31) [x]
+Agent: inline
+Do: no odd gaps between wall pieces/towers and fisherman's hut, Trading Post, shipyards, harbour office; redesign the hut where needed
+Check: art lab scene with every waterfront building between walls, from the sea and from land
+
 ## Decisions
 
 - 2026-12-31: Gates and palisades count as part of the wall and may stand on the shore too — a wall without a gate on the shore would lock out own troops
@@ -61,8 +81,10 @@ Do: DD-158, GDD, MilitarySystem, art guide, matrix
   guides say towers fire over the wall, so the tower stands clearly above it. `BuildingModels.WallTop` is the one value to tune
 - 2026-12-31: Castles keep their low yard walls — a higher wall would hide the yard
 
+- 2026-12-31: Land units attack walls only on command (or when an enemy cannot be reached) — landed troops followed the wall around the
+  island instead of using the breach
+- 2026-12-31: Medium AI has no warships, so it avoids walled islands; inland ring walls out of ship range stay a limit of the AI
+
 ## Open questions
 
-- Ruins of walls block everybody (`docs/design/LandNavigation.md` rule 3, `LandNavigation` checks only `BuildingAt`). With walls on the
-  shore a fully walled island can no longer be conquered: nobody can land, not even after the wall is shot down. Proposal: ruins of
-  walls, gates and palisades become passable. Then the AI also needs ships that open a breach (`MediumAi.Offense.Land`).
+- None. The user confirmed on 2026-12-31: ruins of walls, gates and palisades are passable, wooden walls get a wooden base.

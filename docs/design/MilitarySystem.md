@@ -88,8 +88,8 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Alle Burgen bilden alle freigeschalteten Einheiten aus; sie unterscheiden sich in Auftragsgröße, Tempo und Lebenspunkten.
 - Burgen schießen nicht (wie Anno). Sie heilen (siehe Heilen) und sind angreifbar.
 - Mauern, Tore und Palisaden brauchen keine Straße, werden im eigenen Gebiet gebaut und lassen sich wie Wege in einer Linie ziehen.
-- **Am Ufer:** Mauern, Tore, Palisaden und der Wachturm dürfen auch auf Strandkacheln stehen (`beachAllowed`, DD-158), Burgen nicht. Am Inselrand stehen sie auf einem gemauerten Sockel bis zum Meeresgrund. Eine Mauer am Ufer verhindert, dass dort Truppen landen; ein offenes Tor lässt eigene und verbündete Truppen von Bord.
-- **Rundum ummauerte Insel:** Ohne freies Ufer findet auch die KI keinen Landeplatz und bricht ihren Angriff ab. Schiffe können die Mauer zerstören, die Ruine sperrt aber weiter ([LandNavigation.md](LandNavigation.md), Regel 3). Ob Mauerruinen begehbar werden sollen, ist offen.
+- **Am Ufer:** Mauern, Tore, Palisaden und der Wachturm dürfen auch auf Strandkacheln stehen (`beachAllowed`, DD-158), Burgen nicht. Am Inselrand stehen sie auf einem gemauerten Sockel bis zum Meeresgrund, Palisade und Holztor auf Holzpfählen (DD-159). Eine Mauer am Ufer verhindert, dass dort Truppen landen; ein offenes Tor lässt eigene und verbündete Truppen von Bord.
+- **Rundum ummauerte Insel:** Schiffe, Kanoniere und andere Truppen schiessen eine Bresche: Die Ruine von Mauer, Tor und Palisade ist für alle begehbar ([LandNavigation.md](LandNavigation.md), Regel 3), auch Landungen sind dort möglich. Der Besitzer kann die Ruine abreissen und die Lücke neu zubauen (DD-159).
 - **Tore:** offen (Standard) für Besitzer, Verbündete und deren Marktwagen; für Feinde wie Mauer. `setGateOpen` schließt das Tor für alle, auch für den Besitzer.
 - Alle Militärbauten haben `Defense` (Lebenspunkte), sind reparierbar (`repairBuilding`, Taler und Ziegel bzw. Holz für Palisaden) und werden zerstört zur Ruine (wie DD-069).
 
@@ -163,6 +163,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
   - Ein automatisches Ziel ausser Reichweite wechselt, wenn ein anderes in Reichweite ist, mindestens 1,5 Felder besser liegt oder die Einheit 0,5 s feststeckt. Wer ein Gebäude angreift, wendet sich auftauchenden Einheiten zu.
   - Ohne Ziel in Sicht geht sie gegen den, der sie oder einen Kameraden in 5 Feldern Umkreis in den letzten 5 s traf.
   - Ziele ausser Reichweite müssen auf derselben Landfläche stehen. Ein Ziel ohne Weg bleibt 3 s aussen vor, dann kommt z. B. die Mauer davor dran.
+  - Mauern, Tore und Palisaden greift sonst niemand von selbst an, nur auf Befehl (DD-159).
 - Kämpfende Einheiten werden von laufenden nicht weggeschoben.
 - **Schiffe (DD-155, `ShipPursuitRules`):**
   - Kriegsschiffe mit Kanonen verfolgen feindliche Schiffe in Sicht (`sight`, 12 Felder) von selbst: im Leerlauf, auf Patrouille und bei der **Angriffsbewegung** (`attackMoveShips`). Danach geht der Befehl samt Warteschlange weiter. Bei „Bewegen“ feuern sie nur im Vorbeifahren.
@@ -239,6 +240,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
   - Bei Alarm: Burg über den normalen Bauweg (Freischaltung und Geld vorausgesetzt), immer nur ein `trainUnits`-Auftrag gleichzeitig, Infanterie und – sobald freigeschaltet und bewaffnet – abwechselnd Musketiere. Fehlen Schwerter und eine eigene Schwertschmiede, kauft das Hauptschiff bis zu 5 Einheiten Schwerter je Fahrt beim Händler.
   - Immer, wenn Einheiten da sind: Verwundete unter 40 % → `healUnits` zum nächsten eigenen Arzt oder zur Burg der Insel; die Garnison der bedrohten Insel → `attackMoveUnits` zum Feind, der dem Kontor am nächsten steht (nicht erneut, solange sie schon unterwegs ist oder kämpft); untätige Einheiten ohne Bedrohung, die mehr als 6 Felder von der Burg entfernt stehen, kehren neben die Burg zurück.
   - Große Burg und Festung baut die KI noch nicht.
+- **Bresche (DD-159):** Gibt es keinen Landeplatz, wartet der Transporter, und die Kriegsschiffe zerstören der Reihe nach die Mauerstücke auf dem Weg mit den wenigsten Mauern zum Kontor. Türme in der Nähe zählen dabei als Nachteil. Ohne bewaffnetes Kriegsschiff wird das Ziel gemieden oder der Angriff abgebrochen, das betrifft Mittel, weil diese Stufe keine Kriegsschiffe hat. An Land bricht die KI ein sperrendes Tor auf. Grenze: Ringmauern im Inselinneren, die Schiffe nicht erreichen, umgeht sie nicht.
 
 ## Steuerung (Client, AoE2-Stil)
 

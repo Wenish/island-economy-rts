@@ -27,7 +27,7 @@ Landeinheiten und der Marktwagen bewegen sich frei und weich über die Insel, st
    - einen Weg trägt (Feldweg, Pflaster, Platz oder Brücke; Brücken machen Flussfelder begehbar),
    - und kein Gebäude darauf steht. Wege zählen nicht als Gebäude.
 2. Wasser, Fels und Gebirge, Flüsse ohne Brücke und Seen sind nie begehbar.
-3. Gebäude sperren ihr ganzes Footprint, auch Baustellen und Ruinen. Ausnahmen sind nur Tore (Regel 4).
+3. Gebäude sperren ihr ganzes Footprint, auch Baustellen und Ruinen. Ausnahmen sind Tore (Regel 4) und die Ruinen von Mauern, Toren und Palisaden (`ruinPassable`): Sie sind eine Bresche und für alle begehbar (DD-159).
 4. **Tore** (`BuildingDefinition.Gate = true`: `gate`, `city_gate`, `wooden_gate`):
    - offen (Standard): begehbar für den Besitzer, seine Verbündeten (Zustand `Alliance` oder gleiches Team) und den Marktwagen eines dieser Spieler; für alle anderen wie eine Mauer;
    - geschlossen (`setGateOpen false`): für alle gesperrt, auch für den Besitzer.

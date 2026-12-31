@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-159 – Mauerruinen sind Breschen, Holz steht auf Holz, Hafengebäude und Mauern schliessen aneinander an
+- Datum: 2026-12-31
+- Status: Gültig
+- Entscheidung: Eine rundum ummauerte Insel bleibt eroberbar, und Bauten am Ufer sehen zusammen wie eine Hafenfront aus.
+  - **Bresche:** Die Ruine von Mauer, Tor, Stadttor, Palisade und Holztor ist für alle begehbar, auch für Landungen (`ruinPassable` in `buildings.json`). Alle anderen Ruinen, auch die des Wachturms, sperren weiter.
+  - **KI:** Findet sie keinen Landeplatz, schiessen ihre Kriegsschiffe ein Mauerstück nach dem anderen weg, bis der Weg zum Kontor frei ist. Ohne bewaffnetes Kriegsschiff greift sie eine solche Insel nicht an. An Land bricht sie ein feindliches Tor auf, wenn es den Weg versperrt.
+  - **Mauern nur auf Befehl:** Landeinheiten greifen Mauerstücke nicht mehr von selbst an, ausser ein Feind in Sicht ist sonst nicht erreichbar. Sonst liefen gelandete Truppen der Mauer entlang um die Insel, statt durch die Bresche zu gehen. Folge aus der Umsetzung, nicht eigens vom Nutzer festgelegt.
+  - **Holz auf Holz:** Palisade und Holztor stehen am Ufer auf Holzpfählen statt auf einem gemauerten Sockel, auch in der Bauvorschau.
+  - **Keine Lücken am Hafen:** Mauern, Tore und Türme schliessen dicht an Kontor, Fischerhütte, Werften und Hafenamt an. Die Fischerhütte füllt dafür ihre Kachel: ein schmales Haus auf einer Kaimauer, in der eine Treppe zum Steg am Wasser führt.
+- Betrifft: GDD §17.6, [MilitarySystem.md](design/MilitarySystem.md), [LandNavigation.md](design/LandNavigation.md), `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Militärbauten“
+- Ersetzt: teilweise DD-074 (alle Ruinen sperren), DD-154 (Mauern als automatisches Ziel) und DD-158 (gemauerter Sockel auch unter Holz)
+
 ### DD-158 – Mauern und Türme bis ans Ufer, höhere Mauern, Türme als Teil der Mauer
 - Datum: 2026-12-31
 - Status: Gültig

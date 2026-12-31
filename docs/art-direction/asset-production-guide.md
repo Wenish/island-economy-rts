@@ -76,6 +76,15 @@ an abutment of masonry from just below the deck to under the river bed (`RoadMes
 **Foundations at the edge** (DD-158): walls, gates and towers (`beachAllowed`) and coastal buildings without an own waterfront end at y = 0
 like inland. The client puts the masonry below them: `ShoreDocks.Foundation` finds the open sides, `RoadRenderer` draws quay deck and
 quay wall there, also at rivers and in the build preview. Do not model it into the building. Check with `--art-lab=walls`.
+Wood stands on wood (DD-159): below palisades and wooden gates it draws `RoadMeshes.TimberTop` and `TimberWall`, whose piles continue
+the stakes (`ShoreDocks.OnTimber`, pieces that cost no bricks).
+
+**Waterfront next to walls** (DD-159): a waterfront model fills its tiles up to `QuayInset` from the edge on both sides and at the front,
+all the way down. No open water beside or before it inside the footprint, or a wall next to it leaves a hole. The foundation closes
+the last joint. Check with `--art-lab=harbour`, which puts every harbour building between walls, gates, towers and palisades.
+
+**Breaches** (DD-159): ruins of wall pieces are walked through (`ruin_wall`, `ruin_palisade`): stumps only in the corners, rubble up to about
+0.1 between them.
 
 **Pieces that join** (walls, palisades, gates): the client does not know the neighbours, and a dragged line gives all pieces the same
 rotation. A 1 x 1 piece therefore fills its tile and looks the same from all four sides. Test runs, corners, T-junctions and gates.

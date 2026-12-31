@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.06 |
+| Version | 1.07 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1832,7 +1832,7 @@ Als erstes Verteidigungsgebäude kommt der Spieler-Wachturm (DD-069): küstennah
 
 Seit DD-076 darf der Wachturm auch im Inland stehen und schießt auch auf feindliche Landeinheiten, zuerst auf den letzten Angreifer im eigenen Gebiet. Ab dem 9. eigenen Turm steigt der Unterhalt aller Türme um 10 % je weiterem Turm. Burgen schießen nicht. Mauern, Tore und Palisaden sperren Wege; offene Tore lassen Besitzer und Verbündete durch, geschlossene niemanden (DD-071). Auch die Kugeln der Türme wirken erst beim Einschlag. Gebäude selbst nehmen nur bei direkten Treffern Schaden (DD-156).
 
-Mauern, Tore, Palisaden und Wachtürme dürfen auch direkt am Ufer stehen, damit sich jeder Bauplatz einer Insel nutzen lässt. Der Wachturm steht auf einer Bastion in Mauerhöhe und wird so Teil der Mauer (DD-158).
+Mauern, Tore, Palisaden und Wachtürme dürfen auch direkt am Ufer stehen, damit sich jeder Bauplatz einer Insel nutzen lässt. Der Wachturm steht auf einer Bastion in Mauerhöhe und wird so Teil der Mauer (DD-158). Zerstörte Mauern, Tore und Palisaden sind eine Bresche, durch die jeder gehen und landen kann. So bleibt auch eine rundum ummauerte Insel eroberbar (DD-159).
 
 ## 17.7 Economic Warfare
 
@@ -3947,4 +3947,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.04 | Kanonenkugeln machen Schaden beim Einschlag, können verfehlen und haben Flächenschaden (DD-156, §17.4 bis §17.6) |
 | 1.05 | Eigene Einschlagseffekte und sichtbarer Schiffsschaden bis zum Brand (DD-157, §17.4) |
 | 1.06 | Mauern und Türme bis ans Ufer, höhere Mauern, Türme als Teil der Mauer (DD-158, §10.1, §17.6) |
+| 1.07 | Mauerruinen als Bresche, KI schiesst sich den Landeplatz frei, Holzunterbau unter Palisaden (DD-159, §17.6) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

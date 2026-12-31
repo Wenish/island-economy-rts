@@ -38,3 +38,4 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 31-ship-damage | `40,42,9.5` | `--art-lab=ships:damaged`, rows with 40 and 15 % health |
 | 32-impacts | `38,38,9` | `--art-lab=impacts`, 0.05 to 1 second after the hit |
 | 33-shore-walls | `20,31,16` | `--art-lab=walls` |
+| 34-harbour-front | `20,32,13` | `--art-lab=harbour` |

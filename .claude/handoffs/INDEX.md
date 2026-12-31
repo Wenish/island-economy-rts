@@ -4,7 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
-- [done] 2026-12-31 shore-walls: Walls and towers on the shore with a foundation, higher walls, towers join walls (DD-158)
+- [done] 2026-12-31 shore-walls: Walls and towers on the shore with a foundation, higher walls, towers join walls (DD-158), breaches and harbour fronts (DD-159)
 - [done] 2026-12-30 sea-battle-scenario: Scenario with two fleets drawn up for an attack
 - [done] 2026-12-30 ship-damage-vfx: Impact effects of cannonballs and visible ship damage (DD-157)
 - [done] 2026-12-30 cannonballs: Cannonballs do their damage on impact, can miss and have a small splash (DD-156)
