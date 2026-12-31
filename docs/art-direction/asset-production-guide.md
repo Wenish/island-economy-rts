@@ -332,9 +332,22 @@ Game of the woods (DD-163), view with `--art-lab=wildlife`, all hunters at the s
 - `Animal.Gallop`, `Alert` and `Fallen` are the poses only game has. At a gallop front and back legs swing in pairs.
 - Every `WorkerFigure` that should scare game needs `Wild`. Hunters do not scare it, only their shot does.
 
+Residents and dogs between the houses (DD-165), view with `--art-lab=residents`, another moment with `--art-lab=residents:<seconds>`:
+
+- `StreetLife` decides who is out, where and when. It is a pure function of match seed, tick, houses and roads, so every client sees the
+  same without a message. Never use `Random`, the camera or a setting of the player in it. It does not use Godot, the tests compile it too.
+- `ResidentMotion` holds the pose of each `Pastime`, `FigureKit.Residents.cs` the figures and props, `ResidentRenderer` draws them with
+  `UnitBatch`. A new activity needs a `Pastime`, a cast in `ByDay`, a pose and its prop in `Held`, `HeldLeft`, `Before` or `Furniture`.
+- A pose follows only from `StreetMoment`. The smoke test (`CheckResidents`) fails when an activity stands still or jumps, or when two
+  renderers show different people at the same tick.
+- Each people has its own cut and colours: linen, wool, blue and wine, black with a ruff, bright silk with gold. Women wear a gown and
+  let the arms hang beside it. Children are 0.68 as large with a head 1.24 times as large.
+- Dogs are a `Species` of `AnimalBatch`. The coat belongs to the house.
+- People stand 0.2 from the wall or at the edge of the road, the carts drive in the middle.
+
 ## Cost
 
-Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, sheep 600, cow 850, deer and boar 600.
+Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, resident with prop and seat 700, sheep 600, cow 850, deer and boar 600.
 The lab prints the triangles of each building.
 Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
 material per building.
