@@ -67,6 +67,15 @@ public static class Footprint
         };
     }
 
+    /// <summary>DD-161: the way through a gate runs from front to back along the middle column of the unrotated footprint. A gate
+    /// one tile wide is all passage; the columns beside the middle of a wider one are solid.</summary>
+    public static bool IsPassage(TilePos origin, int width, int height, int rotation, TilePos p)
+    {
+        var (w, h) = RotatedSize(width, height, rotation);
+        if (p.X < origin.X || p.Y < origin.Y || p.X >= origin.X + w || p.Y >= origin.Y + h) return false;
+        return (NormalizeRotation(rotation) % 2 == 0 ? p.X - origin.X : p.Y - origin.Y) == (width - 1) / 2;
+    }
+
     /// <summary>Middle tile of the footprint row opposite the front edge (the land side of a Trading Post).</summary>
     public static TilePos BackCenter(TilePos origin, int width, int height, int rotation)
     {

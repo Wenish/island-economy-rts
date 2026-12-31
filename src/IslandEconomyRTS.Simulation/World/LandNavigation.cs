@@ -10,7 +10,8 @@ namespace IslandEconomyRTS.Simulation.World;
 /// <item>Passable: buildable ground (grass, beach, forest, fields) and road tiles including quays, plazas and bridges
 /// over rivers (<see cref="GridIndex.IsWalkableGround"/>). Blocked: rock, rivers without a bridge, lakes, water and
 /// building footprints. Gate buildings (<see cref="Content.BuildingDefinition.Gate"/>) are passable for their owner and
-/// its allies only (<see cref="IsGateOpenFor"/>); the neutral owner 0 treats them as blocked. Ruins of walls, gates and
+/// its allies only (<see cref="IsGateOpenFor(BuildingState, int)"/>); the neutral owner 0 treats them as blocked. Only the middle column
+/// of a wide gate is a passage (<see cref="Footprint.IsPassage"/>, DD-161). Ruins of walls, gates and
 /// palisades (<see cref="Content.BuildingDefinition.RuinPassable"/>, DD-159) are a breach for everyone.</item>
 /// <item>Grid A* over 8 neighbours without corner cutting; the step cost is the distance divided by the mean speed
 /// factor of both tiles (<see cref="StepCostFactor"/>: roads by <see cref="GridIndex.RoadSpeedPercent(int)"/>, standing
@@ -132,7 +133,7 @@ public sealed class LandNavigation
             if (ground && building != 0 && buildings.TryGetValue(building, out var b) && _sim.Content.FindBuilding(b.DefId) is { } def)
             {
                 if (b.IsRuin && def.RuinPassable) _walkable[i] = true;
-                else if (def.Gate) _gateAt[i] = building;
+                else if (grid.PassageGate(i) is not null) _gateAt[i] = building;
             }
             var factor = road ? grid.RoadSpeedPercent(i) / 100.0 : grid.HasTree(i) ? ForestSpeedFactor : 1.0;
             _factor[i] = factor;
@@ -177,10 +178,13 @@ public sealed class LandNavigation
 
     /// <summary>DD-071: an open gate lets its owner and the owner's allies pass, everybody else (including the neutral
     /// owner 0) is blocked; a closed gate (<see cref="BuildingState.GateClosed"/>) blocks everyone.</summary>
-    public bool IsGateOpenFor(BuildingState gate, int ownerId) =>
+    public bool IsGateOpenFor(BuildingState gate, int ownerId) => IsGateOpenFor(_sim, gate, ownerId);
+
+    /// <inheritdoc cref="IsGateOpenFor(BuildingState, int)"/>
+    public static bool IsGateOpenFor(GameSimulation sim, BuildingState gate, int ownerId) =>
         !gate.GateClosed
         && ownerId != SimConstants.NoPlayer
-        && (gate.OwnerId == ownerId || DiplomacyRules.GetStatus(_sim, gate.OwnerId, ownerId) == DiplomaticStatus.Alliance);
+        && (gate.OwnerId == ownerId || DiplomacyRules.GetStatus(sim, gate.OwnerId, ownerId) == DiplomaticStatus.Alliance);
 
     /// <summary>True when a mover of <paramref name="ownerId"/> (0 = neutral) may stand on the tile.</summary>
     public bool IsPassable(TilePos p, int ownerId)

@@ -45,7 +45,7 @@ public static class CarrierRules
     }
 
     private static bool Walkable(GameSimulation sim, int settlement, TilePos tile) =>
-        sim.Grid.IsWalkableGround(tile) && sim.Grid.TerritoryAt(tile) == settlement && sim.Grid.BuildingAt(tile) == 0;
+        sim.Grid.IsWalkableGround(tile) && sim.Grid.TerritoryAt(tile) == settlement && !sim.Grid.BlocksWalker(tile, sim.Grid.TerritoryOwnerAt(tile));
 
     /// <summary>Preview / UI query: the source the carrier would use for <paramref name="resource"/> at this
     /// position (producer preferred, else a warehouse with settlement stock), or null. With

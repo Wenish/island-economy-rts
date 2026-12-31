@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-31 gates-over-roads: Gates stand on roads, townspeople pass them, city gate 3×2 (DD-161)
 - [done] 2026-12-31 shore-walls: Walls and towers on the shore with a foundation, higher walls, towers join walls (DD-158), breaches and harbour fronts (DD-159)
 - [done] 2026-12-30 sea-battle-scenario: Scenario with two fleets drawn up for an attack
 - [done] 2026-12-30 ship-damage-vfx: Impact effects of cannonballs and visible ship damage (DD-157)

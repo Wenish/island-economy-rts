@@ -39,6 +39,7 @@ public static class HuntingTrips
         search.Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, b.Rotation), Walk,
             (_, cost) => cost <= limit, (node, cost) =>
             {
+                if (sim.Grid.BuildingAt(node) != 0) return false; // DD-161: he passes gates but does not stop in them
                 var inside = sim.Grid.HasTree(sim.Map.Index(node));
                 foreach (var side in TilePos.Orthogonal)
                 {

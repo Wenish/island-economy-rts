@@ -28,7 +28,7 @@ public static class QuarryRules
         Search(sim, workshop.OwnerId, sim.Content.GetBuilding(workshop.DefId), workshop.Origin, workshop.Rotation, false, [], out var path) is null ? null : path;
 
     private static bool Walkable(GameSimulation sim, int settlement, TilePos tile) =>
-        sim.Grid.IsWalkableGround(tile) && sim.Grid.TerritoryAt(tile) == settlement && sim.Grid.BuildingAt(tile) == 0;
+        sim.Grid.IsWalkableGround(tile) && sim.Grid.TerritoryAt(tile) == settlement && !sim.Grid.BlocksWalker(tile, sim.Grid.TerritoryOwnerAt(tile));
 
     // DD-010: cheapest walk (8 directions, no corner cutting) within QuarryRange straight tiles. The proposed
     // footprint is blocked even during a preview, before it appears in the grid.

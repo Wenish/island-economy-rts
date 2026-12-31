@@ -124,7 +124,8 @@ public static class FireRules
             r.EmptyTicks = 0;
         }
         if (def.StorageCapacityBonus != 0 && settlement is not null) ConstructionRules.RecomputeCapacity(sim, settlement);
-        sim.Grid.BuildingConditionChanged();
+        if (def.Gate && b.GateClosed) sim.Grid.BuildingStateChanged(); // DD-161: the road below is open again
+        else sim.Grid.BuildingConditionChanged();
     }
 
     internal static void ClearCart(BuildingState station)

@@ -165,7 +165,7 @@ public sealed record DismissUnitsCommand(IReadOnlyList<int> UnitIds) : IGameComm
 }
 
 /// <summary>DD-071: opens or closes an own gate. A closed gate blocks everyone, its owner included; own units standing
-/// in it step out to the nearest passable tile.</summary>
+/// in it step out to the nearest passable tile. DD-161: it also cuts the road below it for carts and workers.</summary>
 [GameCommand("setGateOpen")]
 public sealed record SetGateOpenCommand(int BuildingId, bool Open) : IGameCommand
 {
@@ -180,7 +180,9 @@ public sealed record SetGateOpenCommand(int BuildingId, bool Open) : IGameComman
     public void Execute(GameSimulation sim, int playerId)
     {
         var gate = sim.State.Buildings[BuildingId];
+        if (gate.GateClosed == !Open) return;
         gate.GateClosed = !Open;
+        sim.Grid.BuildingStateChanged();
         if (Open) return;
         var nav = LandNavigation.For(sim);
         foreach (var unit in sim.State.Units.Values)

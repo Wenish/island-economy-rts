@@ -74,7 +74,7 @@ public static class HarvestRules
 
     internal static bool Walkable(GameSimulation sim, int playerId, TilePos tile)
     {
-        if (!sim.Grid.IsWalkableGround(tile) || sim.Grid.BuildingAt(tile) != 0) return false;
+        if (!sim.Grid.IsWalkableGround(tile) || sim.Grid.BlocksWalker(tile, playerId)) return false;
         var owner = sim.Grid.TerritoryOwnerAt(tile);
         return owner == playerId || owner == 0 && sim.Grid.TerritoryAt(tile) == 0;
     }

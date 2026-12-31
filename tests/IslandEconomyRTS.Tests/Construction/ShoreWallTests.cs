@@ -33,7 +33,7 @@ public class ShoreWallTests
     [InlineData("gate", 58)]
     [InlineData("palisade", 58)]
     [InlineData("wooden_gate", 58)]
-    [InlineData("city_gate", 57)] // half on grass, half on the beach
+    [InlineData("city_gate", 56)] // two columns on grass, one on the beach
     [InlineData("watchtower", 57)]
     public void Wall_pieces_and_towers_can_be_built_on_the_beach_next_to_the_water(string id, int x)
     {

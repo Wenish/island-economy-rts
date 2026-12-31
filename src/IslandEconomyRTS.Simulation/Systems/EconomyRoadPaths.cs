@@ -281,11 +281,11 @@ public sealed class RoadPathfinder
         return path;
     }
 
-    /// <summary>Own road tile or own warehouse footprint tile.</summary>
+    /// <summary>Own road tile (not below a closed gate, DD-161) or own warehouse footprint tile.</summary>
     public static bool IsNode(GameSimulation sim, int index, int ownerId)
     {
         var grid = sim.Grid;
-        if (grid.HasRoad(index)) return grid.RoadOwner(sim.Map.PosOf(index)) == ownerId;
+        if (grid.HasRoad(index)) return grid.RoadOwner(sim.Map.PosOf(index)) == ownerId && !grid.IsClosedGate(index);
         var bid = grid.BuildingAt(index);
         if (bid == 0 || !sim.State.Buildings.TryGetValue(bid, out var b) || b.OwnerId != ownerId) return false;
         return sim.Content.FindBuilding(b.DefId) is { IsWarehouse: true };

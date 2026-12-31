@@ -858,7 +858,10 @@ public sealed class SettlementPlanner
                 if (_sim.State.TerritorySettlement[n] != s.Id || !TerrainInfo.IsBuildable(terrain) && !TerrainInfo.IsRiver(terrain)) continue;
                 // During a repair a road stub at the portal might be disconnected.
                 var existing = started || anyTile && grid.RoadOwner(_map.PosOf(n)) == playerId;
-                if (!existing && (!grid.IsFree(n) || !beach && terrain == TerrainType.Beach)) continue;
+                // DD-161: roads run through own gates, a closed one cuts them.
+                if (grid.IsClosedGate(n)) continue;
+                var free = grid.IsFree(n) || !grid.HasRoad(n) && grid.PassageGate(n)?.OwnerId == playerId;
+                if (!existing && (!free || !beach && terrain == TerrainType.Beach)) continue;
                 _dist[n] = _dist[idx] + (existing ? 0 : 1);
                 _quays[n] = _quays[idx] + (!existing && terrain == TerrainType.Beach ? 1 : 0);
                 _bridges[n] = _bridges[idx] + (!existing && TerrainInfo.IsRiver(terrain) ? 1 : 0);

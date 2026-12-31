@@ -288,7 +288,8 @@ public sealed record BuildingDefinition
     public bool IsSettlementCore { get; init; }
     /// <summary>Warehouse: road networks containing it count as connected; carts start here.</summary>
     public bool IsWarehouse { get; init; }
-    /// <summary>DD-074: land units of the owner and its allies may walk through the footprint (gate in a wall).</summary>
+    /// <summary>DD-074: land units of the owner and its allies may walk through the gate, DD-161: so do carts and workers of the owner,
+    /// and roads may run through it. The passage is the middle column (<see cref="World.Footprint.IsPassage"/>).</summary>
     public bool Gate { get; init; }
     /// <summary>DD-159: the ruin of this wall piece is a breach that land units of every player walk through. All other ruins
     /// keep blocking their footprint.</summary>

@@ -299,7 +299,7 @@
   },
   {
     "id": "gate", "name": "Gate", "category": "military",
-    "description": "Gate in a wall: open for your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
+    "description": "Gate in a wall, also over your roads. Open for your people, your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 15, "goods": [ { "resource": "bricks", "amount": 3 } ] },
     "buildTimeSeconds": 5, "upkeepPerMinute": 0,
@@ -310,8 +310,8 @@
   },
   {
     "id": "city_gate", "name": "City Gate", "category": "military",
-    "description": "Wide gate in a wall: open for your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
-    "footprint": { "width": 2, "height": 2 },
+    "description": "Wide gate in a wall, also over your roads, which run through the middle. Open for your people, your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
+    "footprint": { "width": 3, "height": 2 },
     "buildCost": { "coins": 25, "goods": [ { "resource": "bricks", "amount": 4 } ] },
     "buildTimeSeconds": 8, "upkeepPerMinute": 0,
     "requiresRoad": false, "beachAllowed": true, "ruinPassable": true, "gate": true,
@@ -332,7 +332,7 @@
   },
   {
     "id": "wooden_gate", "name": "Wooden Gate", "category": "military",
-    "description": "Gate in a palisade: open for your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
+    "description": "Gate in a palisade, also over your roads. Open for your people, your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 12, "goods": [ { "resource": "wood", "amount": 2 } ] },
     "buildTimeSeconds": 4, "upkeepPerMinute": 0,

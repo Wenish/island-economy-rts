@@ -233,7 +233,8 @@ public static class PlacementCheck
             var riverRow = def.RequiresRiver && Footprint.IsFrontRow(origin, def.Footprint.Width, def.Footprint.Height, rot, p);
             var status = riverRow
                 ? TileStatusForRiverRow(sim, playerId, p, island, rot, allowUnclaimed, result, ref settlementId)
-                : TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast || def.BeachAllowed, allowUnclaimed, result, ref settlementId);
+                : TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast || def.BeachAllowed, allowUnclaimed,
+                    def.Gate && Footprint.IsPassage(origin, def.Footprint.Width, def.Footprint.Height, rot, p), result, ref settlementId);
             result.Tiles.Add(new PlacementTile(p, status, itemIndex));
             if (status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory)
             {
@@ -412,7 +413,8 @@ public static class PlacementCheck
         return TerritoryStatus(sim, playerId, idx, ref settlementId, allowUnclaimed);
     }
 
-    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, bool mountainSite, bool coastAllowed, bool allowUnclaimed, PlacementPreview result, ref int settlementId)
+    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, bool mountainSite, bool coastAllowed, bool allowUnclaimed,
+        bool passage, PlacementPreview result, ref int settlementId)
     {
         var map = sim.Map;
         if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
@@ -426,7 +428,8 @@ public static class PlacementCheck
         if (terrain == TerrainType.Beach && !coastAllowed) return PlacementTileStatus.BeachReserved;
         if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p))
             return PlacementTileStatus.OccupiedByBuilding;
-        if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
+        // DD-161: a gate stands over an own road, which stays below it.
+        if (sim.Grid.HasRoad(idx) && !(passage && sim.Grid.RoadOwner(p) == playerId)) return PlacementTileStatus.OccupiedByRoad;
         if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
         return TerritoryStatus(sim, playerId, idx, ref settlementId, allowUnclaimed);
     }
@@ -552,7 +555,8 @@ public static class PlacementCheck
             return TerrainInfo.IsBuildable(terrain) ? PlacementTileStatus.BridgeNeedsRiver : PlacementTileStatus.UnbuildableTerrain;
         if (!river && !TerrainInfo.IsBuildable(terrain)) return PlacementTileStatus.UnbuildableTerrain;
         if (map.GetIslandIndex(idx) < 0) return PlacementTileStatus.WrongIsland;
-        if (sim.Grid.BuildingAt(idx) != 0) return PlacementTileStatus.OccupiedByBuilding;
+        // DD-161: roads run through own gates.
+        if (sim.Grid.BuildingAt(idx) != 0 && sim.Grid.PassageGate(idx)?.OwnerId != playerId) return PlacementTileStatus.OccupiedByBuilding;
         if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
         if (sim.Grid.HasRoad(idx))
         {

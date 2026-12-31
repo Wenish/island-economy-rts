@@ -95,6 +95,28 @@ public sealed class GridIndex
     public int BuildingAt(TilePos p) => _map.InBounds(p) ? _buildingAt[_map.Index(p)] : 0;
     public int BuildingAt(int index) => _buildingAt[index];
 
+    /// <summary>DD-161: the gate whose passage covers the tile, open, closed or in ruins (null = none). Such a tile may carry a road
+    /// at the same time; the flanks of a wide gate are solid and never do.</summary>
+    public BuildingState? PassageGate(int index)
+    {
+        var id = _buildingAt[index];
+        return id != 0 && State.Buildings.TryGetValue(id, out var b) && _sim.Content.FindBuilding(b.DefId) is { Gate: true } def
+            && Footprint.IsPassage(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation, _map.PosOf(index)) ? b : null;
+    }
+
+    /// <summary>DD-161: a closed gate cuts the road below it: the tile belongs to no network until the gate opens or falls.</summary>
+    public bool IsClosedGate(int index) => PassageGate(index) is { GateClosed: true, IsRuin: false };
+
+    /// <summary>DD-161: a building stands in the way of a worker of <paramref name="ownerId"/>. Open gates of the owner or an ally and
+    /// breaches (DD-159) do not.</summary>
+    public bool BlocksWalker(TilePos p, int ownerId)
+    {
+        var id = BuildingAt(p);
+        if (id == 0) return false;
+        if (State.Buildings.TryGetValue(id, out var b) && b.IsRuin && _sim.Content.FindBuilding(b.DefId) is { RuinPassable: true }) return false;
+        return PassageGate(_map.Index(p)) is not { IsRuin: false } gate || !LandNavigation.IsGateOpenFor(_sim, gate, ownerId);
+    }
+
     public bool HasRoad(TilePos p) => _map.InBounds(p) && _roadOwner[_map.Index(p)] != 0;
     public bool HasRoad(int index) => _roadOwner[index] != 0;
 
@@ -393,7 +415,7 @@ public sealed class GridIndex
     /// <summary>Owner of a network node (road or warehouse footprint tile), else 0.</summary>
     private int NodeOwner(int idx)
     {
-        if (_roadOwner[idx] != 0) return _roadOwner[idx];
+        if (_roadOwner[idx] != 0) return IsClosedGate(idx) ? 0 : _roadOwner[idx];
         var b = _buildingAt[idx];
         if (b == 0 || !State.Buildings.TryGetValue(b, out var bs)) return 0;
         var def = _sim.Content.FindBuilding(bs.DefId);

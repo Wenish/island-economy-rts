@@ -104,8 +104,9 @@ public static class SaveGameSerializer
     /// 21: stances Defensive and Passive, unit order kind Return, post, last attacker and ignored target of units (DD-154, native
     /// warriors of older saves become defensive); ship order kinds AttackMove, Pursue and ReturnToPost, stance, post and last
     /// attacker of ships (DD-155, older saves: the default stance of the ship type).
-    /// 22: cannonballs in the air and walking speed of units (DD-156, older saves have no balls in the air).</summary>
-    public const int CurrentFormatVersion = 22;
+    /// 22: cannonballs in the air and walking speed of units (DD-156, older saves have no balls in the air).
+    /// 23: the city gate is 3×2 and gates may stand on roads (DD-161; city gates of older saves become four single gates).</summary>
+    public const int CurrentFormatVersion = 23;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then
@@ -205,7 +206,7 @@ public static class SaveGameSerializer
 
     /// <summary>Fixes state of older formats whose removed fields were skipped while reading. Format ≤ 14 market carts
     /// lose their tile path and stand idle at their position. Formats before 18 had no natives: NativeMode Off.
-    /// Formats before 21 had no defensive stance: native warriors get it.</summary>
+    /// Formats before 21 had no defensive stance: native warriors get it. Formats before 23 had 2×2 city gates.</summary>
     private static void Migrate(GameState state, int formatVersion)
     {
         foreach (var cart in state.MarketCarts.Values) Systems.MarketCartRules.MigrateLoaded(cart);
@@ -213,6 +214,31 @@ public static class SaveGameSerializer
         if (formatVersion < 21)
             foreach (var unit in state.Units.Values)
                 if (SimConstants.IsNative(unit.OwnerId)) unit.Stance = UnitStance.Defensive;
+        if (formatVersion < 23) SplitCityGates(state);
+    }
+
+    /// <summary>DD-161: a city gate was 2×2 before format 23. At its new size it would overlap the walls beside it, so four single
+    /// gates take over its tiles, state and share of the damage; the first one keeps its id.</summary>
+    private static void SplitCityGates(GameState state)
+    {
+        foreach (var gate in state.Buildings.Values.Where(b => b.DefId == "city_gate").ToList())
+        {
+            gate.DefId = "gate";
+            gate.Rotation = 0;
+            gate.Damage = gate.Damage * 250 / 400; // hit points of both gates in format 22
+            gate.RepairHealth = gate.RepairTotalTicks = gate.RepairTicksRemaining = 0;
+            for (var i = 1; i < 4; i++)
+            {
+                var id = state.AllocateEntityId();
+                state.Buildings[id] = new BuildingState
+                {
+                    Id = id, DefId = gate.DefId, OwnerId = gate.OwnerId, SettlementId = gate.SettlementId,
+                    Origin = gate.Origin.Offset(i % 2, i / 2), Construction = gate.Construction,
+                    ConstructionTicksRemaining = gate.ConstructionTicksRemaining, PlacedTick = gate.PlacedTick, Enabled = gate.Enabled,
+                    Status = gate.Status, IsRuin = gate.IsRuin, Damage = gate.Damage, GateClosed = gate.GateClosed,
+                };
+            }
+        }
     }
 
     public static void Write(Stream output, SaveHeader header, GameState state) =>
