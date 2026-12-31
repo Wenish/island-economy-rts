@@ -95,7 +95,7 @@ public static partial class BuildingModels
         });
         b.M.Cylinder(p + new Vector3(0, 0.48f, 0), 0.040f, 0.12f, S.WoodDark, 7);
         b.Strut(p + new Vector3(0.14f, 0.61f, -0.05f), new Vector3(-0.14f, 0.27f, 0.62f), 0.045f, S.WoodLight);
-        b.Cow(-0.20f, 0.64f, -1.25f, 2);
+        b.Cow(-0.20f, 0.64f, -1.25f, AnimalModels.DraughtOx);
         // Cut cane and sugar loaves.
         CaneBundle(b, 0.78f, 0.52f, 0f, 1.45f);
         CaneBundle(b, 0.80f, 0.60f, 0.13f, 1.65f);

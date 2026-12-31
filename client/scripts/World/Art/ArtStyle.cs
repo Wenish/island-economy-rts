@@ -226,6 +226,10 @@ public static class ArtStyle
     /// <summary>Living sheep; <see cref="SheepTints"/> multiply it per animal.</summary>
     public static readonly Paint Fleece = new(new Color(0.930f, 0.905f, 0.850f), Surface.Fleece);
     public static readonly Paint SheepFace = new(new Color(0.330f, 0.265f, 0.235f));
+    /// <summary>Black animals are a warm charcoal, so that the light still shapes them.</summary>
+    public static readonly Paint BlackFleece = new(new Color(0.285f, 0.260f, 0.260f), Surface.Fleece);
+    public static readonly Paint BlackSheepFace = new(new Color(0.150f, 0.135f, 0.135f));
+    public static readonly Paint BlackCow = new(new Color(0.225f, 0.205f, 0.205f));
     public static readonly Paint Muzzle = new(new Color(0.900f, 0.700f, 0.610f));
     /// <summary>Mostly cream, a warmer one and rarely a brown one (last).</summary>
     public static readonly Color[] SheepTints = [Colors.White, new(0.985f, 0.950f, 0.890f), new(0.950f, 0.925f, 0.885f), new(0.660f, 0.510f, 0.400f)];

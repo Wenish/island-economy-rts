@@ -52,7 +52,7 @@ public sealed partial class HerdRenderer : Node3D
                     Body = NewPart($"{species}Body{coat}", AnimalModels.Body(species, coat)),
                     Head = NewPart($"{species}Head{coat}", AnimalModels.Head(species, coat)),
                     Leg = NewPart($"{species}Legs{coat}", AnimalModels.Leg(species, coat)),
-                    Shorn = species == Species.Sheep ? NewPart("SheepShorn", AnimalModels.ShornBody()) : null,
+                    Shorn = species == Species.Sheep ? NewPart($"SheepShorn{coat}", AnimalModels.ShornBody(coat)) : null,
                 };
         }
         Check();

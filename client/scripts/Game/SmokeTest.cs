@@ -611,6 +611,7 @@ public sealed partial class SmokeTest : Node
         if (Herd.SizeFor(Species.Sheep, 1) != 6 || Herd.SizeFor(Species.Cow, 1) != 4 || Herd.SizeFor(Species.Sheep, 0.5) != 3 || Herd.SizeFor(Species.Cow, 0.01) != 1 || Herd.SizeFor(Species.Cow, 0) != 0)
             throw new InvalidOperationException("wrong herd sizes");
         Check("at the start");
+        CheckLooks(sim, heights, herds.ConvertAll(h => h.Farm));
         for (var i = 0; i < 6; i++) { Run(20); Check($"after {i * 20 + 20} s"); }
         Run(180);
         foreach (var (farm, herd) in herds)
@@ -635,6 +636,52 @@ public sealed partial class SmokeTest : Node
         Run(60);
         if (herds[0].Herd.Animals.Count != 0) throw new InvalidOperationException("animals in a ruin");
         GD.Print($"SMOKE: {herds.Count} herds ok, {fleeces.Values.Sum()} sheep shorn");
+    }
+
+    /// <summary>DD-162: a client that joins late sees the same animals as one that saw the farm grow and shrink at another frame rate.</summary>
+    private static void CheckLooks(GameSimulation sim, TerrainHeights heights, List<BuildingState> farms)
+    {
+        Herd New(BuildingState b, HashSet<int> taken)
+        {
+            var def = sim.Content.GetBuilding(b.DefId);
+            var herd = new Herd(b, def, BuildingModels.YardOf(BuildingMeshFactory.VisualIdFor(def))!, BuildingRenderer.BuildingTransform(heights, def, b.Origin, b.Rotation), taken, sim.Map.Width);
+            herd.FindPasture(sim);
+            return herd;
+        }
+        string Looks(Herd herd) => string.Join(" ", herd.Animals.Where(a => !a.Leaving).OrderBy(a => a.Number).Select(a => $"{a.Number}:{a.Young}:{a.Coat}:{a.Tint.ToHtml()}:{a.Size}"));
+        foreach (var farm in farms)
+        {
+            var yield = farm.Efficiency;
+            var grown = New(farm, []);
+            // Up and down, sometimes while others are still on the way home.
+            (double Yield, int Steps, float Step)[] past = [(0.3, 90, 0.1f), (0.85, 400, 0.03f), (0.4, 5, 0.1f), (1, 7, 0.07f), (0.2, 3, 0.1f), (yield, 600, 0.1f)];
+            foreach (var (now, steps, step) in past)
+            {
+                farm.Efficiency = now;
+                for (var i = 0; i < steps; i++)
+                {
+                    if (i % 5 == 0) grown.Adjust(farm, false);
+                    grown.Advance(step);
+                }
+            }
+            var joined = New(farm, []);
+            joined.Adjust(farm, true);
+            if (Looks(grown) != Looks(joined)) throw new InvalidOperationException($"{farm.DefId} {farm.Id} looks different on two clients: {Looks(grown)} / {Looks(joined)}");
+        }
+        // Over many farms every coat turns up.
+        var coats = new HashSet<(Species, int)>();
+        foreach (var farm in new[] { farms.First(f => f.DefId == "sheep_farm"), farms.First(f => f.DefId == "cattle_farm") })
+        {
+            var id = farm.Id;
+            for (farm.Id = 1; farm.Id <= 60; farm.Id++)
+            {
+                var herd = New(farm, []);
+                herd.Adjust(farm, true);
+                foreach (var a in herd.Animals) coats.Add((herd.Species, a.Coat));
+            }
+            farm.Id = id;
+        }
+        if (coats.Count != AnimalModels.Coats(Species.Sheep) + AnimalModels.Coats(Species.Cow)) throw new InvalidOperationException($"only {coats.Count} coats in 60 farms");
     }
 
     private void RunStep()

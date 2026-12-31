@@ -10,6 +10,8 @@ namespace IslandEconomyRTS.Client.World;
 /// <summary>One sheep or cow. Positions are world tiles (X, Z).</summary>
 internal sealed class Animal
 {
+    /// <summary>Fixed place in the herd. The look follows from it and from the farm, so all clients see the same animals.</summary>
+    public required int Number;
     public required int Coat;
     public required Color Tint;
     public required float Size;
@@ -36,8 +38,8 @@ internal sealed class Animal
 
 internal enum Pose { Graze, Look, Walk, Lie }
 
-/// <summary>DD-091: the animals of one farm. The better the pasture yield, the more of them are outside. Presentation only, every
-/// client has its own animals.</summary>
+/// <summary>DD-091: the animals of one farm. The better the pasture yield, the more of them are outside. Presentation only: how
+/// many there are and how they look is the same for every client, where they walk is not.</summary>
 internal sealed partial class Herd
 {
     public const int MaxSheep = 6, MaxCows = 4;
@@ -46,6 +48,8 @@ internal sealed partial class Herd
     /// <summary>From this yield on one animal of the herd is a lamb or calf.</summary>
     private const double YoungFrom = 0.8;
     private const float Reach = 3.2f;
+    /// <summary>Numbers of the animals: adults outside from 0, the young one and those in the yard have their own.</summary>
+    private const int YoungNumber = 10, YardNumber = 20;
 
     private readonly Random _random;
     private readonly HashSet<int> _taken;
@@ -168,7 +172,7 @@ internal sealed partial class Herd
             for (var i = 0; i < _yard.Spots.Length; i++)
             {
                 var (at, yaw, roam) = _yard.Spots[i];
-                var a = Create(i + 20, false);
+                var a = Create(YardNumber + i, false);
                 (a.Yard, a.Spot, a.At, a.Roam, a.Yaw) = (true, World(at), World(at), roam, WorldYaw(yaw));
                 Idle(a);
                 a.Wait *= _random.NextSingle();
@@ -199,17 +203,37 @@ internal sealed partial class Herd
         return (h ^ (h >> 16)) / (float)uint.MaxValue;
     }
 
+    /// <summary>About every seventh sheep is black.</summary>
+    private static int SheepCoat(float look) => look < 0.86f ? 0 : AnimalModels.BlackSheep;
+
+    /// <summary>Mostly brown, light or black and white ones, a plain dark cow is rare.</summary>
+    private static int CowCoat(float look) => look switch
+    {
+        < 0.34f => AnimalModels.BrownCow,
+        < 0.56f => AnimalModels.LightCow,
+        < 0.76f => AnimalModels.BlackCowWhitePatches,
+        < 0.93f => AnimalModels.WhiteCowBlackPatches,
+        _ => AnimalModels.DraughtOx,
+    };
+
+    /// <summary>The last tint is the rare brown sheep.</summary>
+    private static Color SheepTint(float look)
+    {
+        var tints = ArtStyle.SheepTints;
+        return look > 0.92f ? tints[^1] : tints[(int)(look / 0.93f * (tints.Length - 1))];
+    }
+
     private Animal Create(int number, bool young)
     {
         var look = Look(number, 1);
         var sheep = Species == Species.Sheep;
-        var tints = ArtStyle.SheepTints;
+        var coat = sheep ? SheepCoat(look) : CowCoat(look);
         return new Animal
         {
+            Number = number,
             Young = young,
-            // The last cow coat is the draught ox, a dark cow is rare.
-            Coat = sheep ? 0 : look < 0.55f ? 0 : look < 0.88f ? 1 : 2,
-            Tint = !sheep ? Colors.White : look > 0.93f ? tints[^1] : tints[(int)(look / 0.93f * (tints.Length - 1))],
+            Coat = coat,
+            Tint = sheep && coat != AnimalModels.BlackSheep ? SheepTint(Look(number, 3)) : Colors.White,
             Size = 1.15f * (young ? 0.62f : 1f) * (0.94f + 0.12f * Look(number, 2)),
         };
     }
@@ -218,9 +242,7 @@ internal sealed partial class Herd
     {
         var tile = PickTile(young ? Mother()?.At ?? World(_yard.WayIn[0]) : World(_yard.WayIn[0]), spread ? float.MaxValue : 4f, false);
         if (tile < 0) return false;
-        var number = 0;
-        foreach (var other in Animals) if (!other.Yard) number++;
-        var a = Create(number, young);
+        var a = Create(young ? YoungNumber : FreeNumber(), young);
         Settle(a, tile);
         if (spread)
         {
@@ -247,15 +269,22 @@ internal sealed partial class Herd
         return true;
     }
 
+    /// <summary>Lowest number no adult outside has. Together with <see cref="SendHome"/> a herd of n adults always has the numbers
+    /// 0 to n - 1, no matter when they came out. Animals on the way home do not count, that would depend on the frame rate.</summary>
+    private int FreeNumber()
+    {
+        var number = 0;
+        while (Animals.Exists(a => a is { Yard: false, Young: false, Leaving: false } && a.Number == number)) number++;
+        return number;
+    }
+
+    /// <summary>The animal with the highest number goes first.</summary>
     private void SendHome(bool young)
     {
-        for (var i = Animals.Count - 1; i >= 0; i--)
-        {
-            var a = Animals[i];
-            if (a.Yard || a.Leaving || a.Young != young) continue;
-            GoHome(a);
-            return;
-        }
+        Animal? last = null;
+        foreach (var a in Animals)
+            if (!a.Yard && !a.Leaving && a.Young == young && (last is null || a.Number > last.Number)) last = a;
+        if (last is not null) GoHome(last);
     }
 
     private void GoHome(Animal a)
