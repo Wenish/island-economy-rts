@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.08 |
+| Version | 1.09 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -995,6 +995,8 @@ Vorgesehene Strassentypen:
 | Steinbrücke (PavedBridge, PlazaBridge) | Entsteht, wo Pflaster oder ein Platz einen Fluss quert; 15 Taler und 2 Ziegel je Feld, Tempo und Freischaltung des Straßentyps (DD-093) |
 | Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015); dargestellt als Steinkai auf Inselhöhe mit Kaimauer zum Meer (DD-095), der ohne Lücke an alle Gebäude am Ufer anschliesst (DD-160) |
 
+Eigene Wege führen auch unter eigenen Toren hindurch; ein geschlossenes Tor unterbricht den Weg (DD-161, §17.6).
+
 Brücken liegen ebenerdig auf Inselhöhe; der Weg davor schließt ohne Stufe an, ein gemauertes Widerlager fängt das Ufer ab (DD-096). Brücken haben kein eigenes Werkzeug: Jede Straße baut sie auf den Flussfeldern ihres Pfads mit (DD-093). Pflaster oder Platz über eine bestehende andere Brücke ersetzt sie zum vollen Preis, ein Feldweg über eine Steinbrücke ändert nichts.
 
 Pflaster und Plätze liegen nicht auf Strand. Ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert; Abriss erstattet nichts. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (nicht für Erntearbeiter und Steinmetze); ein Schritt zählt mit dem langsameren seiner beiden Felder, und die Wegesuche bevorzugt schnelle Wege, sobald es welche gibt (DD-058). Servicebereiche bleiben unverändert. Alle Beläge sind in den Boden gemalt und wachsen am Rand in Gras und Erde (DD-149).
@@ -1833,6 +1835,8 @@ Als erstes Verteidigungsgebäude kommt der Spieler-Wachturm (DD-069): küstennah
 Seit DD-076 darf der Wachturm auch im Inland stehen und schießt auch auf feindliche Landeinheiten, zuerst auf den letzten Angreifer im eigenen Gebiet. Ab dem 9. eigenen Turm steigt der Unterhalt aller Türme um 10 % je weiterem Turm. Burgen schießen nicht. Mauern, Tore und Palisaden sperren Wege; offene Tore lassen Besitzer und Verbündete durch, geschlossene niemanden (DD-071). Auch die Kugeln der Türme wirken erst beim Einschlag. Gebäude selbst nehmen nur bei direkten Treffern Schaden (DD-156).
 
 Mauern, Tore, Palisaden und Wachtürme dürfen auch direkt am Ufer stehen, damit sich jeder Bauplatz einer Insel nutzen lässt. Der Wachturm steht auf einer Bastion in Mauerhöhe und wird so Teil der Mauer (DD-158). Zerstörte Mauern, Tore und Palisaden sind eine Bresche, durch die jeder gehen und landen kann. So bleibt auch eine rundum ummauerte Insel eroberbar (DD-159).
+
+Tore stehen über eigenen Wegen, und Wege lassen sich durch eigene Tore ziehen. Karren, Träger und Arbeiter gehen durch offene Tore wie die eigenen und verbündeten Einheiten. Ein geschlossenes Tor sperrt auch sie und unterbricht den Weg. Das Stadttor ist 3×2 Felder gross, der Weg führt durch die Mitte (DD-161).
 
 ## 17.7 Economic Warfare
 
@@ -3949,4 +3953,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.06 | Mauern und Türme bis ans Ufer, höhere Mauern, Türme als Teil der Mauer (DD-158, §10.1, §17.6) |
 | 1.07 | Mauerruinen als Bresche, KI schiesst sich den Landeplatz frei, Holzunterbau unter Palisaden (DD-159, §17.6) |
 | 1.08 | Kai schliesst lückenlos an alle Gebäude am Ufer an (DD-160, §9.2) |
+| 1.09 | Tore stehen über Wegen, Bewohner gehen hindurch, Stadttor 3×2 (DD-161, §9.2, §17.6) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

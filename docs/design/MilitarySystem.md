@@ -81,7 +81,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 | `fortress` | Festung | 5×5 | 2500 Taler, 8 Holz, 25 Ziegel, 12 Werkzeug | 130 | 600 Aristokraten | 8 | 30 | 1400 |
 | `wall` | Mauer | 1×1 | 18 Taler, 2 Ziegel | 0 | 200 Siedler | – | – | 200 |
 | `gate` | Tor | 1×1 | 15 Taler, 3 Ziegel | 0 | 200 Siedler | – | – | 250 |
-| `city_gate` | Stadttor | 2×2 | 25 Taler, 4 Ziegel | 0 | 200 Siedler | – | – | 400 |
+| `city_gate` | Stadttor | 3×2 | 25 Taler, 4 Ziegel | 0 | 200 Siedler | – | – | 400 |
 | `palisade` | Palisade | 1×1 | 10 Taler, 2 Holz | 0 | 30 Siedler | – | – | 80 |
 | `wooden_gate` | Holztor | 1×1 | 12 Taler, 2 Holz | 0 | 30 Siedler | – | – | 80 |
 
@@ -91,6 +91,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - **Am Ufer:** Mauern, Tore, Palisaden und der Wachturm dürfen auch auf Strandkacheln stehen (`beachAllowed`, DD-158), Burgen nicht. Am Inselrand stehen sie auf einem gemauerten Sockel bis zum Meeresgrund, Palisade und Holztor auf Holzpfählen (DD-159). Eine Mauer am Ufer verhindert, dass dort Truppen landen; ein offenes Tor lässt eigene und verbündete Truppen von Bord.
 - **Rundum ummauerte Insel:** Schiffe, Kanoniere und andere Truppen schiessen eine Bresche: Die Ruine von Mauer, Tor und Palisade ist für alle begehbar ([LandNavigation.md](LandNavigation.md), Regel 3), auch Landungen sind dort möglich. Der Besitzer kann die Ruine abreissen und die Lücke neu zubauen (DD-159).
 - **Tore:** offen (Standard) für Besitzer, Verbündete und deren Marktwagen; für Feinde wie Mauer. `setGateOpen` schließt das Tor für alle, auch für den Besitzer.
+- **Tore über Wegen (DD-161):** Ein Tor darf auf eigenen Wegen stehen (Feldweg, Pflaster, Platz, Kai; keine Brücken, keine fremden Wege), und Wege dürfen durch eigene Tore gezogen, dort ersetzt und entfernt werden. Weg und Tor teilen sich das Feld, der Weg bleibt nach Abriss oder Zerstörung liegen. Karren, Träger und Arbeiter gehen durch offene Tore; ein geschlossenes Tor gehört zu keinem Wegenetz und sperrt auch sie. Beim Stadttor ist nur die mittlere Spalte der Durchgang (`Footprint.IsPassage`), die Seiten sind massiv und dürfen nicht auf Wegen stehen. Tore brauchen deshalb eine ungerade Breite, das prüft `ContentValidator`.
 - Alle Militärbauten haben `Defense` (Lebenspunkte), sind reparierbar (`repairBuilding`, Taler und Ziegel bzw. Holz für Palisaden) und werden zerstört zur Ruine (wie DD-069).
 
 ### Wachturm (DD-076, ersetzt die Platzierung aus DD-069)

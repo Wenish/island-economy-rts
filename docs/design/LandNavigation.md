@@ -31,6 +31,8 @@ Landeinheiten und der Marktwagen bewegen sich frei und weich über die Insel, st
 4. **Tore** (`BuildingDefinition.Gate = true`: `gate`, `city_gate`, `wooden_gate`):
    - offen (Standard): begehbar für den Besitzer, seine Verbündeten (Zustand `Alliance` oder gleiches Team) und den Marktwagen eines dieser Spieler; für alle anderen wie eine Mauer;
    - geschlossen (`setGateOpen false`): für alle gesperrt, auch für den Besitzer.
+   - Durchgang ist nur die mittlere Spalte entlang der Tiefe (`Footprint.IsPassage`). Beim Stadttor (3×2) sperren die beiden Seiten wie eine Mauer; Tore mit Breite 1 sind ganz begehbar (DD-161).
+   - Unter dem Durchgang darf ein eigener Weg liegen, sein Tempo gilt auch im Tor. Karren, Träger und Arbeiter nutzen dieselbe Regel über `GridIndex.BlocksWalker` (DD-161).
    - Die Abfrage lautet deshalb `IsPassable(tile, ownerId)`; ohne Tor ist das Ergebnis für alle Besitzer gleich.
 5. Mauern und Palisaden sperren für alle, auch für den Besitzer.
 6. Begehbarkeit hängt nicht vom Territorium ab. Einheiten dürfen fremdes Gebiet betreten (Krieg und Eroberung brauchen das); der Marktwagen bleibt nach DD-062 auf seiner Insel.

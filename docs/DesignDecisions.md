@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-161 – Tore stehen über Wegen, das Stadttor ist 3×2
+- Datum: 2026-12-31
+- Status: Gültig
+- Entscheidung: Mauern trennen das Strassennetz nicht mehr. Ein Tor steht über dem Weg, und die eigene Stadt läuft hindurch.
+  - **Tor auf Weg, Weg durch Tor:** Tor, Stadttor und Holztor lassen sich auf eigene Wege setzen (Feldweg, Pflaster, Platz, Kai), und Wege lassen sich durch eigene Tore ziehen. Der Weg bleibt unter dem Tor liegen, auch nach Abriss oder Zerstörung. Brücken und fremde Wege bleiben gesperrt.
+  - **Wer durchkommt:** eigene Karren, Träger und Arbeiter, eigene Einheiten und Marktwagen, dazu die Einheiten und Marktwagen von Verbündeten. Für alle anderen ist das Tor eine Mauer.
+  - **Geschlossenes Tor:** Es sperrt auch die eigenen Bewohner. Der Weg ist dort unterbrochen, bis das Tor wieder offen ist.
+  - **Stadttor 3×2:** 3 Felder breit und 2 tief statt 2×2, mit neuem Modell. Der Weg führt genau durch die Mitte, die beiden Seiten sind massiv. Kosten und Lebenspunkte bleiben.
+  - **Alte Spielstände:** Das Spiel lädt sie nicht mehr, wie nach jeder Änderung an den Spieldaten. Werkzeuge, die abweichende Spieldaten zulassen (Benchmark), machen aus jedem Stadttor mit 2×2 Feldern vier einzelne Tore, weil das neue Tor die Mauern daneben überlappen würde. Folge aus der Umsetzung, nicht eigens vom Nutzer festgelegt.
+  - **Bresche:** Auch Karren und Arbeiter gehen durch die Ruine von Mauer, Tor und Palisade (DD-159). Folge aus der Umsetzung, nicht eigens vom Nutzer festgelegt.
+- Betrifft: GDD §9.2, §17.6, [MilitarySystem.md](design/MilitarySystem.md), [LandNavigation.md](design/LandNavigation.md), `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Militärbauten“
+- Ersetzt: teilweise DD-071 (Stadttor 2×2) und DD-074 (alle Felder eines offenen Tors begehbar)
+
 ### DD-160 – Der Kai schliesst an alle Gebäude am Ufer an
 - Datum: 2026-12-31
 - Status: Gültig
@@ -867,7 +880,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-074 – Freie Landnavigation mit Einheitenradius, auch für den Marktwagen
 - Datum: 2026-12-21
-- Status: Gültig
+- Status: Gültig (Ruinen: DD-159, Durchgang breiter Tore: DD-161)
 - Entscheidung: Landeinheiten und der Marktwagen bewegen sich auf kontinuierlichen Positionen statt Feld für Feld. Gesucht wird mit 8-Nachbar-A* auf dem Kachelraster ohne Ecken-Abschneiden, danach werden die Wegpunkte mit String-Pulling und Radius geglättet, sodass schräge Wege gerade Linien ohne Treppen sind. Jede Einheit hat einen Radius (DD-071), Gruppen laufen in Formation mit dem Tempo der langsamsten Einheit, Separation über die Summe der Radien. Gebäude, Fels, Flüsse ohne Brücke, Wasser, Mauern und geschlossene Tore sperren; offene Tore nur für Besitzer und Verbündete. Wege nutzen ihr Tempo (DD-058), Wald bremst Einheiten auf 75 %. Der Marktwagen (Radius 0,4) nutzt dieselbe Navigation auf seiner Insel und dreht weich. Im Client sitzen Einheiten, Wagen, Auswahlringe, Zielmarker und Formationsvorschau auf der Geländehöhe, und Klicks treffen die echte Geländeoberfläche. Regeln in [LandNavigation.md](design/LandNavigation.md).
 - Begründung: Nutzerentscheidung (freie Bewegung mit Radius, Inselhöhe für Marker, Ringe und Picking, Marktwagen auf derselben Navigation). Steuerung nach dem Vorbild Age of Empires II (GDD §18.1).
 - Betrifft: GDD §18.5, §28.10, [LandNavigation.md](design/LandNavigation.md), Feature-Matrix §8, Neu im Rework
@@ -891,7 +904,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-071 – Landmilitär im vollen Umfang mit Konterkreis
 - Datum: 2026-12-21
-- Status: Gültig
+- Status: Gültig (Stadttor 2×2 ersetzt durch DD-161)
 - Entscheidung: Landmilitär wie in Anno 1602 mit vier Einheiten, Werte in `units.json` (Startwerte):
   - Infanterie (`infantry`): 100 HP, 10 Schaden, 1 s, Reichweite 1,2, Tempo 1,6, Radius 0,3, 3 Schwerter + 40 Taler, Unterhalt 5, ab 200 Siedlern.
   - Kavallerie (`cavalry`): 90 HP, 12 Schaden, 1 s, Reichweite 1,2, Tempo 2,6, Radius 0,4, 3 Schwerter + 80 Taler, Unterhalt 8, ab 200 Siedlern, ×2,0 gegen Kanoniere, 2 Schiffsplätze.

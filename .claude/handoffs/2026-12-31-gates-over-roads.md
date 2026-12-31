@@ -1,8 +1,8 @@
 # Gates over roads, city gate 3×2 (DD-161)
 
-Status: active
+Status: done
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: WP-3
+Next step: none
 
 ## Goal
 
@@ -11,12 +11,12 @@ pass them like own and allied units already do. The city gate becomes 3 wide × 
 
 ## Acceptance criteria
 
-- [ ] Every gate can be placed on an own road (dirt, paved, plaza, quay); the road stays below it, also after the gate is gone
-- [ ] Carts, carriers, foresters, hunters and masons go through open own gates; a closed gate cuts the road for them
-- [ ] Own and allied units pass, enemies do not
-- [ ] City gate 3×2: only the middle column is a passage, new model joins walls on every side
-- [ ] Format 22 saves with a 2×2 city gate still load (four 1×1 gates)
-- [ ] Tests green, client builds, smoke test green, pictures checked
+- [x] Every gate can be placed on an own road (dirt, paved, plaza, quay); the road stays below it, also after the gate is gone
+- [x] Carts, carriers, foresters, hunters and masons go through open own gates; a closed gate cuts the road for them
+- [x] Own and allied units pass, enemies do not
+- [x] City gate 3×2: only the middle column is a passage, new model joins walls on every side
+- [x] Format 22 saves with a 2×2 city gate migrate to four 1×1 gates (only with a content mismatch allowed; the game rejects old saves by content hash)
+- [x] Tests green, client builds, smoke test green, pictures checked
 
 ## Constraints
 
@@ -39,10 +39,12 @@ Agent: inline · Check: `GateRoadTests`
 Agent: inline · Check: `GateRoadTests` (migration)
 Result: 1930 tests green, client builds.
 
-### WP-3 Client: model, build tool, doorstep, shore, art lab [ ]
+### WP-3 Client: model, build tool, doorstep, shore, art lab [x]
 Agent: inline · Check: smoke test, scenario tests, pictures
+Result: 1930 tests, client build, smoke test, chains and military scenario green. Pictures: sheet, walls, harbour, and carts driving
+through all three gates in the running chains scenario. Network smoke green. Not run: benchmark, playing by hand; hunters share the walking rule but have no gate test of their own.
 
-### WP-4 Docs: DD-161, GDD, specs, feature matrix [ ]
+### WP-4 Docs: DD-161, GDD, specs, feature matrix [x]
 Agent: inline
 
 ## Decisions
