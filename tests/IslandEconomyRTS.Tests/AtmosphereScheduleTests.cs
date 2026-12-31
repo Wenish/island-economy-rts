@@ -83,7 +83,7 @@ public class AtmosphereScheduleTests
         {
             var count = (int)(6 * Day / step);
             var rough = Enumerable.Range(0, count).Select(i => (Night: AtmosphereSchedule.IsNight(AtmosphereSchedule.HourAt(i * step)),
-                Storm: AtmosphereSchedule.WeatherAt(seed, i * step).Kind == Weather.Storm)).ToArray();
+                Storm: AtmosphereSchedule.WeatherAt(seed, i * step).Kind == Weather.Storm, Rain: AtmosphereSchedule.WeatherAt(seed, i * step).Kind == Weather.Rain)).ToArray();
             foreach (var length in new[] { 1, 27, 110 })
             for (var i = 0; i + length < count; i += 3)
             {
@@ -93,6 +93,7 @@ public class AtmosphereScheduleTests
                 var around = rough[Math.Max(0, i - 1)..Math.Min(count, i + length + 2)];
                 Check(AtmosphereSchedule.NightWithin(from, to), inside.Any(r => r.Night), around.Any(r => r.Night), "night");
                 Check(AtmosphereSchedule.StormWithin(seed, from, to), inside.Any(r => r.Storm), around.Any(r => r.Storm), "storm");
+                Check(AtmosphereSchedule.RainWithin(seed, from, to), inside.Any(r => r.Rain), around.Any(r => r.Rain), "rain");
 
                 void Check(bool within, bool least, bool most, string what) =>
                     Assert.True((within || !least) && (!within || most), $"seed {seed}: {what} between {from:0.00} and {to:0.00}");

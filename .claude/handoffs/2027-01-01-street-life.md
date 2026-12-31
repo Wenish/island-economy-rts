@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2027-01-01 · Updated: 2027-01-01
-Next step: WP-2, schedule as a pure function with tests
+Next step: WP-3 to WP-5, look at `--art-lab=residents` and tune models and poses
 
 ## Goal
 
@@ -38,7 +38,7 @@ same without any network traffic, and it hardly costs anything late in the game.
 
 ### WP-1 Decision, docs, bench before the change [x]
 
-### WP-2 Schedule `World/Residents/StreetLife.cs` and `StreetLifeTests` [ ]
+### WP-2 Schedule `World/Residents/StreetLife.cs` and `StreetLifeTests` [x]
 
 ### WP-3 People of the 5 tiers: models, poses, renderer, `--art-lab=residents` [ ]
 

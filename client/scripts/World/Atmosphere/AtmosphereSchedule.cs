@@ -73,12 +73,17 @@ public static class AtmosphereSchedule
     }
 
     /// <summary>Whether a storm blows at any moment between two times, however weak it still is.</summary>
-    public static bool StormWithin(ulong seed, double from, double to)
+    public static bool StormWithin(ulong seed, double from, double to) => Within(Weather.Storm, seed, from, to);
+
+    /// <summary>The same for rain without a storm.</summary>
+    public static bool RainWithin(ulong seed, double from, double to) => Within(Weather.Rain, seed, from, to);
+
+    private static bool Within(Weather kind, ulong seed, double from, double to)
     {
         var last = (long)Math.Floor((to + StartMinute) / DayMinutes);
         for (var d = Math.Max(0, (long)Math.Floor((from + StartMinute) / DayMinutes) - 1); d <= last; d++)
             foreach (var spell in SpellsOf(seed, d))
-                if (spell.Kind == Weather.Storm && spell.From < to && spell.To > from) return true;
+                if (spell.Kind == kind && spell.From < to && spell.To > from) return true;
         return false;
     }
 
