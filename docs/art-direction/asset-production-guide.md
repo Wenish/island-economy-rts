@@ -322,9 +322,19 @@ Grazing animals (DD-091), view with `--art-lab=herds`:
 - A shorn sheep is a thin body of its own under the fleece. The fleece shrinks into it and grows out of it again (`Animal.Wool`). The
   shepherd (`HerdShepherd.cs`) is a `WorkerFigure`.
 
+Game of the woods (DD-163), view with `--art-lab=wildlife`, all hunters at the same moment with `--art-lab=wildlife:<seconds>`:
+
+- `WildlifeRenderer` places the groups and knows the people and hunters, `WildGroup` decides what a group does, `WildGround` says where
+  it can walk, hide and is left alone. `AnimalBatch` draws game and pasture animals alike.
+- Species, coat and size follow from the map tile of a group, so every client sees the same animals. Where they walk is random.
+- Game belongs to the edge of a wood. Below the crowns nobody sees it, so it also comes and goes there.
+- Deer are red-brown with a white rump, boar dark with a bristly back. Antlers are larger than real, they are what makes the buck.
+- `Animal.Gallop`, `Alert` and `Fallen` are the poses only game has. At a gallop front and back legs swing in pairs.
+- Every `WorkerFigure` that should scare game needs `Wild`. Hunters do not scare it, only their shot does.
+
 ## Cost
 
-Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, sheep 600, cow 850.
+Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, sheep 600, cow 850, deer and boar 600.
 The lab prints the triangles of each building.
 Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
 material per building.

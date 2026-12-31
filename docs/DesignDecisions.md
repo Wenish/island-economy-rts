@@ -28,7 +28,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
   - **Menge:** etwa eine Gruppe pro 150 Waldfelder, kleine Wälder oft ganz ohne.
   - **Scheu:** Kommen Menschen näher, flieht die Gruppe in den Wald und kommt später wieder heraus.
   - **Jäger:** Ist ein Tier in der Nähe, erlegt er es sichtbar. Später zieht ein neues zu. Ohne Wild schiesst er wie bisher in den Wald. Der Ertrag der Jagdhütte hängt weiter nur vom Wald ab.
-  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** 2 bis 4 Tiere pro Gruppe, etwa 70 % Rehe. Nur in Wäldern ab 40 Feldern und 8 Felder von Gebäuden und Wegen entfernt, am Waldrand und auf Lichtungen. Flucht ab 4 Feldern, Rückkehr nach 40 bis 90 s. Höchstens ein Abschuss pro Gruppe in 3 Minuten, nie Jungtiere und nie die letzten zwei erwachsenen Tiere.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** 2 bis 4 Tiere pro Gruppe, etwa 70 % Rehe. Nur in Wäldern ab 40 Feldern und 6 Felder von Gebäuden und Wegen entfernt, am Waldrand und auf Lichtungen, im Waldinneren nur, wenn kein Rand ruhig ist. Gruppen in der Nähe einer Jagdhütte leben bevorzugt in deren Revier, sonst träfe der Jäger fast nie auf Wild. Mitten in dichten Städten gibt es kein Wild. Flucht ab 4 Feldern, Rückkehr nach 40 bis 90 s. Höchstens ein Abschuss pro Gruppe in 3 Minuten, nie Jungtiere und nie die letzten zwei erwachsenen Tiere.
   - **Aussehen:** Art, Fell und Grösse folgen aus der Karte und sind bei allen Spielern gleich (wie DD-162). Wohin die Tiere laufen, bleibt auf jedem Rechner eigen.
 - Betrifft: GDD §25.4, `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Wild“ und „Jäger“
 - Ergänzt: DD-105, DD-124
