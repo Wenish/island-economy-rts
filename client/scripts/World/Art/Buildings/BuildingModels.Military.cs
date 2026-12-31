@@ -139,7 +139,7 @@ public static partial class BuildingModels
     private static void Watchtower(BuildingKit b)
     {
         const float r = 0.56f, high = 2.12f, h = high - WallTop;
-        Rampart(b, 2);
+        Rampart(b, 2, 2);
         for (var i = 0; i < 4; i++)
         {
             var front = i == 0;
@@ -348,22 +348,23 @@ public static partial class BuildingModels
 
     // ---------------------------------------------------------------- walls and gates
 
-    /// <summary>Solid masonry over a square of tiles: dark foot, buttresses, a light course below the walk and merlons in the corners
-    /// of every tile along the edge. Walls and the tower's bastion share it, so their feet, courses, walks and merlons meet.</summary>
-    private static void Rampart(BuildingKit b, int tiles)
+    /// <summary>Solid masonry over a rectangle of tiles: dark foot, buttresses, a light course below the walk and merlons in the corners
+    /// of every tile along the edge. Walls, the tower's bastion and the flanks of the city gate share it, so their feet, courses, walks and
+    /// merlons meet.</summary>
+    private static void Rampart(BuildingKit b, int tilesX, int tilesZ)
     {
         const float foot = 0.14f, course = 0.055f;
-        float size = tiles, half = tiles / 2f;
-        b.M.Box(new Vector3(0, -BuildingKit.Sink, 0), new Vector3(size, foot + BuildingKit.Sink, size), S.StoneDark, S.Stone);
-        b.M.Box(new Vector3(0, foot, 0), new Vector3(size - 0.07f, WallTop - foot - course, size - 0.07f), S.Stone);
-        b.M.Box(new Vector3(0, WallTop - course, 0), new Vector3(size, course, size), S.StoneLight.On(Surface.Plain), S.Cobble);
-        for (var tz = 0; tz < tiles; tz++)
-        for (var tx = 0; tx < tiles; tx++)
+        float halfX = tilesX / 2f, halfZ = tilesZ / 2f;
+        b.M.Box(new Vector3(0, -BuildingKit.Sink, 0), new Vector3(tilesX, foot + BuildingKit.Sink, tilesZ), S.StoneDark, S.Stone);
+        b.M.Box(new Vector3(0, foot, 0), new Vector3(tilesX - 0.07f, WallTop - foot - course, tilesZ - 0.07f), S.Stone);
+        b.M.Box(new Vector3(0, WallTop - course, 0), new Vector3(tilesX, course, tilesZ), S.StoneLight.On(Surface.Plain), S.Cobble);
+        for (var tz = 0; tz < tilesZ; tz++)
+        for (var tx = 0; tx < tilesX; tx++)
             foreach (var sx in new[] { -1f, 1f })
             foreach (var sz in new[] { -1f, 1f })
             {
-                float x = tx + 0.5f - half + sx * WallPierAt, z = tz + 0.5f - half + sz * WallPierAt;
-                if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) < half - WallPier) continue; // inside a bastion
+                float x = tx + 0.5f - halfX + sx * WallPierAt, z = tz + 0.5f - halfZ + sz * WallPierAt;
+                if (Mathf.Abs(x) < halfX - WallPier && Mathf.Abs(z) < halfZ - WallPier) continue; // inside a bastion
                 b.M.Box(new Vector3(x, foot, z), new Vector3(WallPier, WallTop - foot - course, WallPier), S.Stone.Darkened(0.03f));
                 WallMerlon(b, x, z);
             }
@@ -379,7 +380,7 @@ public static partial class BuildingModels
     /// wide merlon and the walk on top stays open in every direction.</summary>
     private static void Wall(BuildingKit b)
     {
-        Rampart(b, 1);
+        Rampart(b, 1, 1);
         for (var i = 0; i < 4; i++) b.At(new Vector3(0, 0, 0), i * Mathf.Pi / 2f, () => b.At(new Vector3(0, 0, 0.468f), 0, () => b.Loophole(0, 0.44f, 0.24f)));
         // Small differences along a run: pennant, shot, moss, a bucket.
         switch (b.Variant)
@@ -485,36 +486,51 @@ public static partial class BuildingModels
         b.Flag(new Vector3(0, h + 0.64f, 0), 0.46f, 0.34f);
     }
 
-    /// <summary>Wide gate for a street. The passage runs along Z; both flanks are solid over two tiles, so a wall can join either.</summary>
+    /// <summary>Opening of the city gate, height of its imposts and half the depth of its gatehouse. The leaves hang in the same arch.</summary>
+    private const float CityOpen = 0.80f, CitySpring = 0.65f, CityHalf = 0.74f;
+
+    /// <summary>DD-161 town gate, 3 x 2: the road runs along Z exactly through the middle tile. Both flanks are pieces of the wall two tiles
+    /// deep, so a wall joins them on every outer side; the gatehouse stands between them with two towers beside the arch.</summary>
     private static void CityGate(BuildingKit b)
     {
-        const float h = 1.56f, open = 0.86f, flank = 0.52f;
+        const float h = 1.52f, body = 1.24f;
+        foreach (var s in new[] { -1f, 1f }) b.At(new Vector3(s, 0, 0), 0, () => Rampart(b, 1, 2));
+
+        // Gatehouse over the road, deep enough for a vault.
+        b.ArchBay(Vector3.Zero, body, h, CityHalf * 2f, CityOpen, CitySpring, S.Stone, 8, 0.06f);
+        foreach (var s in new[] { -1f, 1f })
+            b.M.Box(new Vector3(s * 0.47f, -BuildingKit.Sink, 0), new Vector3(0.13f, 0.14f + BuildingKit.Sink, CityHalf * 2f + 0.05f), S.StoneDark, S.Stone);
+        foreach (var z in new[] { CityHalf - 0.10f, 0.10f - CityHalf }) b.At(new Vector3(0, 0, z), 0, () => b.Portcullis(CityOpen, 1.02f, 0.80f));
+        b.M.Box(new Vector3(0, h - 0.05f, 0), new Vector3(body + 0.09f, 0.075f, CityHalf * 2f + 0.09f), S.StoneLight.On(Surface.Plain), S.Cobble);
+
+        // Guard room with a steep slate roof, reached from the walk on both sides.
+        var hall = new Vector3(0, h + 0.025f, 0);
+        const float hallX = 1.16f, hallZ = 1.24f, hallH = 0.42f;
+        b.M.Box(hall, new Vector3(hallX, hallH, hallZ), S.Timbered);
+        b.GableRoof(hall + new Vector3(0, hallH, 0), hallX, hallZ, 0.66f, S.RoofSlate, S.Timbered);
+        foreach (var side in new[] { Side.Front, Side.Back }) b.On(hall, hallX, hallZ, side, () => b.Windows(3, 0.98f, 0.12f, 0.15f, 0.20f));
+        foreach (var side in new[] { Side.Left, Side.Right })
+        {
+            b.On(new Vector3(0, WallTop, 0), body, CityHalf * 2f, side, () => { b.Door(0, 0.19f, 0.34f, S.Wood, 0.01f, false); b.Loophole(0.42f, 0.12f, 0.20f); b.Loophole(-0.42f, 0.12f, 0.20f); });
+            b.On(hall, hallX, hallZ, side, () => b.Window(0, 0.14f, 0.15f, 0.20f));
+        }
+
+        // Towers beside the road towards the field, buttresses with banners towards the town.
         foreach (var s in new[] { -1f, 1f })
         {
-            var x = s * (1f - flank / 2f);
-            b.M.Box(new Vector3(x, -BuildingKit.Sink, 0), new Vector3(flank, 0.14f + BuildingKit.Sink, 2f), S.StoneDark, S.Stone);
-            b.M.Box(new Vector3(x, 0.14f, 0), new Vector3(flank, WallTop - 0.14f, 1.94f), S.Stone, S.Cobble);
-            b.M.Box(new Vector3(x, WallTop - 0.05f, 0), new Vector3(flank, 0.05f, 1.98f), S.StoneLight.On(Surface.Plain), S.Cobble);
-            // The merlons of a wall that joins the flank, on either of its two tiles.
-            foreach (var z in new[] { -1f + WallPier / 2f, -WallPier / 2f, WallPier / 2f, 1f - WallPier / 2f }) WallMerlon(b, s * (1f - WallPier / 2f), z);
+            var tower = new Vector3(s * 0.83f, 0, 0.60f);
+            b.RoundTower(tower, 0.29f, 2.02f, 0.62f, null, 12, 7);
+            b.At(tower + new Vector3(0, 0, 0.29f), 0, () => { b.Banner(0, 1.74f, 0.18f, 0.58f); b.Loophole(0, 0.46f, 0.24f); });
+            b.At(tower + new Vector3(s * 0.29f, 0, 0), s * Mathf.Pi / 2f, () => b.Loophole(0, 1.40f, 0.20f));
+            b.At(new Vector3(s * 0.60f, 0, -CityHalf), Mathf.Pi, () => b.Banner(0, 1.44f, 0.16f, 0.46f));
+            b.At(new Vector3(s, 0, -0.968f), Mathf.Pi, () => b.Loophole(0, 0.44f, 0.24f));
+            b.At(new Vector3(s * 1.468f, 0, -0.5f), s * Mathf.Pi / 2f, () => b.Loophole(0, 0.44f, 0.24f));
+            b.At(new Vector3(s * 1.468f, 0, 0.5f), s * Mathf.Pi / 2f, () => b.Loophole(0, 0.44f, 0.24f));
         }
-        // Gate hall between two towers.
-        b.ArchBay(new Vector3(0, 0, 0), 1.30f, h, 1.16f, open, 0.62f, S.Stone, 8);
-        foreach (var z in new[] { 0.52f, -0.52f }) b.At(new Vector3(0, 0, z), 0, () => b.Portcullis(open, 1.04f, 0.72f));
-        b.M.Box(new Vector3(0, h - 0.02f, 0), new Vector3(1.24f, 0.06f, 1.24f), S.StoneLight.On(Surface.Plain));
-        var hall = new Vector3(0, h + 0.04f, 0);
-        b.M.Box(hall, new Vector3(1.20f, 0.36f, 1.06f), S.Timbered);
-        b.GableRoof(hall + new Vector3(0, 0.36f, 0), 1.20f, 1.06f, 0.60f, S.RoofSlate, S.Timbered);
-        foreach (var side in new[] { Side.Front, Side.Back }) b.On(hall, 1.20f, 1.06f, side, () => b.Windows(2, 0.62f, 0.09f, 0.16f, 0.19f));
-        foreach (var s in new[] { -1f, 1f })
-        {
-            var at = new Vector3(s * 0.66f, 0, 0.38f);
-            b.RoundTower(at, 0.27f, 1.92f, 0.54f, null, 12, 7);
-            b.At(at + new Vector3(0, 0, 0.27f), 0, () => { b.Banner(0, 1.66f, 0.17f, 0.56f); b.Loophole(0, 0.44f, 0.24f); });
-            b.At(at + new Vector3(s * 0.27f, 0, 0), s * Mathf.Pi / 2f, () => b.Loophole(0, 1.34f, 0.20f));
-            b.At(new Vector3(s * 0.55f, 0, -0.58f), Mathf.Pi, () => b.Banner(0, 1.46f, 0.15f, 0.44f));
-        }
-        b.Flag(new Vector3(0, h + 0.94f, 0), 0.50f, 0.40f);
+        b.CannonBalls(1.08f, -0.42f, 0.8f, WallTop);
+        b.Barrel(-1.10f, -0.50f, 0.85f, WallTop);
+        b.Barrel(-1.00f, -0.32f, 0.75f, WallTop);
+        b.Flag(new Vector3(0, h + hallH + 0.64f, 0), 0.54f, 0.42f);
     }
 
     /// <summary>Timber rampart that fills its tile: tall stakes at the corners, short ones between them, planks on top.</summary>
@@ -600,7 +616,7 @@ public static partial class BuildingModels
                 for (var i = 0; i < 4; i++) b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => Leaves(b, 0.44f, 0.72f, 0.425f, 0.483f, 0.60f));
                 break;
             case "building_city_gate":
-                for (var i = 0; i < 2; i++) b.At(Vector3.Zero, i * Mathf.Pi, () => Leaves(b, 0.86f, 1.05f, 0.53f, 0.605f, 0.94f));
+                for (var i = 0; i < 2; i++) b.At(Vector3.Zero, i * Mathf.Pi, () => Leaves(b, CityOpen, 1.05f, CityHalf - 0.04f, CityHalf + 0.035f, 0.92f));
                 break;
             default:
                 return ClosedGates[visualId] = null;

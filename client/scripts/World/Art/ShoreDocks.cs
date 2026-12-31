@@ -76,6 +76,8 @@ public static class ShoreDocks
         foreach (var p in tiles)
         {
             if (!sim.Map.InBounds(p) || !TerrainInfo.IsLand(sim.Map.GetTerrain(p.X, p.Y))) continue;
+            // DD-161: below a gate on a quay road the quay itself is the foundation.
+            if (sim.State.Roads.TryGetValue(sim.Map.Index(p), out var road) && road.Kind == RoadKind.Quay) continue;
             var shore = AtShore(sim.Map, p);
             var open = 0;
             for (var s = 0; s < Sides.Length; s++)

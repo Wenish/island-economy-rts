@@ -59,6 +59,8 @@ public sealed partial class BuildTool : Node3D
 
     private TilePos? _hover;
     private TilePos? _facedRock;
+    /// <summary>Tile on which the player turned a gate with R: it keeps this side there (DD-161).</summary>
+    private TilePos? _turnedGate;
     private bool _dragging;
     private TilePos _dragStart;
     private int _demolishBuildingId;
@@ -195,6 +197,7 @@ public sealed partial class BuildTool : Node3D
     private void SetMode(ToolMode mode, string? buildingId)
     {
         _facedRock = null;
+        _turnedGate = null;
         Mode = mode;
         BuildingId = buildingId;
         PlantCrop = null;
@@ -260,6 +263,7 @@ public sealed partial class BuildTool : Node3D
             }
             if (ShoreDocks.SeaFront(Sim.Map, def, OriginFor(shore), BuildRotation) > 0) return;
         }
+        _turnedGate = _hover;
         BuildRotation = Footprint.NormalizeRotation(BuildRotation + dir);
         _dirty = true;
     }
@@ -514,6 +518,7 @@ public sealed partial class BuildTool : Node3D
                     _origins.Add(origin);
                 }
                 PlacementCheck.CheckBuildings(Sim, Player, def.Id, _origins, BuildRotation, _check);
+                if (_turnedGate != hover) TurnGateToRoad(def, hover);
                 break;
             }
             case ToolMode.FoundSettlement:
@@ -554,6 +559,26 @@ public sealed partial class BuildTool : Node3D
                 else _path.Add(hover);
                 PlacementCheck.CheckRemoveRoads(Sim, Player, _path, _check);
                 break;
+        }
+    }
+
+    /// <summary>DD-161: a wide gate lies across the road below the cursor: turn it by a quarter when that lets the road through.</summary>
+    private void TurnGateToRoad(BuildingDefinition def, TilePos hover)
+    {
+        if (!def.Gate || def.Footprint.Width == def.Footprint.Height || !AcrossRoad()) return;
+        var before = BuildRotation;
+        BuildRotation = Footprint.NormalizeRotation(before + 1);
+        Check();
+        if (!AcrossRoad()) return;
+        BuildRotation = before;
+        Check();
+
+        bool AcrossRoad() => _check.Tiles.Any(t => t.Status == PlacementTileStatus.OccupiedByRoad);
+        void Check()
+        {
+            _origins.Clear();
+            _origins.Add(OriginFor(hover));
+            PlacementCheck.CheckBuildings(Sim, Player, def.Id, _origins, BuildRotation, _check);
         }
     }
 

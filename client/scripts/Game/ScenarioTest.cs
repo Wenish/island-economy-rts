@@ -244,7 +244,7 @@ public sealed partial class ScenarioTest : Node
     private void CheckOutdoors(Vector3 at, string who)
     {
         var tile = new TilePos(Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Z));
-        if (Sim.Grid.BuildingAt(tile) != 0) throw new InvalidOperationException($"{who} is drawn inside a building at {at}");
+        if (Sim.Grid.IsSolid(tile)) throw new InvalidOperationException($"{who} is drawn inside a building at {at}");
     }
 
     private void CountPathDiagonals(List<TilePos> path, BuildingState b)

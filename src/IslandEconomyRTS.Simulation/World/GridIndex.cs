@@ -107,13 +107,23 @@ public sealed class GridIndex
     /// <summary>DD-161: a closed gate cuts the road below it: the tile belongs to no network until the gate opens or falls.</summary>
     public bool IsClosedGate(int index) => PassageGate(index) is { GateClosed: true, IsRuin: false };
 
+    /// <summary>DD-159: ruin of a wall piece, passable for everyone.</summary>
+    public bool IsBreach(int index)
+    {
+        var id = _buildingAt[index];
+        return id != 0 && State.Buildings.TryGetValue(id, out var b) && b.IsRuin && _sim.Content.FindBuilding(b.DefId) is { RuinPassable: true };
+    }
+
+    /// <summary>The tile holds solid parts of a building, whoever walks there: no gate passage (open or closed) and no breach.</summary>
+    public bool IsSolid(TilePos p) => BuildingAt(p) != 0 && PassageGate(_map.Index(p)) is null && !IsBreach(_map.Index(p));
+
     /// <summary>DD-161: a building stands in the way of a worker of <paramref name="ownerId"/>. Open gates of the owner or an ally and
     /// breaches (DD-159) do not.</summary>
     public bool BlocksWalker(TilePos p, int ownerId)
     {
         var id = BuildingAt(p);
         if (id == 0) return false;
-        if (State.Buildings.TryGetValue(id, out var b) && b.IsRuin && _sim.Content.FindBuilding(b.DefId) is { RuinPassable: true }) return false;
+        if (IsBreach(_map.Index(p))) return false;
         return PassageGate(_map.Index(p)) is not { IsRuin: false } gate || !LandNavigation.IsGateOpenFor(_sim, gate, ownerId);
     }
 

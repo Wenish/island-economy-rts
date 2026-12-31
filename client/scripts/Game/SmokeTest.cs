@@ -726,6 +726,7 @@ public sealed partial class SmokeTest : Node
                         throw new InvalidOperationException(gap);
                     }
                 }
+                CheckGateTurns();
                 Next($"{Sim.State.Roads.Count} road tiles" + (_bridgeTile is { } b2 ? $", bridge at {b2}" : ""));
                 break;
             case 4: // residence rectangle drag
@@ -1602,6 +1603,34 @@ public sealed partial class SmokeTest : Node
         Tool.ForcedHover = to;
         Tool.Release();
         Tool.ForcedHover = null;
+    }
+
+    /// <summary>DD-161: held over a straight road, the city gate turns by itself so that the road runs through its middle.</summary>
+    private void CheckGateTurns()
+    {
+        bool Road(TilePos t, int dx, int dy) => Sim.Grid.HasRoad(t.Offset(dx, dy));
+        var roads = Sim.State.Roads.Values.Where(r => r.OwnerId == Player && RoadTypes.IsLand(r.Kind)).Select(r => r.Tile).ToList();
+        var alongX = roads.Where(t => Road(t, 1, 0) && Road(t, -1, 0) && !Road(t, 0, 1) && !Road(t, 0, -1)).Take(1);
+        var alongY = roads.Where(t => Road(t, 0, 1) && Road(t, 0, -1) && !Road(t, 1, 0) && !Road(t, -1, 0) && !Road(t, 1, 1) && !Road(t, -1, 1)).Take(1);
+        var held = 0;
+        foreach (var (tile, odd) in alongX.Select(t => (t, 1)).Concat(alongY.Select(t => (t, 0))))
+            for (var turn = 0; turn < 2; turn++)
+            {
+                Tool.SelectBuilding("city_gate");
+                Tool.ForcedHover = tile.Offset(9, 9);
+                Tool._Process(0);
+                while (Tool.BuildRotation % 2 != turn) Tool.RotateBy(1);
+                Tool.ForcedHover = tile;
+                Tool._Process(0);
+                if (Tool.BuildRotation % 2 != odd) throw new InvalidOperationException($"city gate stands across the road at {tile} (rotation {Tool.BuildRotation}, before {turn})");
+                Tool.RotateBy(1);
+                Tool._Process(0);
+                if (Tool.BuildRotation % 2 == odd) throw new InvalidOperationException("R does not turn the city gate over a road");
+                held++;
+            }
+        Tool.Cancel();
+        Tool.ForcedHover = null;
+        if (held == 0) throw new InvalidOperationException("no straight road for the city gate");
     }
 
     private int CountResidences() => Sim.State.Buildings.Values.Count(b => b.OwnerId == Player && b.DefId == "pioneer_residence");

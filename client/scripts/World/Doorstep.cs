@@ -29,11 +29,8 @@ internal static class Doorstep
         if (fz < 0.5f ? Solid(tx, tz - 1) : Solid(tx, tz + 1)) distance = Mathf.Min(distance, Mathf.Min(fz, 1f - fz));
         return distance;
 
-        bool Solid(int ax, int az)
-        {
-            var tile = new TilePos(ax, az);
-            return grid.BuildingAt(tile) != 0 && !grid.HasRoad(tile);
-        }
+        // DD-161: people walk through gates and breaches in full size.
+        bool Solid(int ax, int az) => grid.IsSolid(new TilePos(ax, az));
     }
 
     /// <summary>How much of a figure is there at this distance from the wall: 0 gone, 1 complete.</summary>

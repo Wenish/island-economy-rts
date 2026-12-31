@@ -297,12 +297,14 @@ public static partial class ArtLab
         {
             ("trading_post", 13, 31, 0), ("fishermans_hut", 24, 33, 0),
             // On the shore: tower in the middle of the run, at its ends, gates between them.
-            ("watchtower", 18, 32, 0), ("city_gate", 21, 32, 0), ("watchtower", 32, 15, 0), ("gate", 33, 19, 0), ("watchtower", 32, 22, 0),
+            ("watchtower", 18, 32, 0), ("city_gate", 20, 32, 0), ("watchtower", 32, 15, 0), ("gate", 33, 19, 0), ("watchtower", 32, 22, 0),
             ("watchtower", 6, 15, 0), ("wooden_gate", 6, 22, 0), ("watchtower", 15, 6, 0), ("city_gate", 20, 6, 0),
             // Inland: tower at a corner, in a run and at a junction.
             ("watchtower", 11, 13, 0), ("watchtower", 17, 12, 0), ("gate", 21, 13, 0), ("watchtower", 24, 13, 0),
             ("settler_residence", 13, 9, 0), ("citizen_residence", 16, 9, 0), ("merchant_residence", 19, 9, 0), ("pioneer_residence", 22, 9, 0),
             ("settler_residence", 13, 15, 0), ("citizen_residence", 16, 15, 0), ("aristocrat_residence", 19, 15, 0), ("castle", 26, 15, 0),
+            // DD-161: across a road that runs along the other axis.
+            ("city_gate", 9, 21, 1), ("wall", 9, 20, 0), ("wall", 10, 24, 0), ("gate", 25, 19, 0),
             ("settler_residence", 19, 29, 0), ("citizen_residence", 22, 29, 0), ("settler_residence", 29, 15, 1), ("merchant_residence", 29, 11, 1),
         }) Put(sim, player, id, x, y, r);
         for (var i = 6; i <= 33; i++)
@@ -315,8 +317,27 @@ public static partial class ArtLab
             if (i is >= 14 and <= 19) Piece("wall", 11, i);
             if (i is >= 24 and <= 28) Piece("wall", 26, i); // bank of the river
         }
+        // DD-161: roads of every kind through the gates, from shore to shore.
+        for (var i = 6; i <= 33; i++)
+        {
+            Road(21, i, i < 14 ? RoadKind.Paved : i < 24 ? RoadKind.Road : RoadKind.Plaza1);
+            Road(i, 22, i < 12 ? RoadKind.Road : RoadKind.Paved);
+            if (i > 21) Road(i, 19, i < 29 ? RoadKind.Plaza2 : RoadKind.Road);
+        }
+        foreach (var b in sim.State.Buildings.Values)
+            if (b.DefId == "gate" && b.Origin.X == 25) b.GateClosed = true;
         var ship = sim.State.Ships.Values.First();
         (ship.X, ship.Y, ship.Rotation) = (14.5, 36.5, 0.2);
+
+        void Road(int x, int y, RoadKind kind)
+        {
+            var over = sim.State.Buildings.Values.FirstOrDefault(b => Covers(sim, b, x, y));
+            if (over is not null && !(sim.Content.GetBuilding(over.DefId) is { Gate: true } def
+                && Footprint.IsPassage(over.Origin, def.Footprint.Width, def.Footprint.Height, over.Rotation, new TilePos(x, y)))) return;
+            var terrain = sim.Map.GetTerrain(x, y);
+            if (!TerrainInfo.IsBuildable(terrain) && !TerrainInfo.IsRiver(terrain)) return;
+            sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = terrain == TerrainType.Beach ? RoadKind.Quay : RoadTypes.KindOn(terrain, kind) };
+        }
 
         void Piece(string id, int x, int y)
         {
@@ -343,7 +364,7 @@ public static partial class ArtLab
             Put(sim, player, y == 15 ? "gate" : y == 24 ? "wooden_gate" : id, 11, y, 0).IsRuin = y is 15 or 17 or 18 or 22 or 24;
         }
         Put(sim, player, "city_gate", 14, 14, 0).IsRuin = true;
-        Put(sim, player, "city_gate", 14, 17, 0);
+        Put(sim, player, "city_gate", 14, 17, 0).GateClosed = true;
     }
 
     /// <summary>Quay roads between all buildings of the waterfront, walls, gates and towers, with roads that lead inland.</summary>
