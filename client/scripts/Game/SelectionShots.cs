@@ -32,7 +32,7 @@ public sealed partial class SelectionShots : Node
             _shots.Add((id, () => Building(b => b.DefId == id)));
             _shots.Add((id + "_placing", () => PlacingBesideRoad(id)));
         }
-        foreach (var id in new[] { "wall", "watchtower" }) _shots.Add((id + "_shore", () => PlacingOnShore(id)));
+        foreach (var id in new[] { "wall", "palisade", "watchtower" }) _shots.Add((id + "_shore", () => PlacingOnShore(id)));
         _shots.Add(("trader", () => Trader(0)));
         _shots.Add(("_turn", () => Trader(2)));
         _shots.Add(("trader_behind", () => Trader(0)));

@@ -57,6 +57,9 @@ public static class ShoreDocks
     /// masonry as a quay, down to the sea floor.</summary>
     public static bool HasFoundation(BuildingDefinition def) => def.BeachAllowed || (def.RequiresCoast && !IsWaterfront(def.Id));
 
+    /// <summary>DD-159: palisades and wooden gates stand on timber piles, everything else on masonry.</summary>
+    public static bool OnTimber(BuildingDefinition def) => def.BeachAllowed && !def.BuildCost.Goods.Any(g => g.Resource == "bricks");
+
     /// <summary>The ground of this tile has to be levelled for a wall or tower: the coast bank, or land with the sea right beside it.</summary>
     private static bool AtShore(TileMap map, TilePos p) => map.GetTerrain(p.X, p.Y) == TerrainType.Beach || Sides.Any(s => Sea(map, p.X + s.Dx, p.Y + s.Dy));
 
@@ -78,13 +81,17 @@ public static class ShoreDocks
                 var n = new TilePos(p.X + Sides[s].Dx, p.Y + Sides[s].Dy);
                 if (tiles.Contains(n) || planned?.Contains(sim.Map.Index(n)) == true) continue;
                 // The plateau is level up to its edge, so only the bank tile itself needs masonry towards other bank tiles.
-                if (OpenSide(sim, n.X, n.Y) && (shore || sim.Map.GetTerrain(n.X, n.Y) != TerrainType.Beach)) open |= 1 << s;
+                // DD-159: piers and quays of waterfront buildings stand a little inside their footprint, only our own wall closes that gap.
+                if ((OpenSide(sim, n.X, n.Y) || HasWaterfront(sim, n)) && (shore || sim.Map.GetTerrain(n.X, n.Y) != TerrainType.Beach)) open |= 1 << s;
             }
             needed |= shore || open != 0;
             result.Add((p, open));
         }
         if (!needed) result.Clear();
     }
+
+    private static bool HasWaterfront(GameSimulation sim, TilePos p) =>
+        sim.Map.InBounds(p) && sim.State.Buildings.TryGetValue(sim.Grid.BuildingAt(p), out var b) && IsWaterfront(b.DefId);
 
     /// <summary>A quay or foundation shows its wall towards this tile: open bank, water, a river or the map border. Other quays, the
     /// plateau, harbour buildings, walls and towers lie at the same level and close the side.</summary>

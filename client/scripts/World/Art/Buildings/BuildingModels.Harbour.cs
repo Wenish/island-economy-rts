@@ -105,45 +105,60 @@ public static partial class BuildingModels
     }
 
     /// <summary>Where the fisher stands on the landing of his hut, looking at the sea (+Z).</summary>
-    public static Vector3 FisherSpot(bool native) => native ? new(0.35f, -S.HarbourWater + 0.14f, 0.35f) : new(0.28f, -S.HarbourWater + 0.13f, 0.33f);
+    public static Vector3 FisherSpot(bool native) => native ? new(0.35f, -S.HarbourWater + 0.14f, 0.35f) : new(0.31f, -S.HarbourWater + 0.13f, 0.36f);
 
+    /// <summary>Tall, narrow fisher's house over a stone quay that fills its tile (DD-159), so walls, towers and other harbour buildings join
+    /// it on both sides. Steps in the quay wall lead down to a landing at the water, solid down to the sea floor.</summary>
     private static void FishermansHut(BuildingKit b)
     {
-        var h = b.AddHouse(new Vector3(-0.10f, 0, -0.21f), 0.60f, 0.40f, 0.34f, 0.40f, S.WoodLight.Darkened(0.06f), S.Thatch, true, S.Wood, 0.07f, 0.07f);
-        b.On(h, Side.Front, () => { b.Door(0.10f, 0.15f, 0.26f, S.ShutterBlue, step: false); b.Window(-0.15f, 0.15f, 0.12f, 0.12f, null, S.WindowFrame); });
-        // Own doorstep: the usual one is deeper than the quay before the door and would stick through the coping.
-        b.M.Box(new Vector3(0, -0.06f, 0.02f), new Vector3(0.27f, 0.10f, 0.06f), S.StoneLight.On(Surface.Plain));
-        b.On(h, Side.Right, () => b.Window(0, 0.15f, 0.12f, 0.12f, null, S.WindowFrame));
-        b.On(h, Side.Left, () => b.Window(0, 0.15f, 0.12f, 0.12f, null, S.WindowFrame));
-        b.Chimney(h, -0.14f, -0.08f, 0.08f, S.StoneDark, true, 0.09f, kind: SmokeKind.SmallHearth);
-        // Drying rack with fish.
-        foreach (var x in new[] { 0.29f, 0.43f }) b.M.Box(new Vector3(x, -BuildingKit.Sink, -0.06f), new Vector3(0.022f, 0.30f + BuildingKit.Sink, 0.022f), S.Wood);
-        b.M.Box(new Vector3(0.36f, 0.27f, -0.06f), new Vector3(0.20f, 0.018f, 0.018f), S.Wood);
-        for (var i = 0; i < 3; i++) b.M.Lump(new Vector3(0.31f + i * 0.05f, 0.21f, -0.06f), new Vector3(0.014f, 0.045f, 0.022f), S.Steel.On(Surface.Plain), 0, 0f);
-        b.Crate(0.34f, -0.34f, 0.12f, 0.4f);
-        // Front half over the water: a stone quay edge, steps down along it and a timber landing just above the water.
-        const float face = 0.06f, stair = 0.14f, steps = 9;
+        const float face = 0.27f, front = 0.5f - QuayInset, side = 0.5f - QuayInset, turn = 0.14f;
+        const int steps = 9;
         var landing = -S.HarbourWater + 0.15f;
-        // The whole tile is open water (ShoreDocks): one masonry block carries the hut, the ashlar face looks at the sea.
-        // Sides and back belong to the block, the front to the ashlar face. Paving and face end a little inside the block and the
-        // block a little behind the face: surfaces in one plane flicker.
-        const float side = 0.47f, back = -0.48f, front = face - 0.002f, inset = 0.01f, wall = side - 0.004f;
-        b.M.Box(new Vector3(0, -S.HarbourDepth, (front + back) / 2f), new Vector3(2f * side, S.HarbourDepth - 0.004f, front - back), S.Stone);
-        RoadMeshes.Flagstones(b.M, -side + inset, side - inset, back + inset, face - inset);
-        RoadMeshes.QuayFace(b.M, -wall, wall, face, -0.5f, RoadMeshes.CopingLip);
-        const float x0 = 0.44f, x1 = -0.30f, tread = (x0 - x1) / steps;
+        // The whole tile is open water (ShoreDocks): one masonry block carries house and quay, ashlar on the sides that show.
+        // Surfaces in one plane flicker: block, paving and faces end a little apart.
+        b.M.Box(new Vector3(0, -S.HarbourDepth, (face - side) / 2f), new Vector3(2f * side - 0.02f, S.HarbourDepth - 0.13f, face + side - 0.02f), S.Stone);
+        RoadMeshes.Flagstones(b.M, -side + 0.01f, side - 0.01f, -side + 0.01f, face - 0.01f);
+        RoadMeshes.QuayFace(b.M, -side + RoadMeshes.Apart, side - RoadMeshes.Apart, face, -0.5f, RoadMeshes.CopingLip);
+        SideWalls(b, 1f, -side, face - RoadMeshes.Apart);
+        // Steps along the front from the left end of the quay down to the landing on the right, the place of the fisher (FisherSpot).
+        const float x0 = -side, tread = (turn - x0) / steps;
         for (var i = 0; i < steps; i++)
         {
             var top = landing * (i + 1) / steps;
-            var foot = landing - 0.30f;
-            b.M.Box(new Vector3(x0 - (i + 0.5f) * tread, foot, face + stair / 2f), new Vector3(tread, top - foot, stair),
-                S.Stone.Darkened(0.04f * (i % 2)), S.StoneLight.On(Surface.Plain).Darkened(0.04f * (i % 2)));
+            b.M.Box(new Vector3(x0 + (i + 0.5f) * tread, -S.HarbourDepth, (face + front) / 2f), new Vector3(tread, S.HarbourDepth + top, front - face),
+                S.Stone.Darkened(0.05f + 0.04f * (i % 2)), S.StoneLight.On(Surface.Plain).Darkened(0.04f * (i % 2)));
         }
-        // The right half is the place of the fisher (FisherSpot).
-        Pier(b, -0.47f, 0.47f, face, 0.47f, landing, S.HarbourDepth + landing);
-        b.Barrel(-0.36f, 0.38f, 0.9f, landing);
-        b.Basket(-0.16f, 0.40f, 0.7f, S.Steel.On(Surface.Plain), landing);
-        b.Flag(new Vector3(0.02f, landing, 0.42f), 0.56f, 0.18f);
+        b.M.Box(new Vector3((turn + side) / 2f, -S.HarbourDepth, (face + front) / 2f), new Vector3(side - turn, S.HarbourDepth + landing - 0.03f, front - face), S.StoneDark.On(Surface.Plain).Darkened(0.12f));
+        for (var i = 0; i < 3; i++)
+            b.M.Box(new Vector3((turn + side) / 2f, landing - 0.035f, face + (i + 0.5f) * (front - face) / 3f), new Vector3(side - turn, 0.035f, (front - face) / 3f - 0.008f), S.WoodLight.Darkened(0.06f * i));
+        // Mooring posts, a hand rope along the steps.
+        foreach (var x in new[] { turn + 0.03f, side - 0.04f }) b.M.Cylinder(new Vector3(x, landing - 0.3f, front - 0.035f), 0.030f, 0.46f, S.WoodDark, 6, 0.027f, S.WoodLight);
+
+        // House: a stone ground floor for boat gear, boards above, almost as wide as the tile.
+        var at = new Vector3(0, 0, -0.225f);
+        const float sx = 0.82f, sz = 0.42f, low = 0.24f, high = 0.58f;
+        b.Walls(at, sx - 0.03f, sz - 0.03f, low, S.Stone, 0.06f);
+        b.M.Box(at + new Vector3(0, low, 0), new Vector3(sx, high - low, sz), S.WoodLight.Darkened(0.06f));
+        b.GableRoof(at + new Vector3(0, high, 0), sx, sz, 0.40f, S.Thatch, S.Wood, true, 0.055f);
+        var h = new BuildingKit.House(at, sx, sz, high, 0.40f, true, S.Thatch);
+        b.On(h, Side.Front, () =>
+        {
+            b.CornerPosts(sx, low, high - low);
+            b.Beam(sx, low, 0.04f);
+            b.Door(0.22f, 0.16f, 0.27f, S.ShutterBlue, step: false);
+            b.Window(-0.20f, 0.36f, 0.13f, 0.13f, S.ShutterBlue, S.WindowFrame);
+            b.Window(0.22f, 0.38f, 0.12f, 0.12f, null, S.WindowFrame);
+        });
+        foreach (var s in new[] { Side.Left, Side.Right }) b.On(h, s, () => { b.CornerPosts(sz, low, high - low); b.Beam(sz, low, 0.04f); b.Window(0, 0.37f, 0.12f, 0.13f, null, S.WindowFrame); b.Window(0, 0.66f, 0.10f, 0.11f, null, S.WindowFrame); });
+        b.On(h, Side.Back, () => { b.CornerPosts(sx, low, high - low); b.Beam(sx, low, 0.04f); b.Windows(2, 0.46f, 0.36f, 0.12f, 0.13f, null); });
+        b.Chimney(h, -0.22f, -0.06f, 0.09f, S.StoneDark, true, 0.10f, kind: SmokeKind.SmallHearth);
+        // Fish drying on a pole under the eaves, gear on the quay.
+        b.M.Box(new Vector3(-0.24f, 0.245f, 0.075f), new Vector3(0.36f, 0.018f, 0.018f), S.Wood);
+        for (var i = 0; i < 5; i++) b.M.Lump(new Vector3(-0.38f + i * 0.07f, 0.185f, 0.075f), new Vector3(0.015f, 0.048f, 0.022f), S.Steel.Lightened(0.05f * (i % 2)).On(Surface.Plain), 0, 0f);
+        b.Barrel(-0.37f, 0.17f, 0.72f);
+        b.Basket(-0.20f, 0.18f, 0.62f, S.Steel.On(Surface.Plain));
+        b.Crate(0.39f, 0.14f, 0.11f, 0.3f);
+        b.Flag(new Vector3(0.42f, 0, 0.21f), 0.62f, 0.18f, 0f, Vector3.Left);
     }
 
     /// <summary>How far quay walls of buildings stand inside the footprint edge, so the coping stays inside it.</summary>

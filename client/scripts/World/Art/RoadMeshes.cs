@@ -8,7 +8,7 @@ namespace IslandEconomyRTS.Client.World;
 /// neighbours join without gaps.</summary>
 public static class RoadMeshes
 {
-    private static ArrayMesh? _quayTop, _quayWall;
+    private static ArrayMesh? _quayTop, _quayWall, _timberTop, _timberWall;
 
     /// <summary>DD-095 stone quay: paving of large grey flagstones at island level. The pattern repeats per tile, so a row
     /// of quays reads as one promenade.</summary>
@@ -17,6 +17,33 @@ public static class RoadMeshes
     /// <summary>DD-095 quay wall for one open side. Faces +Z at the tile edge; the pattern has a period of one tile, so walls
     /// of neighbouring quays join without a seam.</summary>
     public static ArrayMesh QuayWall => _quayWall ??= Build(k => QuayFace(k, -0.5f, 0.5f, WallFace));
+
+    /// <summary>DD-159 timber deck below palisades and wooden gates at the shore.</summary>
+    public static ArrayMesh TimberTop => _timberTop ??= Build(k =>
+    {
+        k.Box(new Vector3(0, -0.12f, 0), new Vector3(1f - 2f * Apart, 0.08f, 1f - 2f * Apart), S.WoodDark);
+        Planks(k, 7, 1f, 0.05f);
+    });
+
+    /// <summary>DD-159 timber piling for one open side, the wooden counterpart of <see cref="QuayWall"/>: the stakes of the palisade go on
+    /// down to the sea floor, dark where the water reaches them, tied by two walings. Seven piles per tile, so neighbours join
+    /// without a seam and two sides share the pile in their corner.</summary>
+    public static ArrayMesh TimberWall => _timberWall ??= Build(k =>
+    {
+        const float r = 1f / 14f, line = 0.5f - r;
+        var wet = -S.HarbourWater + 0.26f;
+        k.Box(new Vector3(0, -S.HarbourDepth, line - r), new Vector3(1f - 2f * Apart, S.HarbourDepth - 0.05f, 0.06f), S.WoodDark.Darkened(0.25f));
+        for (var i = -3; i <= 3; i++)
+        {
+            var tone = 0.10f * TerrainHeights.Hash01(Mathf.Abs(i), 6, 71);
+            k.Cylinder(new Vector3(i * 2f * r, -S.HarbourDepth, line), r, S.HarbourDepth + wet, S.WoodDark.Darkened(0.18f + tone), 8);
+            k.Cylinder(new Vector3(i * 2f * r, wet, line), r, -wet - 0.06f, S.Wood.Darkened(tone), 8);
+        }
+        // Walings hold the piles, the upper one closes the deck.
+        k.Box(new Vector3(0, -0.075f, 0.470f), new Vector3(1f, 0.085f, 0.085f), S.WoodLight.Darkened(0.10f), S.WoodLight);
+        k.Box(new Vector3(0, -0.56f, 0.492f), new Vector3(1f, 0.075f, 0.045f), S.WoodDark.Lightened(0.06f));
+        foreach (var x in new[] { -2f, 2f }) k.Box(new Vector3(x * 2f * r, -0.545f, 0.517f), new Vector3(0.030f, 0.045f, 0.012f), S.Iron.On(Surface.Plain));
+    });
 
     /// <summary>Courses of the quay wall above the water line, how far its face stands out of the tile edge, the coping and
     /// how far it overhangs the face.</summary>

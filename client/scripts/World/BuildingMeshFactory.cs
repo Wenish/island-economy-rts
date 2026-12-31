@@ -13,6 +13,8 @@ public static class BuildingMeshFactory
     public const int AccentSurface = 1;
     /// <summary>Visual id of a burned-down building (DD-049); the mesh is built for the footprint size.</summary>
     public const string RuinVisualId = "ruin";
+    /// <summary>DD-159: ruins of wall pieces are a breach units walk through, so they are low rubble or broken stakes.</summary>
+    public static string RuinIdFor(BuildingDefinition def) => !def.RuinPassable ? RuinVisualId : ShoreDocks.OnTimber(def) ? "ruin_palisade" : "ruin_wall";
     internal static readonly Color Gold = new(0.95f, 0.78f, 0.22f);
 
     private static readonly Dictionary<Key, ArrayMesh> Cache = new();
@@ -76,7 +78,7 @@ public static class BuildingMeshFactory
         foreach (var b in buildings)
             if (content.FindBuilding(b.DefId) is { } def)
             {
-                var visual = b.IsRuin ? RuinVisualId : VisualIdFor(def);
+                var visual = b.IsRuin ? RuinIdFor(def) : VisualIdFor(def);
                 now.Add(new Key(visual, def.Footprint.Width, def.Footprint.Height, VariantOf(visual, b)));
             }
         now.RemoveWhere(Cache.ContainsKey);
@@ -86,7 +88,7 @@ public static class BuildingMeshFactory
         {
             var visual = VisualIdFor(def);
             for (var v = 0; v < BuildingModels.Variants(visual); v++) later.Add(new Key(visual, def.Footprint.Width, def.Footprint.Height, v));
-            for (var v = 0; v < BuildingModels.Variants(RuinVisualId); v++) later.Add(new Key(RuinVisualId, def.Footprint.Width, def.Footprint.Height, v));
+            for (var v = 0; v < BuildingModels.Variants(RuinIdFor(def)); v++) later.Add(new Key(RuinIdFor(def), def.Footprint.Width, def.Footprint.Height, v));
         }
         later.RemoveAll(key => now.Contains(key) || Cache.ContainsKey(key));
         Task.Run(() =>

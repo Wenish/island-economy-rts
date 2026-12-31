@@ -609,12 +609,13 @@ public sealed partial class BuildTool : Node3D
         _planned.Clear();
         foreach (var t in _check.Tiles)
             if (Sim.Map.InBounds(t.Pos)) _planned.Add(Sim.Map.Index(t.Pos));
+        var wall = ShoreDocks.OnTimber(def) ? RoadMeshes.TimberWall : RoadMeshes.QuayWall;
         foreach (var item in _check.Items)
         {
             ShoreDocks.Foundation(Sim, def, item.Origin, item.Rotation, _foundation, _planned);
             foreach (var (tile, open) in _foundation)
                 for (var s = 0; s < ShoreDocks.Sides.Length; s++)
-                    if ((open >> s & 1) != 0) _preview.Ghost(RoadMeshes.QuayWall, RoadRenderer.WallAt(tile, s), item.IsValid);
+                    if ((open >> s & 1) != 0) _preview.Ghost(wall, RoadRenderer.WallAt(tile, s), item.IsValid);
         }
     }
 

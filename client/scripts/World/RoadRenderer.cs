@@ -18,6 +18,9 @@ public sealed partial class RoadRenderer : Node3D
     private TerrainHeights _heights = null!;
     private int _version = -1;
     private Layer _quays = null!;
+    /// <summary>DD-159: timber decks and piles below palisades and wooden gates.</summary>
+    private Layer _timberDecks = null!;
+    private Layer[] _timberWalls = [];
     private readonly Dictionary<(RoadKind Kind, bool Left, bool Right), Layer> _bridges = new();
     private Layer[] _quayWalls = [];
     /// <summary>Common clearance for all built surfaces above the plateau.</summary>
@@ -80,12 +83,15 @@ public sealed partial class RoadRenderer : Node3D
         _heights = heights;
         var width = _sim.Map.Width;
         _quays = new Layer(this, "Quays", RoadMeshes.QuayTop, false, width, tile => new Transform3D(Basis.Identity, DeckAt(tile)));
+        _timberDecks = new Layer(this, "TimberDecks", RoadMeshes.TimberTop, false, width, tile => new Transform3D(Basis.Identity, DeckAt(tile)));
         _quayWalls = new Layer[Sides.Length];
+        _timberWalls = new Layer[Sides.Length];
         _bridges.Clear();
         for (var s = 0; s < Sides.Length; s++)
         {
             var side = s;
             _quayWalls[s] = new Layer(this, $"QuayWalls{s}", RoadMeshes.QuayWall, true, width, tile => WallAt(tile, side));
+            _timberWalls[s] = new Layer(this, $"TimberWalls{s}", RoadMeshes.TimberWall, true, width, tile => WallAt(tile, side));
         }
         Rebuild();
     }
@@ -100,7 +106,8 @@ public sealed partial class RoadRenderer : Node3D
     {
         _version = _driver.LayoutVersion;
         _quays.Clear();
-        foreach (var walls in _quayWalls) walls.Clear();
+        _timberDecks.Clear();
+        foreach (var walls in _quayWalls.Concat(_timberWalls)) walls.Clear();
         foreach (var bridge in _bridges.Values) bridge.Clear();
         foreach (var road in _sim.State.Roads.Values)
         {
@@ -120,15 +127,17 @@ public sealed partial class RoadRenderer : Node3D
         {
             if (_sim.Content.FindBuilding(b.DefId) is not { } def || !ShoreDocks.HasFoundation(def)) continue;
             ShoreDocks.Foundation(_sim, def, b.Origin, b.Rotation, _foundation);
+            var (deck, sides) = ShoreDocks.OnTimber(def) ? (_timberDecks, _timberWalls) : (_quays, _quayWalls);
             foreach (var (tile, open) in _foundation)
             {
-                _quays.Add(tile);
+                deck.Add(tile);
                 for (var s = 0; s < Sides.Length; s++)
-                    if ((open >> s & 1) != 0) _quayWalls[s].Add(tile);
+                    if ((open >> s & 1) != 0) sides[s].Add(tile);
             }
         }
         _quays.Fill();
-        foreach (var walls in _quayWalls) walls.Fill();
+        _timberDecks.Fill();
+        foreach (var walls in _quayWalls.Concat(_timberWalls)) walls.Fill();
         foreach (var bridge in _bridges.Values) bridge.Fill();
     }
 

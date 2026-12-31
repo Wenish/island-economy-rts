@@ -100,7 +100,8 @@ public static partial class ArtLab
         var ships = IsShips(mode) || mode == "impacts";
         var fishing = mode == "fishing" || mode.StartsWith("fishing:", StringComparison.Ordinal);
         var walls = mode == "walls";
-        var coast = fishing || walls || mode == "coast" || (ships && ids.Contains("harbour"));
+        var harbour = mode == "harbour";
+        var coast = fishing || walls || harbour || mode == "coast" || (ships && ids.Contains("harbour"));
         var mountain = mode == "mountain";
         var peaks = mode == "peaks";
         var range = mode == "range";
@@ -123,6 +124,7 @@ public static partial class ArtLab
         else if (sheet) FillSheet(sim, player, ids);
         else if (fishing) FillFishing(sim, player);
         else if (walls) FillWalls(sim, player);
+        else if (harbour) FillHarbour(sim, player);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
         else if (range) FillRange(sim, player);
@@ -318,6 +320,28 @@ public static partial class ArtLab
         {
             if (TerrainInfo.IsBuildable(sim.Map.GetTerrain(x, y)) && !sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y))) Put(sim, player, id, x, y, 0);
         }
+    }
+
+    /// <summary>DD-159: every waterfront building between walls, gates, towers and palisades on the south and east coast, breaches inland
+    /// and at the shore on the west coast.</summary>
+    private static void FillHarbour(GameSimulation sim, int player)
+    {
+        foreach (var (id, x, y, r) in new[]
+        {
+            ("wall", 12, 33, 0), ("trading_post", 13, 31, 0), ("wall", 16, 33, 0), ("fishermans_hut", 17, 33, 0), ("wall", 18, 33, 0),
+            ("gate", 19, 33, 0), ("fishermans_hut", 20, 33, 0), ("fishermans_hut", 21, 33, 0), ("watchtower", 22, 32, 0), ("small_shipyard", 24, 31, 0), ("wall", 27, 33, 0),
+            ("large_shipyard", 30, 12, 3), ("wall", 33, 16, 0), ("harbour_office", 32, 17, 3), ("wall", 33, 19, 0), ("fishermans_hut", 33, 20, 3),
+            ("palisade", 33, 21, 0), ("fishermans_hut", 33, 22, 3), ("wooden_gate", 33, 23, 0), ("palisade", 33, 24, 0), ("trading_post", 31, 25, 3),
+            ("settler_residence", 14, 27, 0), ("citizen_residence", 17, 27, 0), ("settler_residence", 20, 27, 0),
+        }) Put(sim, player, id, x, y, r);
+        for (var y = 12; y <= 27; y++)
+        {
+            var id = y < 20 ? "wall" : "palisade";
+            Put(sim, player, id, 6, y, 0).IsRuin = y is 14 or 16 or 17 or 23 or 25 or 26;
+            Put(sim, player, y == 15 ? "gate" : y == 24 ? "wooden_gate" : id, 11, y, 0).IsRuin = y is 15 or 17 or 18 or 22 or 24;
+        }
+        Put(sim, player, "city_gate", 14, 14, 0).IsRuin = true;
+        Put(sim, player, "city_gate", 14, 17, 0);
     }
 
     /// <summary>Huts of all factions on the four sides of the coast island, a few of them stopped: their boats wait at the landing.</summary>

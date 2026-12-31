@@ -28,6 +28,8 @@ public static partial class BuildingModels
         Add("building_city_gate", CityGate);
         Add("building_palisade", Palisade, 6);
         Add("building_wooden_gate", WoodenGate);
+        Add("ruin_wall", WallRuin, 3);
+        Add("ruin_palisade", PalisadeRuin, 3);
     }
 
     // ---------------------------------------------------------------- shared parts
@@ -391,6 +393,69 @@ public static partial class BuildingModels
             case 3:
                 b.Barrel(0.05f, 0.03f, 0.85f, WallTop);
                 break;
+        }
+    }
+
+    /// <summary>DD-159 breach in a wall or stone gate: stumps of masonry in the corners, rubble no higher than a knee between them, so
+    /// that units walk through in every direction.</summary>
+    private static void WallRuin(BuildingKit b)
+    {
+        float R(int i, int k) => TerrainHeights.Hash01(i * 7 + b.Variant * 31, k * 13 + b.W, 83);
+        b.M.Box(new Vector3(0, -BuildingKit.Sink, 0), new Vector3(b.W - 0.02f, 0.035f + BuildingKit.Sink, b.H - 0.02f), S.StoneDark, S.Stone.Darkened(0.14f));
+        var n = 0;
+        foreach (var sx in new[] { -1f, 1f })
+        foreach (var sz in new[] { -1f, 1f })
+        {
+            n++;
+            // Broken courses, every one shorter than the one below.
+            float w = 0.24f, y = 0.03f, high = 0.10f + 0.34f * R(n, 1);
+            for (var row = 0; y < high; row++, w -= 0.045f)
+            {
+                var size = new Vector3(w, 0.105f, w * (0.80f + 0.2f * R(n + row, 2)));
+                b.M.Box(new Vector3(sx * (b.W / 2f - 0.02f - size.X / 2f), y, sz * (b.H / 2f - 0.02f - size.Z / 2f)), size, S.Stone.Darkened(0.10f * R(n + row, 3)), S.StoneLight.On(Surface.Plain).Darkened(0.12f));
+                y += 0.10f;
+            }
+        }
+        for (var tz = 0; tz < b.H; tz++)
+        for (var tx = 0; tx < b.W; tx++)
+        {
+            float cx = tx + 0.5f - b.W / 2f, cz = tz + 0.5f - b.H / 2f;
+            var k = tx * 23 + tz * 47;
+            // Mortar and earth between the blocks hide the even foot of the wall.
+            for (var i = 0; i < 4; i++)
+                b.M.Lump(new Vector3(cx + (R(k + i, 9) - 0.5f) * 0.46f, 0.02f, cz + (R(k + i, 10) - 0.5f) * 0.46f), new Vector3(0.20f + 0.05f * R(k + i, 11), 0.045f + 0.02f * R(k + i, 12), 0.18f + 0.05f * R(k + i, 13)), S.StoneDark.On(Surface.Rock).Lightened(0.10f), 1, 0.12f, k + i);
+            for (var i = 0; i < 19; i++)
+            {
+                float x = cx + (R(k + i, 4) - 0.5f) * 0.72f, z = cz + (R(k + i, 5) - 0.5f) * 0.72f, s = 0.040f + 0.060f * R(k + i, 6);
+                var paint = S.Stone.On(Surface.Plain).Darkened(0.16f * R(k + i, 7));
+                if (i % 3 == 0) b.M.Stone(new Vector3(x, 0.05f + s * 0.3f, z), new Vector3(s * 1.2f, s, s), paint, k + i);
+                else b.At(new Vector3(x, 0.035f, z), R(k + i, 8) * 3.1f, () => b.M.Box(Vector3.Zero, new Vector3(s * 2f, s * 1.1f, s * 1.4f), paint, paint.Lightened(0.08f)));
+            }
+        }
+    }
+
+    /// <summary>DD-159 breach in a palisade or wooden gate: splintered stumps of the stakes along the edge and fallen logs.</summary>
+    private static void PalisadeRuin(BuildingKit b)
+    {
+        float R(int i, int k) => TerrainHeights.Hash01(i * 7 + b.Variant * 31, k * 13, 89);
+        const float r = 0.0715f, line = 0.5f - r;
+        b.M.Box(new Vector3(0, -BuildingKit.Sink, 0), new Vector3(0.84f, 0.02f + BuildingKit.Sink, 0.84f), S.WoodDark, S.WoodDark.Darkened(0.12f));
+        for (var i = 0; i < 4; i++)
+        for (var k = -3; k < 3; k++)
+        {
+            var along = k * line / 3f;
+            var (x, z) = i switch { 0 => (along, line), 1 => (line, -along), 2 => (-along, -line), _ => (-line, along) };
+            var id = i * 6 + k + 3;
+            // Stumps stand higher in the corners, in the middle of a side one steps over them.
+            var top = Mathf.Abs(k) >= 2 ? 0.10f + 0.30f * R(id, 1) : 0.03f + 0.04f * R(id, 1);
+            b.M.Cylinder(new Vector3(x, -BuildingKit.Sink, z), r * 0.98f, top + BuildingKit.Sink, S.Wood.Darkened(0.10f * R(id, 2)), 6, r * 0.90f, S.WoodLight);
+            if (top > 0.15f) b.M.Cylinder(new Vector3(x + 0.02f * (R(id, 3) - 0.5f), top, z), r * 0.55f, 0.08f, S.WoodLight.Darkened(0.06f), 5, 0f);
+        }
+        for (var i = 0; i < 4; i++)
+        {
+            var yaw = R(i, 4) * 3.1f;
+            b.At(new Vector3((R(i, 5) - 0.5f) * 0.30f, 0.055f + 0.022f * i, (R(i, 6) - 0.5f) * 0.30f), yaw, () =>
+                b.M.LogX(Vector3.Zero, 0.048f, 0.40f + 0.16f * R(i, 7), S.Wood.Darkened(0.14f * R(i, 8)), 6));
         }
     }
 

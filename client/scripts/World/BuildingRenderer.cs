@@ -309,7 +309,7 @@ public sealed partial class BuildingRenderer : Node3D
             }
             var def = _sim.Content.FindBuilding(b.DefId);
             if (def is null) continue;
-            var visual = b.IsRuin ? BuildingMeshFactory.RuinVisualId : BuildingMeshFactory.VisualIdFor(def);
+            var visual = b.IsRuin ? BuildingMeshFactory.RuinIdFor(def) : BuildingMeshFactory.VisualIdFor(def);
             var node = new MeshInstance3D
             {
                 Name = $"Building_{b.Id}",
