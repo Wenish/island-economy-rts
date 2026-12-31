@@ -97,7 +97,7 @@ public sealed partial class MatchSetupScreen
             $"{m.Name} is a fixed {m.Width} x {m.Height} map for up to {m.StartPositions.Count} players."));
         return new TooltipSpec("Map",
             fixedMaps + " Generated maps build a new archipelago from the seed. Fair gives every start comparable land, random does not.",
-            $"Generated maps: 1 to {ProceduralMaps.IslesMaxPlayers} players");
+            $"Default: Generated isles (random). Generated maps: 1 to {ProceduralMaps.IslesMaxPlayers} players");
     }
 
     private static readonly TooltipSpec SeedTip = new("Seed",

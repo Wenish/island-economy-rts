@@ -51,11 +51,12 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private List<MapDefinition> _maps = [];
     private List<AiDifficultyChoice> _difficulties = [];
 
-    /// <summary>Generated archipelagos listed after the embedded maps (DD-016, DD-019).</summary>
+    /// <summary>Generated archipelagos listed after the embedded maps (DD-016, DD-019). The first one is
+    /// preselected in a new match (DD-164).</summary>
     private static readonly (IslesMode Mode, string Label)[] Generated =
     [
-        (IslesMode.Fair, "Generated isles (fair)"),
         (IslesMode.Random, "Generated isles (random)"),
+        (IslesMode.Fair, "Generated isles (fair)"),
     ];
 
     /// <summary>True while controls are set from code (no nested <see cref="Validate"/>).</summary>
