@@ -318,7 +318,8 @@ public static partial class BuildingModels
     private static void FireStation(BuildingKit b)
     {
         // Engine house with open red gates. The space in front of them stays free for the fire engine.
-        var h = b.AddHouse(new Vector3(0.20f, 0, -0.40f), 1.36f, 0.98f, 0.74f, 0.58f, S.PlasterWarm, S.RoofBrown, true, S.Timbered);
+        // The ridge ends inside the slab of the hose tower: tops in one plane flicker.
+        var h = b.AddHouse(new Vector3(0.20f, 0, -0.40f), 1.36f, 0.98f, 0.74f, 0.55f, S.PlasterWarm, S.RoofBrown, true, S.Timbered);
         var red = S.SignalRed.On(Surface.Wood);
         b.On(h, Side.Front, () =>
         {
@@ -358,7 +359,7 @@ public static partial class BuildingModels
         const float w = 0.46f;
         b.Walls(t, w, w, 1.36f, S.PlasterWarm, 0.14f);
         for (var i = 0; i < 4; i++)
-            b.On(t, w, w, (Side)i, () => { b.CornerPosts(w, 0.12f, 1.22f, S.Stone); b.Window(0, 0.98f, 0.14f, 0.19f); });
+            b.On(t, w, w, (Side)i, () => { b.CornerPosts(w, 0.12f, 1.22f, S.Stone); if ((Side)i != Side.Right) b.Window(0, 0.98f, 0.14f, 0.19f); }); // the roof covers the right side
         b.On(t, w, w, Side.Left, () => b.Window(0, 0.48f, 0.14f, 0.19f));
         b.M.Box(t + new Vector3(0, 1.35f, 0), new Vector3(w + 0.09f, 0.045f, w + 0.09f), S.StoneLight.On(Surface.Plain));
         foreach (var x in new[] { -0.18f, 0.18f })
