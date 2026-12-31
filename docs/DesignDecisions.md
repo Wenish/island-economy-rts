@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-164 – Zufällige Karte ist der Standard beim Erstellen eines Matches
+- Datum: 2026-12-31
+- Status: Gültig
+- Entscheidung: Beim Erstellen eines Matches ist die zufällige generierte Karte vorausgewählt, nicht mehr die faire. Das gilt für Einzelspieler und Multiplayer-Lobby. Faire Karten bleiben wählbar. Der Klimamodus ist eine eigene Einstellung und bleibt bei Nord/Süd.
+- Betrifft: GDD §3.6, Feature-Matrix „Einstellungen“
+- Ergänzt: DD-016, DD-019
+
 ### DD-163 – Rehe und Wildschweine in den Wäldern
 - Datum: 2026-12-31
 - Status: Gültig

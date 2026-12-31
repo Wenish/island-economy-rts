@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.11 |
+| Version | 1.12 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -335,7 +335,7 @@ Prozedurale Kartengenerierung kann anschliessend ergänzt werden.
 
 Generierte Karten müssen anhand eines Seeds reproduzierbar sein.
 
-Es soll zwei Arten generierter Karten geben (DD-016): faire Karten, bei denen gespiegelte Inseln identisch sind (Form, Gebirge, Flüsse), und zufällige Karten, bei denen alle Varianten möglich sind, damit Spielrunden möglichst unterschiedlich werden.
+Es soll zwei Arten generierter Karten geben (DD-016): faire Karten, bei denen gespiegelte Inseln identisch sind (Form, Gebirge, Flüsse), und zufällige Karten, bei denen alle Varianten möglich sind, damit Spielrunden möglichst unterschiedlich werden. Beim Erstellen eines Matches ist die zufällige Karte vorausgewählt (DD-164).
 
 Inselformen (DD-018): Neben rundlichen Inseln erzeugt der Generator an Anno 1602 angelehnte Formen: Bucht/Hufeisen, Halbinseln/Landzungen, Doppelinsel/Hantel, Sichel/langgezogen und weitere interessante Typen. Inseln bleiben immer spielbar: Landzungen und Landbrücken sind breit genug zum Bauen, die Küste franst nicht wild aus.
 
@@ -3957,4 +3957,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.09 | Tore stehen über Wegen, Bewohner gehen hindurch, Stadttor 3×2 (DD-161, §9.2, §17.6) |
 | 1.10 | Schwarze Schafe und schwarz-weisse Kühe, bei allen Spielern gleich (DD-162, §25.4) |
 | 1.11 | Rehe und Wildschweine in den Wäldern (DD-163, §25.4) |
+| 1.12 | Zufällige Karte ist beim Erstellen eines Matches vorausgewählt (DD-164, §3.6) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |
