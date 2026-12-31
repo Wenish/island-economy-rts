@@ -1,0 +1,59 @@
+# Rivers: visible current, always from a lake or a mountain spring
+
+Status: active
+Created: 2027-01-01 · Updated: 2027-01-01
+Next step: WP-2, carver with arms, inflow and lake shapes
+
+## Goal
+
+Rivers look static and some just cross an island from coast to coast. Every river now comes from a lake or a mountain spring, may fork,
+and the water shows where it flows. Lakes get natural shapes. Rules: DD-166. Style: DD-088.
+
+## Acceptance criteria
+
+- [ ] No river without a lake or plain mountain as source, on generated maps and Four Isles. The validator rejects it
+- [ ] Forks, lakes with 1 and more outflows and mountain > lake > sea occur (the last only on Large and Huge)
+- [ ] Mean share of river and lake tiles at most: Tiny 2.5 %, Small 4.0, Medium 3.8, Large 3.2, Huge 3.4 (before: 1.5, 3.1, 3.4, 2.9, 3.1)
+- [ ] At least 90 % of the islands from Small up have a river, Tiny 35 to 45 %
+- [ ] Lakes: at least 12 tiles, no full rectangle, not nearly round, nowhere one tile wide, fit to mountain and coast
+- [ ] Generation does not fail more often and is not noticeably slower
+- [ ] Direction readable in a still picture and in motion, around bends and at forks, no flicker from far away
+- [ ] No bench section more than 10 % slower
+- [ ] Tests, client build, smoke test, chains scenario and network smoke green
+
+## Constraints
+
+- Deterministic: `SimRandom` only, no trigonometry in the generator, row-major scans
+- Generator version g6 > g7. Terrain is not saved (map id only): no bump of save format or protocol
+- Four Isles: the start islands keep their number of green tiles, or their fertile ground moves (`SoilMap`)
+- Colours only from `ArtStyle`, pictures for every visual change
+- Worktree `.claude/worktrees/river-flow`, branch `river-flow`, pushed to `main` after a rebase. GODOT must point to the main checkout
+
+## Context pointers
+
+- `src/IslandEconomyRTS.Simulation/World/RiverCarver.cs`, `IslandPainter.cs` (`CarveRivers`, `LakesFor`, `RiversFor`), `ProceduralIsles.cs`
+- `src/IslandEconomyRTS.Simulation/Content/ContentValidator.cs` (`ValidateRivers`), `tools/MapGen/Program.cs`
+- `client/assets/shaders/inland_water.gdshader`, `client/scripts/World/Art/TerrainMaps.cs`, `TerrainBuilder.cs` (`BuildInlandWater`)
+- `client/scripts/World/ScatterRenderer.cs`, `Art/NatureMeshes.cs`, `Art/SpringMeshes.cs`, `Game/ArtLab.cs`
+
+## Work packages
+
+### WP-1 Decision and docs [x]
+
+### WP-2 Map generator, validator, Four Isles, g7, tests [ ]
+
+### WP-3 `client/scripts/World/RiverFlow.cs` (no Godot, linked into the tests) [ ]
+
+### WP-4 `flow_map` and water shader [ ]
+
+### WP-5 Reeds, gravel, stones, mill wheel, `--art-lab=rivers` [ ]
+
+### WP-6 Docs, feature matrix, bench, pictures [ ]
+
+## Decisions
+
+- 2027-01-01: Tiny islands get lakes of 12 tiles, islands may be split under the old rules, Four Isles changes too (user, DD-166)
+
+## Open questions
+
+- none

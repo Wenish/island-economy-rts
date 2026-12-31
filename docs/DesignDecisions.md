@@ -21,6 +21,22 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-166 – Flüsse kommen immer aus einem See oder vom Berg, und man sieht, wohin sie fliessen
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Jeder Fluss entspringt in einem See mit Mindestgrösse oder an einer Bergquelle. Flüsse, die eine Insel ohne Quelle von Küste zu Küste durchqueren, gibt es nicht mehr. Man sieht dem Wasser an, in welche Richtung es fliesst.
+  - **Teilen:** Ein Fluss darf sich teilen, und aus einem See dürfen mehrere Flüsse kommen. Oft hat ein See aber nur einen Abfluss.
+  - **Berg, See, Meer:** Auf grossen Inseln kann ein Fluss am Berg entspringen, in einen See fliessen und von dort weiter ins Meer, wenn es passt.
+  - **Insel trennen:** Ein See mit mehreren Abflüssen oder ein geteilter Fluss darf eine Insel trennen. Die Hafenseite behält mindestens die Hälfte des Baulands und das Eisen, die andere Seite mindestens 15 %. Auf gemeinsamen Startinseln bleibt das verboten (DD-018).
+  - **Seen:** Mindestens 12 Kacheln, neu auch auf winzigen Inseln. Dort haben weiterhin etwa vier von zehn Inseln einen Fluss. Seen sind abwechslungsreich geformt, weder ganz rund noch ganz viereckig, und passen sich Berg und Küste an.
+  - **Bauland:** Flüsse und Seen kosten nicht viel mehr Bauland als vorher, auf winzigen und kleinen Inseln wegen des Sees etwas mehr.
+  - **Aussehen:** Vorbild ist das Concept Art „Flüsse & Seen im Raster“ (Ufer an den Kachelkanten, Schilf und Kies punktuell, helle Seeränder mit dunkler Mitte, Wasserfall auf einer Kachel). Es muss zum übrigen Spiel passen (DD-088).
+  - **Vorhandene Karten und Spielstände:** Four Isles wird angepasst, generierte Karten bekommen Version 7 (`proc_isles_g7_`). Ältere Spielstände lassen sich nicht mehr laden.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** Etwa zwei Drittel der Seen haben einen Abfluss, drei gibt es nur auf riesigen Inseln. Zuflüsse vom Berg gibt es auf grossen und riesigen Inseln in etwa 40 % der Fälle, in denen ein Berg in der Nähe liegt.
+- Begründung: Nutzer 2027-01-01: Die Flüsse wirken zu statisch, und manche gehen einfach durch die Insel.
+- Betrifft: GDD §3.4, §3.6, `docs/art-direction/technical-art-guide.md`, Feature-Matrix „Flüsse“
+- Ersetzt: Flüsse von Küste zu Küste (DD-017), runde Seen und kleine Inseln ohne Seen (DD-018, DD-019)
+
 ### DD-165 – Bewohner und Hunde beleben die Wohngebiete
 - Datum: 2027-01-01
 - Status: Gültig
@@ -1372,14 +1388,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-018 – Spannende Inselformen, Größenklassen und Seen mit Mindestgröße
 - Datum: 2026-12-18
-- Status: Gültig, Größenklassen, Lobby-Grenzen und Kontinent in der Mitte teilweise superseded by DD-019
+- Status: Gültig, runde Seeform und „Kleine Inseln haben keine Seen“ superseded by DD-166, Größenklassen, Lobby-Grenzen und Kontinent in der Mitte teilweise superseded by DD-019
 - Entscheidung: Der Kartengenerator erzeugt neben rundlichen Inseln auch spannende, an Anno 1602 angelehnte Inselformen: Bucht/Hufeisen, Halbinseln/Landzungen, Doppelinsel/Hantel, Sichel/langgezogen und weitere interessante Typen. Inseln bleiben immer spielbar (Landzungen und Landbrücken breit genug zum Bauen, keine wilden Fransen). In der Lobby stellt man die kleinste und die größte erlaubte Inselgröße als Größenklassen ein: Klein, Mittel, Groß, Riesig; die Einstellung ist Teil der Karten-ID. Eine riesige Insel bietet bis zu 4 Spielern problemlos Platz zum Bauen nebeneinander. Ist Riesig erlaubt, können mehrere Spieler auf derselben riesigen Insel starten (Häfen weit auseinander, faire Abstände), zusätzlich gibt es neutrale riesige Inseln zum Expandieren. Seen haben eine Mindestgröße und eine runde, organische Form; ihre Größe wächst mit der Insel: mittel 12–20, groß 18–30, riesig 25–45 Kacheln. Kleine Inseln haben keine Seen. Lobby-Grenzen: kleinste Insel Klein, Mittel oder Groß; größte Insel Mittel, Groß oder Riesig; Standard Klein bis Groß. Ist die größte Klasse Mittel, sind auch die Startinseln mittelgroß (etwas weniger Land, Wald und Bauland). Ist Riesig erlaubt, liegt immer ein riesiger Kontinent in der Kartenmitte; ein eigener Lobby-Schalter „Gemeinsamer Start“ legt fest, ob die Spieler dort zusammen starten (sonst bleibt er neutral). Auf einem fairen gemeinsamen Kontinent bekommt jeder Spielersektor eine eigene kleine Händlerinsel; Flüsse auf riesigen Inseln: 1–2 je Spielerbereich, keiner schneidet einen Spielerbereich quer durch. Die Karte Four Isles wird mit einem richtigen See neu generiert.
 - Betrifft: GDD §3.1, §3.4, §3.6, §4.4, DD-016, DD-017
 - Ersetzt: Seen mit 3–9 Kacheln (DD-017, technische Annahme); nur rundliche Inselformen mit festen Größen je Inselart.
 
 ### DD-017 – Flüsse entspringen am Berg, im See oder queren die Insel
 - Datum: 2026-12-18
-- Status: Gültig
+- Status: Gültig, Flüsse von Küste zu Küste superseded by DD-166
 - Entscheidung: Jeder Fluss hat einen sichtbaren Ursprung. Er entspringt entweder am Fuß eines Gebirges und fließt ins Meer, oder er fließt aus einem kleinen See auf der Insel ins Meer, oder er schneidet die ganze Insel von Küste zu Küste durch. Ein Fluss darf nie mitten auf der Insel aus dem Nichts entstehen oder im Nichts enden. Technische Annahmen bis zu einer weiteren Entscheidung: Ein See ist ein eigenes Gelände, nicht bebaubar, nicht begehbar, ohne Brücke und ohne wirtschaftlichen Nutzen; die Flussanzahl je Inselgröße aus DD-016 gilt weiter.
 - Betrifft: GDD §3.4, §3.6, DD-016
 - Ersetzt: Flussquellen im Inselinneren ohne Berg oder See (DD-016, Kartengenerierung).

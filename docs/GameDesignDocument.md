@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.13 |
+| Version | 1.14 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -307,7 +307,7 @@ Gras und Wald haben grünen oder braunen Boden (DD-057): braune Flecken bedecken
 
 Wälder sollen durch geeignete Produktionsgebäude regeneriert werden können.
 
-Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und hat immer einen sichtbaren Ursprung (DD-017): Er entspringt am Fuß eines Gebirges, fließt aus einem See auf der Insel oder schneidet die ganze Insel von Küste zu Küste durch. Er endet immer im Meer, nie im Nichts. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Seen haben eine runde, organische Form und eine Mindestgröße, die mit der Insel wächst (DD-018): mittlere Inseln 12–20, große 18–30, riesige 25–45 Kacheln; kleine Inseln haben keine Seen. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Brücke, die beim Straßenziehen von selbst entsteht (DD-093, §9.2). Wirtschaftlich nutzt nur die Wassermühle einen Fluss (DD-057, §8.4). Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
+Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und kommt immer aus einem See oder von einer Quelle am Fuß eines Gebirges (DD-166). Er endet im Meer, auf großen Inseln kann er vorher durch einen See fließen (Berg, See, Meer). Ein Fluss darf sich teilen, ein See mehrere Abflüsse haben; meist ist es einer. Trennen sie eine Insel, behält die Hafenseite mindestens die Hälfte des Baulands und das Eisen, die andere Seite mindestens 15 %. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Sie sind unregelmäßig geformt, weder rund noch viereckig, und passen sich Berg und Küste an. Größe nach Inselklasse: winzig 12, klein 12–18, mittel 15–25, groß 20–32, riesig 28–45 Kacheln. Man sieht dem Wasser die Fließrichtung an. Ein Fluss ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Brücke, die beim Straßenziehen von selbst entsteht (DD-093, §9.2). Wirtschaftlich nutzt nur die Wassermühle einen Fluss (DD-057, §8.4). Anzahl der Mündungen je Insel zufällig nach Größe: winzig 0–1, klein 1–2, mittel 1–3, groß 2–3, riesig 3–5.
 
 Die genauen Regeln zur Erschöpfung und Regeneration werden im Balancing definiert.
 
@@ -3960,4 +3960,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.11 | Rehe und Wildschweine in den Wäldern (DD-163, §25.4) |
 | 1.12 | Zufällige Karte ist beim Erstellen eines Matches vorausgewählt (DD-164, §3.6) |
 | 1.13 | Bewohner und Hunde beleben die Wohngebiete (DD-165, §25.4) |
+| 1.14 | Flüsse kommen immer aus See oder Bergquelle, sichtbare Fließrichtung, unregelmäßige Seen (DD-166, §3.4) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |
