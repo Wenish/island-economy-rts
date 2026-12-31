@@ -49,7 +49,7 @@ public sealed partial class CameraShots : Node
             var path = System.IO.Path.Combine(dir, name + ".png");
             System.IO.Directory.CreateDirectory(dir);
             using var image = GetViewport().GetTexture().GetImage();
-            GD.Print($"CAMERA: screenshot {path} ({image.SavePng(path)})");
+            GD.Print($"CAMERA: screenshot {path} ({image.SavePng(path)}), {_root.Residents.People} residents and {_root.Residents.Dogs} dogs");
         }
         _index++;
         if (_index >= _spots.Count)

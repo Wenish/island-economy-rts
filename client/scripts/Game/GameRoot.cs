@@ -28,6 +28,7 @@ public sealed partial class GameRoot : Node3D
     public CartRenderer Carts { get; private set; } = null!;
     public MarketCartRenderer MarketCarts { get; private set; } = null!;
     public HerdRenderer Herds { get; private set; } = null!;
+    public ResidentRenderer Residents { get; private set; } = null!;
     public FellingRenderer Felling { get; private set; } = null!;
     public UnitRenderer Units { get; private set; } = null!;
     public SelectionTool SelectTool { get; private set; } = null!;
@@ -107,6 +108,10 @@ public sealed partial class GameRoot : Node3D
         AddChild(Herds);
         Herds.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab == "herds") ArtLab.ShowShearing(Herds);
+        Residents = new ResidentRenderer { Name = "Residents", Puffs = puffs };
+        AddChild(Residents);
+        Residents.Initialize(Driver, heights);
+        if (LaunchOptions.ArtLab?.StartsWith("residents", StringComparison.Ordinal) == true) ArtLab.ShowResidents(sim, Residents);
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
         territory.Initialize(Driver, heights, local);
@@ -153,6 +158,7 @@ public sealed partial class GameRoot : Node3D
         Atmosphere.Initialize(Driver, CameraRig);
         Ships.Air = Atmosphere;
         buildings.Boats.Air = Atmosphere;
+        Residents.Air = Atmosphere;
 
         // Added after the camera so it receives unhandled input first (rotation modifier + wheel).
         Tool = new BuildTool { Name = "BuildTool" };

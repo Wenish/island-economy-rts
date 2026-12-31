@@ -74,7 +74,7 @@ public static class StreetLife
     /// carts drive.</summary>
     private const double ToWall = 0.31, RoadSide = 0.30;
     /// <summary>People are out for about this share of their slot.</summary>
-    private const double MeanOut = 0.72;
+    private const double MeanOut = 0.60;
     private const int LeastWay = 3;
     /// <summary>One house in this many has a dog.</summary>
     private const int HousesPerDog = 10;
@@ -213,7 +213,7 @@ public static class StreetLife
             if (Unit(seed, 0) >= Share(people, mood) / MeanOut) return null;
             cast = Pick(seed, people, mood);
         }
-        return Stage(sim, b, people, slot, seed, cast) ?? (cast.Kind is Kind.Walk && !dog ? Stage(sim, b, people, slot, seed, cast.Roles[0].Who == Who.Child ? Games[0] : Chat) : null);
+        return Stage(sim, b, people, slot, seed, cast) ?? (cast.Kind is Kind.Walk or Kind.Tag && !dog ? Stage(sim, b, people, slot, seed, cast.Roles[0].Who == Who.Child ? Games[0] : Chat) : null);
     }
 
     private static Cast Pick(ulong seed, People people, in StreetMood mood)
@@ -490,6 +490,14 @@ public static class StreetLife
             }
             yield return new StreetScene { House = seen.Count, People = people, Slot = 0, Actors = [actor], From = 0, Length = 1000, Way = way };
         }
+    }
+
+    /// <summary>A group in front of a house for the art lab: the several people of a day who stay in one place, the last one is the ball of
+    /// the children.</summary>
+    internal static StreetScene? Group(GameSimulation sim, BuildingState b, People people, int number)
+    {
+        Cast[] groups = [.. ByDay[(int)people].Where(c => c.Roles.Length > 1 && c.Kind != Kind.Walk), Games[0]];
+        return Stage(sim, b, people, 0, Mix((uint)b.Id), groups[Math.Min(number, groups.Length - 1)]);
     }
 
     /// <summary>A sample somewhere else. Walkers are at the place after <paramref name="after"/> seconds.</summary>

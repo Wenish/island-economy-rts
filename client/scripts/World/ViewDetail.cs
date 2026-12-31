@@ -40,10 +40,12 @@ public static class ViewDetail
     /// <summary>Tufts, flowers and pebbles; the range follows the vegetation setting.</summary>
     public static readonly Fade Meadow = new(44f, 72f) { Materials = () => [World.Materials.MeadowDetail] };
     public static readonly Fade Animals = new(46f, 70f);
+    /// <summary>Residents in the streets (DD-165); the range follows the effects setting.</summary>
+    public static readonly Fade Residents = new(34f, 58f);
     /// <summary>Smoke of chimneys and fires, dust in front of buildings; the range follows the effects setting.</summary>
     public static readonly Fade Smoke = new(52f, 84f) { Materials = () => [World.Materials.Smoke, World.Materials.Puff, World.Materials.Spray] };
     public static readonly Fade Gulls = new(52f, 84f) { Materials = () => [World.Materials.Gull] };
-    private static readonly Fade[] Fades = [Meadow, Animals, Smoke, Gulls];
+    private static readonly Fade[] Fades = [Meadow, Animals, Residents, Smoke, Gulls];
 
     /// <summary>Share of the tufts, flowers and pebbles that is drawn at all.</summary>
     public static float MeadowDensity { get; private set; } = 1f;
@@ -71,6 +73,7 @@ public static class ViewDetail
         };
         (Smoke.From, Smoke.To) = o.Effects == GraphicsLevel.Low ? (34f, 58f) : (52f, 84f);
         (Gulls.From, Gulls.To) = (Smoke.From, Smoke.To);
+        (Residents.From, Residents.To) = o.Effects == GraphicsLevel.Low ? (22f, 40f) : (34f, 58f);
         _frame = ulong.MaxValue;
     }
 

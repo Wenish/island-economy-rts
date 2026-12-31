@@ -78,6 +78,11 @@ public sealed partial class Atmosphere : Node3D
     public bool KeepsBoatsIn(bool night, bool storm) =>
         (ManualTime ? AtmosphereSchedule.IsNight(Hour) : night) || (ManualWeather is { } kind ? kind == Weather.Storm && ManualStrength > 0f : storm);
 
+    /// <summary>What the residents in the streets go by (DD-165): the clock of the match, whatever the settings of the player say. Only time and
+    /// weather chosen by hand take over.</summary>
+    public StreetMood StreetMood(StreetMood match) => new(
+        ManualTime ? Math.Round(Hour * 2) / 2 : match.Hour, ManualWeather is { } kind ? kind is Weather.Rain or Weather.Storm && ManualStrength > 0f : match.Wet);
+
     /// <summary>One lightning right now, in any weather.</summary>
     public void Strike() => _strike = true;
     private bool _strike;

@@ -15,7 +15,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
 /// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124),
-/// "wildlife" deer and wild boar in all poses, in their woods and in front of hunters (DD-163),
+/// "residents" everybody of the streets with all activities (DD-165), "wildlife" deer and wild boar in all poses, in their woods and in front of hunters (DD-163),
 /// "fire" fire carts at work on burning houses (DD-129), "impacts" cannonballs that hit (DD-157), "paving" every road finish as street and square, with marketplaces.
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
@@ -95,9 +95,10 @@ public static partial class ArtLab
         var doorstep = mode == "doorstep";
         var workers = mode == "workers";
         var wildlife = mode == "wildlife" || mode.StartsWith("wildlife:", StringComparison.Ordinal);
+        var residents = mode == "residents" || mode.StartsWith("residents:", StringComparison.Ordinal);
         var fire = mode == "fire";
         var paving = mode == "paving";
-        var sheet = wildlife || fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
+        var sheet = residents || wildlife || fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var ships = IsShips(mode) || mode == "impacts";
         var fishing = mode == "fishing" || mode.StartsWith("fishing:", StringComparison.Ordinal);
@@ -123,6 +124,7 @@ public static partial class ArtLab
         else if (doorstep) FillDoorstep(sim, player);
         else if (workers) FillWorkers(sim, player);
         else if (wildlife) FillWildlife(sim, player);
+        else if (residents) FillResidents(sim, player);
         else if (fire) FillFire(sim, player);
         else if (paving) FillPaving(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
@@ -864,6 +866,45 @@ public static partial class ArtLab
             for (var k = 0; i == 1 && k < 16; k++) herd.Advance(0.05f);
             GD.Print($"ART LAB: shepherd of the farm at {herd.Centre} {herd.Shepherd} at {herd.ShepherdAt} after {steps / 20f:0} s");
         }
+    }
+
+    /// <summary>Houses with a group in front, and which one: by the number in <see cref="World.StreetLife.Group"/>.</summary>
+    private static readonly (string House, World.People People, int Group)[] Groups =
+    [
+        ("pioneer_residence", World.People.Pioneers, 1), ("settler_residence", World.People.Settlers, 0), ("citizen_residence", World.People.Citizens, 9),
+        ("merchant_residence", World.People.Merchants, 1), ("aristocrat_residence", World.People.Aristocrats, 0), ("pirate_hut", World.People.Pirates, 0),
+        ("pirate_hut", World.People.Pirates, 1), ("native_hut", World.People.Natives, 0), ("native_hut", World.People.Natives, 1),
+    ];
+
+    private static void FillResidents(GameSimulation sim, int player)
+    {
+        for (var i = 0; i < Groups.Length; i++) Put(sim, player, Groups[i].House, SheetSize / 2 + 5 + (i - 4) * 3, SheetSize / 2 + 5 - (i - 4) * 3, 0);
+    }
+
+    /// <summary>Every people of the streets in a row, one column per activity (DD-165), dogs last, and the groups in front of their houses.
+    /// "residents:&lt;seconds&gt;" shows another moment.</summary>
+    public static void ShowResidents(GameSimulation sim, World.ResidentRenderer renderer)
+    {
+        var options = (LaunchOptions.ArtLab ?? "").Split(':');
+        var seconds = options.Length > 1 ? double.Parse(options[1], System.Globalization.CultureInfo.InvariantCulture) : 14.0;
+        renderer.Everywhere = true;
+        var row = 0;
+        foreach (var people in Enum.GetValues<World.People>())
+        {
+            var column = 0;
+            foreach (var scene in World.StreetLife.Samples(people))
+            {
+                // Columns run along the screen, rows down.
+                var (x, y) = (SheetSize / 2.0 + (column - 6) * 0.62 + (row - 3.5) * 0.62, SheetSize / 2.0 - (column - 6) * 0.62 + (row - 3.5) * 0.62);
+                var moment = seconds + column * 0.37;
+                renderer.Shown.Add((World.StreetLife.Moved(scene, x, y, moment), moment));
+                column++;
+            }
+            row++;
+        }
+        foreach (var (house, group) in sim.State.Buildings.Values.Zip(Groups))
+            if (World.StreetLife.Group(sim, house, group.People, group.Group) is { } scene) renderer.Shown.Add((scene, seconds));
+        GD.Print($"ART LAB: {renderer.Shown.Count} scenes of residents around {SheetSize / 2},{SheetSize / 2}");
     }
 
     private static bool _residences;

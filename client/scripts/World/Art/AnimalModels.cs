@@ -3,9 +3,9 @@ using S = IslandEconomyRTS.Client.World.ArtStyle;
 
 namespace IslandEconomyRTS.Client.World;
 
-public enum Species { Sheep, Cow, Deer, Boar }
+public enum Species { Sheep, Cow, Deer, Boar, Dog }
 
-/// <summary>Sheep, cows and the game of the woods as toy animals: round body, big head, short legs. Everything faces +Z with the feet at y = 0.
+/// <summary>Sheep, cows, the game of the woods and the dogs of the towns as toy animals: round body, big head, short legs. Everything faces +Z with the feet at y = 0.
 /// Body, head and leg are separate meshes, head and leg with their joint in the origin, so that <see cref="AnimalBatch"/>
 /// can move them. Guide: <c>docs/art-direction/asset-production-guide.md</c>.</summary>
 public static class AnimalModels
@@ -19,16 +19,17 @@ public static class AnimalModels
 
     private static readonly Joints DeerJoints = new(new Vector3(0, 0.270f, 0.125f), new Vector3(0, 0.205f, 0.150f), 1.90f, 0.190f, 0.042f, 0.112f, 0.50f);
     private static readonly Joints BoarJoints = new(new Vector3(0, 0.150f, 0.120f), new Vector3(0, 0.122f, 0.130f), 0.50f, 0.085f, 0.046f, 0.088f, 0.44f);
+    private static readonly Joints DogJoints = new(new Vector3(0, 0.140f, 0.092f), new Vector3(0, 0.098f, 0.112f), 0.75f, 0.088f, 0.030f, 0.070f, 0.34f);
 
     public static Joints Of(Species species) => species switch
     {
-        Species.Sheep => SheepJoints, Species.Cow => CowJoints, Species.Deer => DeerJoints, _ => BoarJoints,
+        Species.Sheep => SheepJoints, Species.Cow => CowJoints, Species.Deer => DeerJoints, Species.Dog => DogJoints, _ => BoarJoints,
     };
 
     /// <summary>Different meshes per species. White sheep also differ by the tint of the instance.</summary>
     public static int Coats(Species species) => species switch
     {
-        Species.Sheep => SheepCoats.Length, Species.Cow => CowCoats.Length, Species.Deer => 3, _ => 2,
+        Species.Sheep => SheepCoats.Length, Species.Cow => CowCoats.Length, Species.Deer => 3, Species.Dog => DogCoats.Length, _ => 2,
     };
 
     /// <summary>Coats of the game (DD-163).</summary>
@@ -46,6 +47,9 @@ public static class AnimalModels
         (S.BlackCow, S.Bone), (S.Bone, S.BlackCow),
     ];
 
+    /// <summary>Coat, and the paint of chest, muzzle and tip of the tail (DD-165).</summary>
+    private static readonly (Paint Coat, Paint Light)[] DogCoats = [(S.Horse, S.Bone), (S.BlackCow, S.Deer), (S.Bone, S.Cow.Darkened(0.1f)), (S.Hide.On(Surface.Plain), S.Bone)];
+
     private static readonly Dictionary<(Species, int, int), ArrayMesh> Cache = new();
 
     public static ArrayMesh Body(Species species, int coat) => Get(species, coat, 0, b =>
@@ -55,6 +59,7 @@ public static class AnimalModels
             case Species.Sheep: SheepBody(b, SheepCoats[coat].Wool); break;
             case Species.Cow: CowBody(b, CowCoats[coat].Coat, CowCoats[coat].Patch); break;
             case Species.Deer: DeerBody(b, coat); break;
+            case Species.Dog: DogBody(b, DogCoats[coat].Coat, DogCoats[coat].Light); break;
             default: BoarBody(b, coat); break;
         }
     });
@@ -69,6 +74,7 @@ public static class AnimalModels
             case Species.Sheep: SheepHead(b, SheepCoats[coat].Wool, SheepCoats[coat].Face); break;
             case Species.Cow: CowHead(b, CowCoats[coat].Coat, CowCoats[coat].Patch); break;
             case Species.Deer: DeerHead(b, coat); break;
+            case Species.Dog: DogHead(b, DogCoats[coat].Coat, DogCoats[coat].Light); break;
             default: BoarHead(b, coat); break;
         }
     });
@@ -79,6 +85,7 @@ public static class AnimalModels
             case Species.Sheep: SheepLeg(b, SheepCoats[coat].Face); break;
             case Species.Cow: CowLeg(b, CowCoats[coat].Coat); break;
             case Species.Deer: DeerLeg(b, coat); break;
+            case Species.Dog: DogLeg(b, DogCoats[coat].Coat); break;
             default: BoarLeg(b, coat); break;
         }
     });
@@ -273,4 +280,33 @@ public static class AnimalModels
 
     private static void BoarLeg(BuildingKit b, int coat) =>
         b.M.TaperedBox(new Vector3(0, -0.085f, 0), new Vector2(0.026f, 0.028f), new Vector2(0.042f, 0.046f), 0.110f, coat == Piglet ? S.Piglet.Darkened(0.15f) : S.BoarBristle);
+
+    // ---------------------------------------------------------------- dog
+
+    private static void DogBody(BuildingKit b, Paint coat, Paint light)
+    {
+        var core = new Vector3(0, 0.120f, 0);
+        b.M.Lump(new Vector3(0, 0.122f, 0), new Vector3(0.044f, 0.046f, 0.110f), coat, 1, 0f, 1, core);
+        b.M.Lump(new Vector3(0, 0.122f, 0.062f), new Vector3(0.048f, 0.054f, 0.050f), coat, 1, 0f, 2, core); // chest
+        b.M.Lump(new Vector3(0, 0.106f, 0.088f), new Vector3(0.032f, 0.036f, 0.028f), light, 0, 0f);
+        // The tail is up: a merry dog, also from above.
+        b.Strut(new Vector3(0, 0.140f, -0.100f), new Vector3(0, 0.200f, -0.138f), 0.022f, coat);
+        b.Strut(new Vector3(0, 0.200f, -0.138f), new Vector3(0, 0.228f, -0.126f), 0.019f, light);
+    }
+
+    private static void DogHead(BuildingKit b, Paint coat, Paint light)
+    {
+        b.Strut(new Vector3(0, -0.022f, -0.014f), new Vector3(0, 0.028f, 0.018f), 0.052f, coat); // neck
+        b.M.Lump(new Vector3(0, 0.042f, 0.034f), new Vector3(0.042f, 0.040f, 0.044f), coat, 1, 0f);
+        b.M.Lump(new Vector3(0, 0.028f, 0.076f), new Vector3(0.022f, 0.020f, 0.032f), light, 0, 0f);
+        b.M.Box(new Vector3(0, 0.030f, 0.104f), new Vector3(0.016f, 0.013f, 0.012f), S.Coal.On(Surface.Plain));
+        foreach (var s in new[] { -1f, 1f })
+        {
+            b.M.Box(new Vector3(s * 0.026f, 0.050f, 0.066f), new Vector3(0.010f, 0.012f, 0.010f), S.Coal.On(Surface.Plain));
+            b.Strut(new Vector3(s * 0.032f, 0.072f, 0.022f), new Vector3(s * 0.056f, 0.022f, 0.020f), 0.026f, coat.Darkened(0.22f)); // hanging ear
+        }
+    }
+
+    private static void DogLeg(BuildingKit b, Paint coat) =>
+        b.M.TaperedBox(new Vector3(0, -0.088f, 0), new Vector2(0.024f, 0.030f), new Vector2(0.028f, 0.032f), 0.105f, coat.Darkened(0.10f));
 }

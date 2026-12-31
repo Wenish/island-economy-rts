@@ -684,6 +684,74 @@ public sealed partial class SmokeTest : Node
         if (coats.Count != AnimalModels.Coats(Species.Sheep) + AnimalModels.Coats(Species.Cow)) throw new InvalidOperationException($"only {coats.Count} coats in 60 farms");
     }
 
+    /// <summary>DD-165: residents and dogs. Every activity moves without a jump, nobody costs too many triangles, and a renderer that has
+    /// watched for a long time shows the same as one that has just begun, as on another client.</summary>
+    private static void CheckResidents()
+    {
+        void Expect(bool ok, string what) { if (!ok) throw new InvalidOperationException($"residents: {what}"); }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        static int Triangles(ArrayMesh? mesh) => (mesh?.GetFaces().Length ?? 0) / 3;
+        var (most, activities) = (0, new HashSet<Pastime>());
+        foreach (var people in Enum.GetValues<People>())
+            foreach (var scene in StreetLife.Samples(people))
+            {
+                var actor = scene.Actors[0];
+                if (actor.Who == Who.Dog) continue;
+                activities.Add(actor.Does);
+                for (var look = 0; look < FigureKit.ResidentLooks; look++)
+                {
+                    var parts = FigureKit.Resident(people, actor.Who, look);
+                    var props = new[] { ResidentMotion.Held(actor.Does, actor.Seat), ResidentMotion.HeldLeft(actor.Does), ResidentMotion.Before(actor.Does).Prop, ResidentMotion.Furniture(actor.Seat) };
+                    var triangles = Triangles(parts.Upper) + 2 * Triangles(parts.Arm) + 2 * Triangles(parts.Leg) + Triangles(parts.Skirt)
+                        + props.Where(p => p != StreetProp.None).Sum(p => Triangles(FigureKit.Prop(p)));
+                    most = Math.Max(most, triangles);
+                    Expect(triangles is > 100 and <= 700, $"{people} {actor.Who} {actor.Does} has {triangles} triangles");
+                }
+                ResidentPose? last = null;
+                var moved = 0f;
+                for (var t = 1.0; t < 41.0; t += 0.01)
+                {
+                    var start = StreetLife.StartOf(scene.House, scene.Slot);
+                    var pose = ResidentMotion.Pose(actor, StreetLife.At(scene, 0, start + t * SimConstants.TicksPerSecond)!.Value);
+                    if (last is { } was)
+                    {
+                        var (a, b) = (was.Body, pose.Body);
+                        var step = (a.Right - b.Right).Length() + (a.Left - b.Left).Length() + Mathf.Abs(a.Lean - b.Lean) + Mathf.Abs(a.Twist - b.Twist) + Mathf.Abs(a.Roll - b.Roll)
+                            + 4f * (Mathf.Abs(a.FootRight - b.FootRight) + Mathf.Abs(a.FootLeft - b.FootLeft)) + Mathf.Abs(was.Turn - pose.Turn);
+                        Expect(step < 0.55f, $"{people} {actor.Does} jumps by {step} after {t} s");
+                        moved += step;
+                    }
+                    last = pose;
+                }
+                Expect(moved > 0.3f, $"{people} {actor.Does} stands still");
+            }
+        Expect(activities.Count == Enum.GetValues<Pastime>().Length - 1, $"only {activities.Count} activities are shown");
+
+        var (sim, _) = ArtLab.Create("residents");
+        foreach (var b in sim.State.Buildings.Values)
+            b.Residence = new ResidenceState { TierId = sim.Content.GetBuilding(b.DefId).ResidenceTierId!, Residents = 2 };
+        ResidentRenderer New()
+        {
+            var renderer = new ResidentRenderer { Everywhere = true, Drawn = [] };
+            renderer.Settle(() => sim, new TerrainHeights(sim.Map));
+            renderer.FindHouses(sim.Grid.LayoutVersion);
+            return renderer;
+        }
+        var (here, seen) = (New(), 0);
+        for (var tick = 1000.0; tick < 60000; tick += 137.3)
+        {
+            here.Draw(tick);
+            if (here.Drawn!.Count == 0 || ++seen % 12 != 0) continue;
+            var other = New();
+            other.Draw(tick);
+            Expect(other.Drawn!.SequenceEqual(here.Drawn), $"two clients see different people at tick {tick}");
+            other.Free();
+        }
+        Expect(seen > 40, $"somebody was out only {seen} times");
+        here.Free();
+        GD.Print($"SMOKE: residents ok ({activities.Count} activities, up to {most} triangles, {watch.ElapsedMilliseconds} ms)");
+    }
+
     /// <summary>DD-163: how many groups a map has, where they go, that they flee and come back, and what hunters do to them.</summary>
     private static void CheckWildlife(GameSimulation match)
     {
@@ -825,6 +893,7 @@ public sealed partial class SmokeTest : Node
                 CheckNativeVillage();
                 CheckHerds();
                 CheckWildlife(Sim);
+                CheckResidents();
                 CheckPonyCoats();
                 CheckGraphics();
             CheckAtmosphere();
