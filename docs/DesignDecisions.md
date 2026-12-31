@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-165 – Bewohner und Hunde beleben die Wohngebiete
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Zwischen den Wohnhäusern vertreiben sich Bewohner die Zeit, ab und zu rennt ein Hund herum. Sie sehen aus wie ihre Bevölkerungsstufe und tun, was zu ihr passt, zum Beispiel herumsitzen oder Zigarre rauchen. Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+  - **Menge:** dezent, etwa eine Szene pro 10 Häuser. Grössere Städte sind dadurch von selbst belebter. Es darf die Leistung im späten Spiel nicht spürbar belasten.
+  - **Wer:** Männer, Frauen und Kinder aller fünf Stufen, auch bei KI-Spielern, dazu Piraten und Eingeborene mit eigenen Figuren.
+  - **Tageszeit und Wetter:** morgens wenige, tagsüber und am Feierabend am meisten. Nachts ist es fast leer, vereinzelt ist jemand mit Laterne oder Pfeife unterwegs oder ein Hund streunt herum. Bei Regen und Sturm gehen fast alle heim.
+  - **Überall gleich:** Alle Spieler sehen dieselben Szenen zur selben Zeit, ohne dass dafür etwas über das Netzwerk geht. Trotzdem passiert nicht immer dasselbe. Wie bei DD-153 zählen Tageszeit und Wetter der Partie, nicht die Einstellung des Spielers.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** Abschnitte von 90 s Spielzeit pro Haus, am Feierabend etwa 1 Szene pro 8 Häuser, nachts ein Zehntel, bei Piraten und Eingeborenen 1 pro 4 Hütten, etwa ein Hund pro 40 Häuser. Kinder sind nur tagsüber draussen. Bei Brand, Pest, Ruine, Baustelle oder leerem Haus kommt niemand heraus.
+- Begründung: Nutzer 2027-01-01: Die Wohngebiete wirken ausgestorben.
+- Betrifft: GDD §25.4, `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Neu im Rework“
+- Ergänzt: DD-117, DD-122
+
 ### DD-164 – Zufällige Karte ist der Standard beim Erstellen eines Matches
 - Datum: 2026-12-31
 - Status: Gültig
