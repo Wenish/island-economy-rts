@@ -292,7 +292,7 @@
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 18, "goods": [ { "resource": "bricks", "amount": 2 } ] },
     "buildTimeSeconds": 5, "upkeepPerMinute": 0,
-    "requiresRoad": false, "beachAllowed": true,
+    "requiresRoad": false, "beachAllowed": true, "ruinPassable": true,
     "defense": { "maxHealth": 200 },
     "unlock": { "tierId": "settlers", "minResidents": 200 },
     "visualId": "building_wall"
@@ -303,7 +303,7 @@
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 15, "goods": [ { "resource": "bricks", "amount": 3 } ] },
     "buildTimeSeconds": 5, "upkeepPerMinute": 0,
-    "requiresRoad": false, "beachAllowed": true, "gate": true,
+    "requiresRoad": false, "beachAllowed": true, "ruinPassable": true, "gate": true,
     "defense": { "maxHealth": 250 },
     "unlock": { "tierId": "settlers", "minResidents": 200 },
     "visualId": "building_gate"
@@ -314,7 +314,7 @@
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 25, "goods": [ { "resource": "bricks", "amount": 4 } ] },
     "buildTimeSeconds": 8, "upkeepPerMinute": 0,
-    "requiresRoad": false, "beachAllowed": true, "gate": true,
+    "requiresRoad": false, "beachAllowed": true, "ruinPassable": true, "gate": true,
     "defense": { "maxHealth": 400 },
     "unlock": { "tierId": "settlers", "minResidents": 200 },
     "visualId": "building_city_gate"
@@ -325,7 +325,7 @@
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 10, "goods": [ { "resource": "wood", "amount": 2 } ] },
     "buildTimeSeconds": 4, "upkeepPerMinute": 0,
-    "requiresRoad": false, "beachAllowed": true,
+    "requiresRoad": false, "beachAllowed": true, "ruinPassable": true,
     "defense": { "maxHealth": 80 },
     "unlock": { "tierId": "settlers", "minResidents": 30 },
     "visualId": "building_palisade"
@@ -336,7 +336,7 @@
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 12, "goods": [ { "resource": "wood", "amount": 2 } ] },
     "buildTimeSeconds": 4, "upkeepPerMinute": 0,
-    "requiresRoad": false, "beachAllowed": true, "gate": true,
+    "requiresRoad": false, "beachAllowed": true, "ruinPassable": true, "gate": true,
     "defense": { "maxHealth": 80 },
     "unlock": { "tierId": "settlers", "minResidents": 30 },
     "visualId": "building_wooden_gate"

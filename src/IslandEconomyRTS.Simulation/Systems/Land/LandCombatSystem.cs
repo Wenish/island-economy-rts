@@ -336,6 +336,7 @@ public sealed class LandCombatSystem : ISimulationSystem
         bool Lately(UnitState u) => u.LastAttackedByUnitId != 0 && tick - u.LastAttackedTick <= memory;
         var attacker = Lately(unit) ? unit.LastAttackedByUnitId : 0;
         var melee = def.Role == UnitRole.Melee;
+        var walledOff = false; // an enemy in sight stands on this island, but no way leads to it
         var ignored = tick < unit.IgnoredUntilTick ? unit.IgnoredTargetId : 0;
         var island = UnitRules.IslandIndex(sim, unit);
         var nav = LandNavigation.For(sim);
@@ -364,7 +365,11 @@ public sealed class LandCombatSystem : ISimulationSystem
                 if (ignored < 0 || ignored == t.Id || !NearPost(sim, unit, def, mode, t.X, t.Y, 0)) return;
                 // Nobody walks into the water after an enemy on another island or behind a river.
                 var there = sim.Map.InBounds(t.Tile) ? nav.IslandComponentOf(t.Tile) : 0;
-                if (component != 0 && there != 0 ? component != there : UnitRules.IslandIndex(sim, t) != island) return;
+                if (component != 0 && there != 0 ? component != there : UnitRules.IslandIndex(sim, t) != island)
+                {
+                    walledOff |= UnitRules.IslandIndex(sim, t) == island;
+                    return;
+                }
             }
             var crowd = 0;
             if (melee)
@@ -406,6 +411,8 @@ public sealed class LandCombatSystem : ISimulationSystem
         foreach (var (b, bdef) in _buildings)
         {
             if (b.OwnerId == unit.OwnerId) continue;
+            // DD-159: nobody goes for walls without an order, only when there is no way to an enemy (behind them).
+            if (ignored == 0 && !walledOff && bdef.RuinPassable) continue;
             var d = LandCombatRules.ReachDistance(def, unit.X, unit.Y, b, bdef);
             if (d > radius || BuildingCombatRules.Health(bdef, b) <= 0 || !DiplomacyRules.AreHostile(sim, unit.OwnerId, b.OwnerId)) continue;
             if (d > def.Range)

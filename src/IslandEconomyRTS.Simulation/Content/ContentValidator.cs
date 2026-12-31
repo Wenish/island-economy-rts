@@ -246,6 +246,7 @@ public static class ContentValidator
                 e.Add($"{ctx}: trainsUnits needs unitsPerOrder > 0 and trainSecondsPerUnit > 0 (and only then).");
             if (b.TrainsUnits && (b.Defense is null || b.FactionOnly is not null)) e.Add($"{ctx}: a castle needs defense and cannot be a faction building.");
             if (b.Gate && (b.Defense is null || b.IsWarehouse || b.TrainsUnits)) e.Add($"{ctx}: a gate needs defense and is no warehouse or castle.");
+            if (b.RuinPassable && (b.Defense is null || b.IsWarehouse || b.TrainsUnits)) e.Add($"{ctx}: ruinPassable is for wall pieces with defense, no warehouse or castle.");
             if (b.FactionOnly is not null)
             {
                 if (!IsKnownFaction(b.FactionOnly)) e.Add($"{ctx}: unknown factionOnly '{b.FactionOnly}'.");

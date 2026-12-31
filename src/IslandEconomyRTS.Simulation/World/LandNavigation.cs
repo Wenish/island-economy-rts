@@ -10,7 +10,8 @@ namespace IslandEconomyRTS.Simulation.World;
 /// <item>Passable: buildable ground (grass, beach, forest, fields) and road tiles including quays, plazas and bridges
 /// over rivers (<see cref="GridIndex.IsWalkableGround"/>). Blocked: rock, rivers without a bridge, lakes, water and
 /// building footprints. Gate buildings (<see cref="Content.BuildingDefinition.Gate"/>) are passable for their owner and
-/// its allies only (<see cref="IsGateOpenFor"/>); the neutral owner 0 treats them as blocked.</item>
+/// its allies only (<see cref="IsGateOpenFor"/>); the neutral owner 0 treats them as blocked. Ruins of walls, gates and
+/// palisades (<see cref="Content.BuildingDefinition.RuinPassable"/>, DD-159) are a breach for everyone.</item>
 /// <item>Grid A* over 8 neighbours without corner cutting; the step cost is the distance divided by the mean speed
 /// factor of both tiles (<see cref="StepCostFactor"/>: roads by <see cref="GridIndex.RoadSpeedPercent(int)"/>, standing
 /// forest 0.75). At most <see cref="MaxExpansions"/> nodes per search. Ties broken by insertion order.</item>
@@ -128,9 +129,11 @@ public sealed class LandNavigation
             _road[i] = road;
             _gateAt[i] = 0;
             _walkable[i] = ground && building == 0;
-            if (ground && building != 0 && buildings.TryGetValue(building, out var b)
-                && _sim.Content.FindBuilding(b.DefId) is { Gate: true })
-                _gateAt[i] = building;
+            if (ground && building != 0 && buildings.TryGetValue(building, out var b) && _sim.Content.FindBuilding(b.DefId) is { } def)
+            {
+                if (b.IsRuin && def.RuinPassable) _walkable[i] = true;
+                else if (def.Gate) _gateAt[i] = building;
+            }
             var factor = road ? grid.RoadSpeedPercent(i) / 100.0 : grid.HasTree(i) ? ForestSpeedFactor : 1.0;
             _factor[i] = factor;
             if ((_walkable[i] || _gateAt[i] != 0) && factor > _maxFactor) _maxFactor = factor;

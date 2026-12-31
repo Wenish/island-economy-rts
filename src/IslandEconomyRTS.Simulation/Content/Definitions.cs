@@ -290,6 +290,9 @@ public sealed record BuildingDefinition
     public bool IsWarehouse { get; init; }
     /// <summary>DD-074: land units of the owner and its allies may walk through the footprint (gate in a wall).</summary>
     public bool Gate { get; init; }
+    /// <summary>DD-159: the ruin of this wall piece is a breach that land units of every player walk through. All other ruins
+    /// keep blocking their footprint.</summary>
+    public bool RuinPassable { get; init; }
     /// <summary>DD-071: castle that trains land units (<see cref="UnitsPerOrder"/>, <see cref="TrainSecondsPerUnit"/>).</summary>
     public bool TrainsUnits { get; init; }
     /// <summary>DD-071: most units one training order of this castle may hold.</summary>

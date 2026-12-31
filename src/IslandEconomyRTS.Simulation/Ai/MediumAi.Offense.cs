@@ -47,6 +47,8 @@ public sealed partial class MediumAi
     internal const string OffSinceKey = "offSince";
     internal const string OffCooldownKey = "offCooldown";
     internal const string OffStartKey = "offStart";
+    /// <summary>DD-159: the wall piece the warships shoot down so that the transport can land.</summary>
+    internal const string OffBreachKey = "offBreach";
     internal const string OffUnitPrefix = "offUnit:";
     private const string MilBuyKey = "milBuy";
     private const double MilBuySeconds = 120;
@@ -100,7 +102,7 @@ public sealed partial class MediumAi
     {
         List<string>? stale = null;
         foreach (var key in _ai.Memory.Keys)
-            if (key is OffStageKey or OffTargetKey or OffShipKey or OffSinceKey or OffStartKey
+            if (key is OffStageKey or OffTargetKey or OffShipKey or OffSinceKey or OffStartKey or OffBreachKey
                 || key.StartsWith(OffUnitPrefix, StringComparison.Ordinal))
                 (stale ??= []).Add(key);
         if (stale is null) return;
@@ -290,6 +292,8 @@ public sealed partial class MediumAi
         var wait = SimTime.SecondsToTicks(_diff.AttackDelaySeconds + Math.Max(0, _diff.ReactionDelaySeconds));
         var canSail = FindTransport() is not null || ShipUnlocked(TransportId);
         var caution = StandingArmy ? 1.0 : 2.0;
+        var transport = FindTransport();
+        var warship = HasArmedWarship();
         SettlementState? best = null;
         var bestScore = double.MaxValue;
         foreach (var s in _sim.State.Settlements.Values)
@@ -303,6 +307,7 @@ public sealed partial class MediumAi
             var land = OverLand(castle, kontor);
             if (!land && !canSail) continue;
             if (LandComponentOf(kontor) == 0) continue;
+            if (!land && transport is not null && !warship && !CanLand(transport, kontor)) continue;
 
             var island = IslandOf(s);
             var defenders = 0;
@@ -351,6 +356,11 @@ public sealed partial class MediumAi
             if (transport is null)
             {
                 if (OrderMilitaryShip(home, TransportId, $"Ordered a troop transport for the attack on {target.Name}.")) Progress();
+            }
+            else if (!CanLand(transport, kontor) && !HasArmedWarship())
+            {
+                BeginReturn($"Walls close the shore of {target.Name} and there is no warship to open them.");
+                return;
             }
         }
         if (muster.Training is { Count: > 0 } || (_ai.ShipTask == TaskBuy && SwordsToBuy(home) > 0)) Progress();
@@ -553,8 +563,133 @@ public sealed partial class MediumAi
         }
         if (ship.DisembarkPoint is not null) return;
         var kontor = _sim.State.Buildings[target.TradingPostBuildingId];
-        if (LandingSite(ship, kontor) is not { } site) return;
-        TryIssue(new DisembarkUnitsCommand(ship.Id, site.X + 0.5, site.Y + 0.5), $"Sailing to land near {target.Name}.");
+        if (LandingSite(ship, kontor) is { } site
+            && TryIssue(new DisembarkUnitsCommand(ship.Id, site.X + 0.5, site.Y + 0.5), $"Sailing to land near {target.Name}."))
+        {
+            _ai.Memory.Remove(OffBreachKey);
+            return;
+        }
+
+        // DD-159: no way ashore. The warships shoot one wall piece after the other until a landing place opens.
+        if (!HasArmedWarship() || BreachTarget(ship, kontor) is not { } wall)
+        {
+            BeginReturn($"No way ashore at {target.Name}.");
+            return;
+        }
+        if (Off(OffBreachKey) == wall.Id) return;
+        _ai.Memory[OffBreachKey] = wall.Id;
+        Progress();
+        Log($"The warships open a breach in the {Def(wall.DefId).Name} at {target.Name}.");
+    }
+
+    /// <summary>A warship with cannons that this AI commands (levels without warships leave theirs alone).</summary>
+    private bool HasArmedWarship()
+    {
+        if (_diff.Warships <= 0) return false;
+        foreach (var s in _sim.State.Ships.Values)
+            if (s.OwnerId == _pid && s.DefId == WarshipId && s.Health > 0 && s.MountedCannons > 0) return true;
+        return false;
+    }
+
+    /// <summary>Some landing place leads to the Trading Post without passing a wall.</summary>
+    private bool CanLand(ShipState ship, BuildingState kontor) =>
+        Ground(kontor, Def(kontor.DefId), _pid) is { } g && EmbarkPlanner.FindLandingPoint(_sim, ship, g.X + 0.5, g.Y + 0.5, out _) is not null;
+
+    /// <summary>DD-159: the wall piece the warships have to shoot next to open a way from the sea to the Trading Post.</summary>
+    internal BuildingState? BreachTarget(ShipState ship, BuildingState kontor)
+    {
+        var water = WaterNavigation.For(_sim);
+        var sea = EmbarkPlanner.ShipComponent(water, ship);
+        if (sea == 0) return null;
+        var range = Math.Max(2, (int)(_sim.Content.FindShip(WarshipId)?.AttackRange ?? 0));
+        return WallOnTheWay(kontor, AtSea, wall => water.NearestNavigable(wall.Origin, range, sea) is not null);
+
+        bool AtSea(TilePos t)
+        {
+            foreach (var d in TilePos.AllNeighbours)
+            {
+                var w = new TilePos(t.X + d.X, t.Y + d.Y);
+                if (water.IsNavigable(w) && water.ComponentOf(w) == sea) return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>DD-159: the hostile wall piece to destroy next so that a way to the Trading Post opens: spreads out from the Trading Post
+    /// over free ground and passes as few wall pieces as possible until it meets a tile that is an <paramref name="end"/>. The outermost
+    /// piece of that way comes first. Of the ways with equally few pieces the nearest one outside the range of towers wins.
+    /// Null = no such way, or no wall on it.</summary>
+    private BuildingState? WallOnTheWay(BuildingState kontor, Func<TilePos, bool> end, Func<BuildingState, bool>? canHit = null)
+    {
+        var land = LandNavigation.For(_sim);
+        var def = Def(kontor.DefId);
+        if (Ground(kontor, def, _pid) is not { } start) return null;
+        var island = _sim.Map.GetIslandIndex(start);
+        var (kx, ky) = UnitRules.FootprintCentre(kontor, def);
+        int cx = (int)kx, cy = (int)ky;
+        var towers = HostileTowers();
+
+        // Tile → outermost wall piece on the way from the Trading Post (0 = none).
+        var way = new Dictionary<TilePos, int> { [start] = 0 };
+        var open = new List<TilePos> { start };
+        while (open.Count > 0)
+        {
+            for (var i = 0; i < open.Count; i++)
+                foreach (var d in TilePos.Orthogonal)
+                    if (New(open[i], d) is { } n && land.IsPassable(n, _pid) && way.TryAdd(n, way[open[i]])) open.Add(n);
+
+            BuildingState? best = null;
+            var bestScore = double.MaxValue;
+            foreach (var t in open)
+            {
+                if (way[t] == 0 || !end(t)) continue;
+                var score = UnitRules.DistanceToFootprint(t.X + 0.5, t.Y + 0.5, kontor, def) + TowerThreat(towers, t, t);
+                if (score >= bestScore) continue;
+                var wall = _sim.State.Buildings[way[t]];
+                if (canHit?.Invoke(wall) == false) continue;
+                bestScore = score;
+                best = wall;
+            }
+            if (best is not null) return best;
+
+            var next = new List<TilePos>();
+            foreach (var t in open)
+                foreach (var d in TilePos.Orthogonal)
+                    if (New(t, d) is { } n && _sim.State.Buildings.TryGetValue(_sim.Grid.BuildingAt(n), out var b)
+                        && BuildingCombatRules.IsAttackable(_sim, b, out var wallDef) && wallDef.RuinPassable
+                        && DiplomacyRules.AreHostile(_sim, _pid, b.OwnerId) && way.TryAdd(n, b.Id)) next.Add(n);
+            open = next;
+        }
+        return null;
+
+        TilePos? New(TilePos t, TilePos d)
+        {
+            var n = new TilePos(t.X + d.X, t.Y + d.Y);
+            return Math.Max(Math.Abs(n.X - cx), Math.Abs(n.Y - cy)) <= LandingSearchRadius && _sim.Map.InBounds(n)
+                && _sim.Map.GetIslandIndex(n) == island && !way.ContainsKey(n) ? n : null;
+        }
+    }
+
+    private List<(BuildingState B, BuildingDefinition D, double Range)> HostileTowers()
+    {
+        var towers = new List<(BuildingState, BuildingDefinition, double)>();
+        foreach (var b in _sim.State.Buildings.Values)
+            if (BuildingCombatRules.IsAttackable(_sim, b, out var d) && d.Defense is { Range: > 0, Damage: > 0 } defense
+                && DiplomacyRules.AreHostile(_sim, _pid, b.OwnerId))
+                towers.Add((b, d, defense.Range));
+        return towers;
+    }
+
+    /// <summary>Penalty of a landing place (land and water tile) in the range of towers.</summary>
+    private static double TowerThreat(List<(BuildingState B, BuildingDefinition D, double Range)> towers, TilePos land, TilePos water)
+    {
+        var score = 0.0;
+        foreach (var (b, d, range) in towers)
+        {
+            var dist = Math.Min(UnitRules.DistanceToFootprint(land.X + 0.5, land.Y + 0.5, b, d), UnitRules.DistanceToFootprint(water.X + 0.5, water.Y + 0.5, b, d));
+            if (dist <= range + 1) score += 100 + (range + 1 - dist) * 10;
+        }
+        return score;
     }
 
     /// <summary>Coastal land near the Trading Post, outside the range of hostile towers where possible.</summary>
@@ -567,11 +702,7 @@ public sealed partial class MediumAi
         if (component == 0 || sea == 0) return null;
         var def = Def(kontor.DefId);
         var (kx, ky) = UnitRules.FootprintCentre(kontor, def);
-        var towers = new List<(BuildingState B, BuildingDefinition D, double Range)>();
-        foreach (var b in _sim.State.Buildings.Values)
-            if (BuildingCombatRules.IsAttackable(_sim, b, out var d) && d.Defense is { Range: > 0, Damage: > 0 } defense
-                && DiplomacyRules.AreHostile(_sim, _pid, b.OwnerId))
-                towers.Add((b, d, defense.Range));
+        var towers = HostileTowers();
 
         TilePos? best = null;
         var bestScore = double.MaxValue;
@@ -582,13 +713,7 @@ public sealed partial class MediumAi
             var w = new TilePos(x, y);
             if (!water.IsNavigable(w) || water.ComponentOf(w) != sea) continue;
             if (EmbarkPlanner.LandNeighbour(land, w, _pid, component, kx, ky) is not { } l) continue;
-            double lx = l.X + 0.5, ly = l.Y + 0.5;
-            var score = UnitRules.DistanceToFootprint(lx, ly, kontor, def);
-            foreach (var (b, d, range) in towers)
-            {
-                var dist = Math.Min(UnitRules.DistanceToFootprint(lx, ly, b, d), UnitRules.DistanceToFootprint(x + 0.5, y + 0.5, b, d));
-                if (dist <= range + 1) score += 100 + (range + 1 - dist) * 10;
-            }
+            var score = UnitRules.DistanceToFootprint(l.X + 0.5, l.Y + 0.5, kontor, def) + TowerThreat(towers, l, w);
             if (score < bestScore) { bestScore = score; best = l; }
         }
         return best ?? Ground(kontor, def, _pid, component);
@@ -640,6 +765,18 @@ public sealed partial class MediumAi
 
         if (Ground(kontor, def, _pid, component) is not { } ground) return;
         double gx = ground.X + 0.5, gy = ground.Y + 0.5;
+
+        // DD-159: a hostile gate connects both sides but lets nobody through. Units attack walls only on command.
+        var lead = force[0];
+        if (nav.FindPath(lead.X, lead.Y, gx, gy, _pid, 0) is not [.., var arrival] || arrival != (gx, gy))
+        {
+            if (WallOnTheWay(kontor, t => t == lead.Tile) is not { } wall) return;
+            var free = force.Where(u => !LandCombatRules.HasTarget(u)).Select(u => u.Id).ToList();
+            if (free.Count > 0)
+                TryIssue(new AttackBuildingUnitsCommand(free, wall.Id), $"Breaking through the {Def(wall.DefId).Name} at {target.Name}.");
+            return;
+        }
+
         var march = new List<int>();
         foreach (var u in force)
         {
@@ -737,6 +874,8 @@ public sealed partial class MediumAi
             OrderMilitaryShip(home, WarshipId, "Ordered a warship.");
 
         var escort = Stage is OffenseStage.Embark or OffenseStage.Land or OffenseStage.Siege or OffenseStage.Return ? OffenseShip() : null;
+        var breach = Stage == OffenseStage.Land && _sim.State.Buildings.TryGetValue((int)Off(OffBreachKey), out var wall)
+            && BuildingCombatRules.IsAttackable(_sim, wall, out _) ? wall : null;
         foreach (var ship in _sim.State.Ships.Values.Where(s => s.OwnerId == _pid && s.DefId == WarshipId && s.Health > 0).ToList())
         {
             if (ship.EmbarkedCount > 0) continue;
@@ -767,6 +906,13 @@ public sealed partial class MediumAi
                 continue;
             }
             if (ship.Orders.Count > 0 && ship.Orders[0].Kind == ShipOrderKind.AttackShip) TryIssue(new StopShipCommand([ship.Id]));
+
+            if (breach is not null)
+            {
+                if (ship.AttackTargetBuildingId != breach.Id || ship.Orders is not [{ Kind: ShipOrderKind.AttackBuilding }, ..])
+                    TryIssue(new AttackBuildingCommand([ship.Id], breach.Id));
+                continue;
+            }
 
             if (escort is not null)
             {

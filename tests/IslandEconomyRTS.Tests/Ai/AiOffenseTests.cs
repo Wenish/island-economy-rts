@@ -78,7 +78,7 @@ public class AiOffenseTests(ITestOutputHelper output)
         Found(sim, player, 45.5, 66.5, Sites.SouthTradingPost, Sites.SouthTradingPostRotation);
 
     /// <summary>Player 1 on west_isle with a castle; player 2 has a home and a secondary settlement, the target.</summary>
-    private static Fixture Setup(bool sea, string difficulty = "medium", bool war = true, bool instant = true)
+    private static Fixture Setup(bool sea, string difficulty = "medium", bool war = true, bool instant = true, int warships = 0)
     {
         var sim = Troops.NewSim();
         var home = Sites.Settlement(sim);
@@ -104,6 +104,7 @@ public class AiOffenseTests(ITestOutputHelper output)
         if (war) Sea.Ok(sim, 2, new DeclareWarCommand(1));
         var diff = sim.Content.FindAiDifficulty(difficulty)!;
         if (instant) diff = diff with { AttackDelaySeconds = 0, ReactionDelaySeconds = 0 };
+        if (warships > 0) diff = diff with { Warships = warships };
         var ai = new AiState { PlayerId = 1, HomeSettlementId = home.Id, Phase = AiPhases.Develop, DifficultyId = difficulty };
         sim.State.AiStates[1] = ai;
         sim.DrainEvents();
@@ -299,6 +300,139 @@ public class AiOffenseTests(ITestOutputHelper output)
         f.Sim.State.Ships.Remove(ship.Id);
         f.Decide();
         Assert.Equal(OffenseStage.Idle, f.Stage);
+        AssertClean(f);
+    }
+
+    /// <summary>DD-158/DD-159: every shore tile of the target island on which somebody could land gets a palisade of the enemy.</summary>
+    private static List<BuildingState> WallTheShore(Fixture f)
+    {
+        var sim = f.Sim;
+        var island = f.Sim.Map.GetIslandIndex(f.Target.IslandId);
+        var land = LandNavigation.For(sim);
+        var water = WaterNavigation.For(sim);
+        var shore = new List<TilePos>();
+        for (var y = 0; y < sim.Map.Height; y++)
+        for (var x = 0; x < sim.Map.Width; x++)
+        {
+            var p = new TilePos(x, y);
+            if (sim.Map.GetIslandIndex(p) == island && land.IsPassable(p, 1)
+                && TilePos.AllNeighbours.Any(d => water.IsNavigable(new TilePos(x + d.X, y + d.Y)))) shore.Add(p);
+        }
+        var def = sim.Content.GetBuilding("palisade");
+        var walls = new List<BuildingState>();
+        foreach (var p in shore)
+        {
+            var b = ConstructionRules.CreateBuilding(sim, def, 2, f.TargetId, p, 0);
+            if (b.Construction != ConstructionState.Completed) ConstructionRules.OnCompleted(sim, b, def, emit: false);
+            walls.Add(b);
+        }
+        sim.Grid.UpdateConnectivityFlags();
+        return walls;
+    }
+
+    private static ShipState Warship(Fixture f, int cannons)
+    {
+        var ship = GameSimulation.CreateShip(f.Sim.State, f.Sim.Content.GetShip(MediumAi.WarshipId), 1, 63.5, 44.5, 0);
+        ship.MountedCannons = cannons;
+        return ship;
+    }
+
+    [Fact]
+    public void Warships_open_a_breach_in_a_walled_shore_and_the_force_lands_there()
+    {
+        var f = Setup(sea: true, warships: 1);
+        Army(f);
+        GameSimulation.CreateShip(f.Sim.State, f.Sim.Content.GetShip(MediumAi.TransportId), 1, 62.5, 42.5, 0);
+        Warship(f, 8);
+        var walls = WallTheShore(f);
+        var ordered = f.RunUntil(() => f.Ai.Memory.ContainsKey(MediumAi.OffBreachKey), 180);
+        Dump(f);
+        Assert.True(ordered, $"no breach ordered ({f.Stage})");
+        var first = (int)f.Ai.Memory[MediumAi.OffBreachKey];
+        Assert.Contains(walls, w => w.Id == first);
+
+        // A save in the middle of the bombardment goes on in the same way.
+        var loaded = Troops.Reload(f.Sim);
+        var g = new Fixture { Sim = loaded, Ai = loaded.State.AiStates[1], Diff = f.Diff, HomeId = f.HomeId, TargetId = f.TargetId };
+        foreach (var run in new[] { f, g })
+        {
+            var landed = run.RunUntil(() => run.Stage == OffenseStage.Siege, 300);
+            Dump(run);
+            Assert.True(landed, $"force did not land ({run.Stage})");
+            Assert.True(run.Sim.State.Buildings[first].IsRuin);
+            Assert.InRange(run.Sim.State.Buildings.Values.Count(b => b.DefId == "palisade" && b.IsRuin), 1, 3);
+            Assert.DoesNotContain(MediumAi.OffBreachKey, run.Ai.Memory.Keys);
+            Assert.True(run.RunUntil(() => run.Target.OwnerId == 1, 240), "trading post not conquered");
+            Assert.Equal(0, run.Ai.CommandsRejected);
+        }
+        Assert.Equal(f.Sim.State.Tick, g.Sim.State.Tick);
+        Assert.Equal(Troops.UnitsJson(f.Sim), Troops.UnitsJson(g.Sim));
+    }
+
+    /// <summary>A closed ring of walls with one gate around the Trading Post, at a distance of one tile.</summary>
+    [Fact]
+    public void A_walled_trading_post_with_a_gate_is_broken_open_over_land()
+    {
+        var f = Setup(sea: false);
+        Army(f);
+        var sim = f.Sim;
+        var post = sim.State.Buildings[f.Target.TradingPostBuildingId];
+        var gate = false;
+        var before = LandNavigation.For(sim);
+        var free = Enumerable.Range(0, sim.Map.Width * sim.Map.Height).Select(i => before.IsPassable(new TilePos(i % sim.Map.Width, i / sim.Map.Width), 1)).ToArray();
+        bool Free(int x, int y) => free[y * sim.Map.Width + x];
+        var pieces = new List<BuildingState>();
+        for (var y = post.Origin.Y - 2; y <= post.Origin.Y + 4; y++)
+        for (var x = post.Origin.X - 2; x <= post.Origin.X + 4; x++)
+        {
+            var p = new TilePos(x, y);
+            if (x != post.Origin.X - 2 && x != post.Origin.X + 4 && y != post.Origin.Y - 2 && y != post.Origin.Y + 4) continue;
+            if (!LandNavigation.For(sim).IsPassable(p, 1)) continue;
+            // The gate stands in a straight run with free ground on both sides.
+            var here = !gate && y == post.Origin.Y - 2 && x == post.Origin.X + 1 && Free(x, y - 1) && Free(x, y + 1);
+            gate |= here;
+            var def = sim.Content.GetBuilding(here ? "wooden_gate" : "palisade");
+            var b = ConstructionRules.CreateBuilding(sim, def, 2, f.TargetId, p, 0);
+            if (b.Construction != ConstructionState.Completed) ConstructionRules.OnCompleted(sim, b, def, emit: false);
+            pieces.Add(b);
+        }
+        sim.Grid.UpdateConnectivityFlags();
+        Assert.True(gate, "no place for the gate");
+        var conquered = f.RunUntil(() => f.Target.OwnerId == 1, 300);
+        Dump(f);
+        Assert.True(conquered, $"trading post not conquered ({f.Stage})");
+        Assert.InRange(pieces.Count(b => b.IsRuin), 1, 2);
+        Assert.Equal(0, f.Ai.CommandsRejected);
+    }
+
+    [Fact]
+    public void Without_a_warship_nobody_sails_to_a_walled_shore()
+    {
+        var f = Setup(sea: true);
+        Army(f);
+        GameSimulation.CreateShip(f.Sim.State, f.Sim.Content.GetShip(MediumAi.TransportId), 1, 62.5, 42.5, 0);
+        Assert.NotNull(f.Brain().ChooseTarget(f.Sim.State.Buildings.Values.First(b => b.OwnerId == 1 && b.DefId == MediumAi.CastleId)));
+        WallTheShore(f);
+        f.RunUntil(() => f.Stage != OffenseStage.Idle, 20);
+        Assert.Equal(OffenseStage.Idle, f.Stage);
+        Assert.All(f.Sim.State.Units.Values, u => Assert.Equal(0, u.EmbarkedShipId));
+    }
+
+    [Fact]
+    public void Losing_the_last_warship_before_the_breach_brings_the_force_home()
+    {
+        var f = Setup(sea: true, warships: 1);
+        Army(f);
+        GameSimulation.CreateShip(f.Sim.State, f.Sim.Content.GetShip(MediumAi.TransportId), 1, 62.5, 42.5, 0);
+        var warship = Warship(f, 8);
+        WallTheShore(f);
+        var ordered = f.RunUntil(() => f.Ai.Memory.ContainsKey(MediumAi.OffBreachKey), 180);
+        Dump(f);
+        Assert.True(ordered, $"no breach ordered ({f.Stage})");
+        f.Sim.State.Ships.Remove(warship.Id);
+        f.Decide();
+        Assert.Equal(OffenseStage.Return, f.Stage);
+        Assert.True(f.RunUntil(() => f.Stage == OffenseStage.Idle, 300), "force did not come home");
         AssertClean(f);
     }
 
