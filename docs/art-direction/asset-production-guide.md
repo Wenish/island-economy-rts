@@ -312,6 +312,9 @@ Grazing animals (DD-091), view with `--art-lab=herds`:
   `HerdRenderer` draws them. A sheep is about 0.37 long, a cow 0.55, both larger than real beside a house so that they read.
 - Fluffy wool is a main lump and a dozen small ones with the same `core`, painted with `Surface.Fleece`. The outline does the work.
 - Big head, short legs. Lambs and calves are the same meshes at 0.62 with a head 1.22 times as large.
+- Coats are meshes of their own (`SheepCoats`, `CowCoats`), white sheep also vary by tint. Black is a warm charcoal (`BlackFleece`,
+  `BlackCow`), pure black loses the curls. `Herd` picks the coat from the building id and the number of the animal in the herd, never
+  from `_random`: all clients must see the same animals (DD-162).
 - Everything that walks uses `Materials.Creature`. `Materials.Painted` takes its brush pattern from the place, which flickers on a
   moving body.
 - A farm with animals gets a `Yard`: the way from the front edge to an open, dark barn gate and the places of the animals that stay in

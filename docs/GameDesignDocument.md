@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.09 |
+| Version | 1.10 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2578,7 +2578,7 @@ Beispiele:
 - Transportwagen
 - Beladene Hafenanlagen
 - Handwerker bei der Arbeit
-- Schafe und Kühe auf der Weide um ihre Farm: je höher die Weide-Effizienz, desto mehr (höchstens 6 Schafe oder 4 Kühe). Ist die Farm pausiert oder brennt sie, laufen sie heim (DD-091)
+- Schafe und Kühe auf der Weide um ihre Farm: je höher die Weide-Effizienz, desto mehr (höchstens 6 Schafe oder 4 Kühe). Ist die Farm pausiert oder brennt sie, laufen sie heim (DD-091). Darunter sind schwarze Schafe und schwarz-weisse Kühe. Welche Tiere eine Farm hat, ist bei allen Spielern gleich (DD-162)
 - Arbeiter, Karren und Einheiten hüpfen vor dem Gebäude aus einem Staubwölkchen heraus und verschwinden davor wieder. Durch Wände läuft niemand (DD-122)
 - Jeder Beruf hat eine eigene Bewegung mit passendem Werkzeug. Bäume wackeln bei jedem Axthieb und kippen am Ende um (DD-124)
 - Ab und zu schert ein Schäfer ein Schaf und trägt die Wolle heim. Das Schaf ist danach dünn, bis die Wolle nachgewachsen ist (DD-124)
@@ -3954,4 +3954,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.07 | Mauerruinen als Bresche, KI schiesst sich den Landeplatz frei, Holzunterbau unter Palisaden (DD-159, §17.6) |
 | 1.08 | Kai schliesst lückenlos an alle Gebäude am Ufer an (DD-160, §9.2) |
 | 1.09 | Tore stehen über Wegen, Bewohner gehen hindurch, Stadttor 3×2 (DD-161, §9.2, §17.6) |
+| 1.10 | Schwarze Schafe und schwarz-weisse Kühe, bei allen Spielern gleich (DD-162, §25.4) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

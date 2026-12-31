@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-162 – Schwarze Schafe und schwarz-weisse Kühe, bei allen Spielern gleich
+- Datum: 2026-12-31
+- Status: Gültig
+- Entscheidung: In den Herden gibt es auch schwarze Schafe und schwarz-weisse Kühe. Welche Tiere eine Farm hat, ist bei allen Spielern gleich, ohne dass dafür etwas über das Netzwerk geht. Reine Darstellung ohne Einfluss auf Regeln oder Spielstände.
+  - **Gleiches Aussehen:** Fellfarbe und Grösse folgen aus der Id der Farm und dem festen Platz des Tiers in der Herde. Wer später beitritt oder einen Spielstand lädt, sieht dieselben Tiere. Wohin sie laufen, bleibt auf jedem Rechner eigen.
+  - **Mischung:** etwa jedes siebte Schaf ist schwarz, gut jede dritte Kuh schwarz-weiss (schwarz mit weissen Flecken oder umgekehrt). Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt.
+- Betrifft: GDD §25.4, `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Weidende Tiere“
+- Ergänzt: DD-091
+
 ### DD-161 – Tore stehen über Wegen, das Stadttor ist 3×2
 - Datum: 2026-12-31
 - Status: Gültig
