@@ -11,6 +11,7 @@ internal sealed class UnitBatch(Node3D parent, Vector2 ground)
     private sealed class Part
     {
         public required MultiMesh Mesh;
+        public required MultiMeshInstance3D Node;
         public float[] Buffer = [];
         public int Count, Shown;
     }
@@ -22,14 +23,16 @@ internal sealed class UnitBatch(Node3D parent, Vector2 ground)
     {
         if (_parts.ContainsKey(mesh)) return;
         var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh };
-        parent.AddChild(new MultiMeshInstance3D
+        var node = new MultiMeshInstance3D
         {
             Multimesh = batch,
+            Visible = false, // until there is something to show: the renderer need not look at it at all
             CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             // Units move all the time: one box for the map is cheaper than measuring them every frame.
             CustomAabb = new Aabb(new Vector3(0, -2, 0), new Vector3(ground.X, 12, ground.Y)),
-        });
-        _parts.Add(mesh, new Part { Mesh = batch });
+        };
+        parent.AddChild(node);
+        _parts.Add(mesh, new Part { Mesh = batch, Node = node });
     }
 
     public void Begin()
@@ -56,6 +59,7 @@ internal sealed class UnitBatch(Node3D parent, Vector2 ground)
             if (part.Mesh.InstanceCount * Stride != part.Buffer.Length) part.Mesh.InstanceCount = part.Buffer.Length / Stride;
             if (part.Count > 0) RenderingServer.MultimeshSetBuffer(part.Mesh.GetRid(), part.Buffer);
             if (part.Count != part.Shown || part.Mesh.VisibleInstanceCount != part.Count) part.Mesh.VisibleInstanceCount = part.Count;
+            if (part.Count > 0 != part.Shown > 0) part.Node.Visible = part.Count > 0;
             part.Shown = part.Count;
         }
     }

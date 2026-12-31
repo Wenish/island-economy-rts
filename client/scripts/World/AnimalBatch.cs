@@ -11,7 +11,9 @@ internal sealed class AnimalBatch
         public required MultiMesh Body, Head, Leg;
         /// <summary>Body under the fleece, only drawn where the wool is short.</summary>
         public MultiMesh? Shorn;
+        public readonly List<MultiMeshInstance3D> Nodes = [];
         public int Count, Bare;
+        public bool Shown;
     }
 
     private readonly TerrainHeights _heights;
@@ -25,27 +27,30 @@ internal sealed class AnimalBatch
         {
             var coats = _batches[(int)species] = new Batch[AnimalModels.Coats(species)];
             for (var coat = 0; coat < coats.Length; coat++)
-                coats[coat] = new Batch
-                {
-                    Body = NewPart($"{species}Body{coat}", AnimalModels.Body(species, coat)),
-                    Head = NewPart($"{species}Head{coat}", AnimalModels.Head(species, coat)),
-                    Leg = NewPart($"{species}Legs{coat}", AnimalModels.Leg(species, coat)),
-                    Shorn = species == Species.Sheep ? NewPart($"SheepShorn{coat}", AnimalModels.ShornBody(coat)) : null,
-                };
+            {
+                var (body, head, leg) = (NewPart($"{species}Body{coat}", AnimalModels.Body(species, coat)), NewPart($"{species}Head{coat}", AnimalModels.Head(species, coat)),
+                    NewPart($"{species}Legs{coat}", AnimalModels.Leg(species, coat)));
+                var shorn = species == Species.Sheep ? NewPart($"SheepShorn{coat}", AnimalModels.ShornBody(coat)) : null;
+                var batch = coats[coat] = new Batch { Body = body.Multimesh, Head = head.Multimesh, Leg = leg.Multimesh, Shorn = shorn?.Multimesh };
+                batch.Nodes.AddRange([body, head, leg]);
+                if (shorn is not null) batch.Nodes.Add(shorn);
+            }
         }
     }
 
-    private MultiMesh NewPart(string name, Mesh mesh)
+    private MultiMeshInstance3D NewPart(string name, Mesh mesh)
     {
         var parts = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh };
-        _parent.AddChild(new MultiMeshInstance3D
+        var node = new MultiMeshInstance3D
         {
             Name = name,
             Multimesh = parts,
+            Visible = false, // until there is an animal: empty parts still cost the renderer time
             // The animals move all the time: one box for the map is cheaper than measuring them every frame.
             CustomAabb = new Aabb(new Vector3(0, -2, 0), new Vector3(_heights.Width, 12, _heights.Height)),
-        });
-        return parts;
+        };
+        _parent.AddChild(node);
+        return node;
     }
 
     /// <summary>Starts a frame with at most <paramref name="room"/> animals of a species.</summary>
@@ -70,6 +75,9 @@ internal sealed class AnimalBatch
                 batch.Body.VisibleInstanceCount = batch.Head.VisibleInstanceCount = batch.Count;
                 batch.Leg.VisibleInstanceCount = batch.Count * 4;
                 if (batch.Shorn is { } shorn) shorn.VisibleInstanceCount = batch.Bare;
+                if (batch.Shown == batch.Count > 0) continue;
+                batch.Shown = batch.Count > 0;
+                foreach (var node in batch.Nodes) node.Visible = batch.Shown;
             }
     }
 

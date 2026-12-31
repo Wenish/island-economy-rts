@@ -60,7 +60,12 @@ public sealed partial class Benchmark : Node
         }
         Engine.MaxFps = 0;
         foreach (var name in LaunchOptions.BenchHide)
-            if (_root.FindChild(name, true, false) is Node3D node) node.Visible = false;
+            if (_root.FindChild(name, true, false) is Node3D node)
+            {
+                node.Visible = false;
+                // Several renderers decide by the zoom whether they are visible, they would come back in the next frame.
+                node.SetProcess(false);
+            }
             else GD.PushWarning($"BENCH: no renderer {name}");
         _viewport = GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(_viewport, true);
