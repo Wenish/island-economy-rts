@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.10 |
+| Version | 1.11 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2583,7 +2583,8 @@ Beispiele:
 - Jeder Beruf hat eine eigene Bewegung mit passendem Werkzeug. Bäume wackeln bei jedem Axthieb und kippen am Ende um (DD-124)
 - Ab und zu schert ein Schäfer ein Schaf und trägt die Wolle heim. Das Schaf ist danach dünn, bis die Wolle nachgewachsen ist (DD-124)
 - Bei etwa zwei Dritteln der Fischerhütten rudert der Fischer im kleinen Boot hinaus und angelt dort, bei den übrigen angelt er auf dem Steg. Jede Hütte hat ihren eigenen Ablauf, der bei allen Spielern gleich ist (DD-151). Bei Nacht und Sturm bleiben die Boote am Steg, dann angeln alle vom Ufer aus (DD-153)
-- Der Jäger schiesst am Waldrand und trägt die Beute heim (DD-124)
+- Der Jäger schiesst am Waldrand und trägt die Beute heim (DD-124). Ist Wild in der Nähe, erlegt er ein sichtbares Tier (DD-163)
+- In grösseren Wäldern leben selten kleine Gruppen von Rehen und Wildschweinen am Waldrand und auf Lichtungen. Sie sind scheu und fliehen vor Menschen in den Wald. Der Ertrag der Jagdhütte hängt nicht von ihnen ab (DD-163)
 
 ## 25.5 Maritime Environment
 
@@ -3955,4 +3956,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.08 | Kai schliesst lückenlos an alle Gebäude am Ufer an (DD-160, §9.2) |
 | 1.09 | Tore stehen über Wegen, Bewohner gehen hindurch, Stadttor 3×2 (DD-161, §9.2, §17.6) |
 | 1.10 | Schwarze Schafe und schwarz-weisse Kühe, bei allen Spielern gleich (DD-162, §25.4) |
+| 1.11 | Rehe und Wildschweine in den Wäldern (DD-163, §25.4) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |
