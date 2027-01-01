@@ -143,3 +143,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-30 road-joins: Continuous road and quay surfaces
 - [done] 2027-01-01 street-life: Residents and dogs between the houses, deterministic for every client (DD-165)
 - [done] 2027-01-01 river-flow: Rivers come from lakes or springs, visible current, natural lake shapes (DD-166)
+- [done] 2027-01-01 seamless-water: The sea moves without hard edges, cut strokes or jumps
