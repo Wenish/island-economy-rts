@@ -11,7 +11,7 @@ public sealed partial class AtmospherePanel : VBoxContainer
     private readonly Label _state = UiTheme.Label("", 13);
     private readonly HSlider _hour = new() { MinValue = 0, MaxValue = 24, Step = 0.05, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly HSlider _strength = new() { MinValue = 0, MaxValue = 1, Step = 0.05, Value = 1, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly HSlider _regions = new() { MinValue = 0, MaxValue = 0.5, Step = 0.05, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly HSlider _regions = new() { MinValue = 0, MaxValue = 1, Step = 0.05, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly OptionButton _speed = new();
     private static readonly float[] Speeds = [0f, 1f, 10f, 60f];
 

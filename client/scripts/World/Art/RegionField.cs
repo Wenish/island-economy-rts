@@ -36,7 +36,7 @@ public static class RegionField
     public static RegionWeights Sea(float u, float v)
     {
         var t = Math.Clamp(MathF.Sqrt(u * u + v * v), 0f, 1f);
-        return At(u, v, t * t * t * (t * (t * 6f - 15f) + 10f));
+        return At(u, v, t * t * (3f - 2f * t));
     }
 
     /// <summary>Land at a place without the deviation of a single island.</summary>

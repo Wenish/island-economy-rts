@@ -71,19 +71,19 @@ public readonly record struct Paint(Color Color, Surface Surface = Surface.Plain
 public static class ArtStyle
 {
     // ---------------------------------------------------------------- ground
-    public static readonly Color GrassSun = new(0.650f, 0.730f, 0.225f);
-    public static readonly Color Grass = new(0.515f, 0.660f, 0.175f);
-    public static readonly Color GrassShade = new(0.375f, 0.560f, 0.150f);
-    public static readonly Color ForestFloor = new(0.270f, 0.420f, 0.130f);
+    public static readonly Color GrassSun = new(0.715f, 0.775f, 0.165f);
+    public static readonly Color Grass = new(0.545f, 0.715f, 0.122f);
+    public static readonly Color GrassShade = new(0.405f, 0.615f, 0.105f);
+    public static readonly Color ForestFloor = new(0.235f, 0.400f, 0.090f);
     /// <summary>Poor soil (DD-057): dry ochre grass, clearly different from the green ground.</summary>
-    public static readonly Color DryGrass = new(0.755f, 0.595f, 0.310f);
-    public static readonly Color Dirt = new(0.780f, 0.615f, 0.395f);
-    public static readonly Color DirtDark = new(0.600f, 0.435f, 0.265f);
+    public static readonly Color DryGrass = new(0.800f, 0.635f, 0.250f);
+    public static readonly Color Dirt = new(0.810f, 0.620f, 0.360f);
+    public static readonly Color DirtDark = new(0.630f, 0.440f, 0.235f);
     public static readonly Color TilledSoil = new(0.480f, 0.330f, 0.205f);
     /// <summary>Coast (DD-089): sunlit earth, face and cracks of the steep bank, wet stones at its foot.</summary>
-    public static readonly Color CliffLight = new(0.800f, 0.610f, 0.390f);
-    public static readonly Color Cliff = new(0.630f, 0.435f, 0.260f);
-    public static readonly Color CliffDark = new(0.400f, 0.270f, 0.185f);
+    public static readonly Color CliffLight = new(0.850f, 0.630f, 0.370f);
+    public static readonly Color Cliff = new(0.675f, 0.440f, 0.235f);
+    public static readonly Color CliffDark = new(0.420f, 0.265f, 0.165f);
     public static readonly Color ShoreStone = new(0.545f, 0.480f, 0.400f);
     public static readonly Color ShoreWet = new(0.330f, 0.285f, 0.240f);
     public static readonly Color RockColor = new(0.585f, 0.555f, 0.520f);
@@ -100,9 +100,9 @@ public static class ArtStyle
     public static readonly Color PavingBrick = new(0.680f, 0.420f, 0.290f);
 
     // ---------------------------------------------------------------- water
-    public static readonly Color WaterDeep = new(0.020f, 0.345f, 0.505f);
-    public static readonly Color WaterMid = new(0.018f, 0.430f, 0.555f);
-    public static readonly Color WaterShallow = new(0.060f, 0.625f, 0.625f);
+    public static readonly Color WaterDeep = new(0.010f, 0.318f, 0.490f);
+    public static readonly Color WaterMid = new(0.012f, 0.425f, 0.545f);
+    public static readonly Color WaterShallow = new(0.040f, 0.690f, 0.665f);
     public static readonly Color WaterStroke = new(0.500f, 0.800f, 0.850f);
     public static readonly Color Foam = new(0.955f, 0.985f, 0.975f);
     public static readonly Color River = new(0.060f, 0.500f, 0.600f);
@@ -180,10 +180,10 @@ public static class ArtStyle
     public static readonly Paint PirateRed = new(new Color(0.800f, 0.230f, 0.165f), Surface.Cloth);
 
     // ---------------------------------------------------------------- plants
-    public static readonly Paint Leaf = new(new Color(0.300f, 0.525f, 0.150f), Surface.Foliage);
-    public static readonly Paint LeafSun = new(new Color(0.460f, 0.625f, 0.175f), Surface.Foliage);
-    public static readonly Paint LeafDark = new(new Color(0.180f, 0.390f, 0.160f), Surface.Foliage);
-    public static readonly Paint Conifer = new(new Color(0.160f, 0.370f, 0.195f), Surface.Foliage);
+    public static readonly Paint Leaf = new(new Color(0.300f, 0.545f, 0.115f), Surface.Foliage);
+    public static readonly Paint LeafSun = new(new Color(0.470f, 0.650f, 0.130f), Surface.Foliage);
+    public static readonly Paint LeafDark = new(new Color(0.170f, 0.400f, 0.130f), Surface.Foliage);
+    public static readonly Paint Conifer = new(new Color(0.140f, 0.375f, 0.170f), Surface.Foliage);
     public static readonly Paint Wheat = new(new Color(0.945f, 0.745f, 0.275f), Surface.Foliage);
     public static readonly Paint Straw = new(new Color(0.880f, 0.710f, 0.360f), Surface.Thatch);
     public static readonly Paint Cane = new(new Color(0.600f, 0.735f, 0.310f), Surface.Foliage);
@@ -200,14 +200,14 @@ public static class ArtStyle
     public static readonly Paint FlowerBlue = new(new Color(0.560f, 0.480f, 0.780f));
 
     /// <summary>Crown colours of natural forest, picked per tree. The last one is the rare autumn tree.</summary>
-    public static readonly Color[] TreeTints = [new(0.375f, 0.570f, 0.145f), new(0.285f, 0.515f, 0.145f), new(0.455f, 0.605f, 0.160f), new(0.225f, 0.450f, 0.155f), new(0.880f, 0.530f, 0.140f)];
-    public static readonly Color FirTint = new(0.165f, 0.385f, 0.205f);
-    public static readonly Color FirTintLight = new(0.250f, 0.455f, 0.200f);
+    public static readonly Color[] TreeTints = [new(0.385f, 0.610f, 0.095f), new(0.270f, 0.535f, 0.100f), new(0.500f, 0.660f, 0.100f), new(0.195f, 0.450f, 0.115f), new(0.930f, 0.520f, 0.090f)];
+    public static readonly Color FirTint = new(0.130f, 0.380f, 0.170f);
+    public static readonly Color FirTintLight = new(0.225f, 0.470f, 0.160f);
     /// <summary>Fresh green of saplings and young crops.</summary>
-    public static readonly Color YoungLeaf = new(0.545f, 0.740f, 0.230f);
-    public static readonly Color MeadowTuft = new(0.455f, 0.625f, 0.170f);
+    public static readonly Color YoungLeaf = new(0.570f, 0.780f, 0.160f);
+    public static readonly Color MeadowTuft = new(0.485f, 0.685f, 0.115f);
     /// <summary>Reeds on the banks: leaves and the brown heads.</summary>
-    public static readonly Color ReedLeaf = new(0.445f, 0.570f, 0.190f);
+    public static readonly Color ReedLeaf = new(0.460f, 0.600f, 0.150f);
     public static readonly Paint Cattail = new(new Color(0.430f, 0.270f, 0.160f), Surface.Plain);
 
     // ---------------------------------------------------------------- people and animals

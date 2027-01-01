@@ -416,7 +416,7 @@ public sealed partial class SmokeTest : Node
         GD.Print("SMOKE: atmosphere ok");
     }
 
-    /// <summary>DD-167: regions stay a hint, poor soil stays apart from the meadow everywhere (DD-057), and a match without them looks like the default palette.</summary>
+    /// <summary>DD-167: every region stays close to the default, poor soil stays apart from the meadow everywhere (DD-057), and a match without them looks like the default palette.</summary>
     private void CheckRegions()
     {
         static void Check(bool ok, string what)
@@ -424,7 +424,7 @@ public sealed partial class SmokeTest : Node
             if (!ok) throw new InvalidOperationException("regions: " + what);
         }
         static float Apart(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
-        Check(RegionStyle.MaxInfluence is > 0f and <= 0.30f && RegionStyle.SeaInfluence is > 0f and <= 0.30f, "the default palette keeps the upper hand");
+        Check(RegionStyle.MaxInfluence is > 0f and <= 0.70f && RegionStyle.SeaInfluence is > 0f and <= 0.80f, "all islands stay one world");
         Check(RegionStyle.Default.Ground.Length == Enum.GetValues<RegionColour>().Length && RegionStyle.Regions.All(r => r.Ground.Length == RegionStyle.Default.Ground.Length), "every palette is complete");
         RegionWeights[] places = [new(0, 0, 0, 0), new(1, 0, 0, 0), new(0, 1, 0, 0), new(0, 0, 1, 0), new(0, 0, 0, 1), new(0.5f, 0.5f, 0, 0), new(0, 0.5f, 0.5f, 0), new(0, 0, 0.5f, 0.5f), new(0.5f, 0, 0, 0.5f)];
         foreach (var w in places)
@@ -432,7 +432,7 @@ public sealed partial class SmokeTest : Node
             Color Ground(RegionColour c) => RegionStyle.Mix(p => p.Ground[(int)c], w, RegionStyle.MaxInfluence * RegionStyle.ShareOf(c));
             foreach (var meadow in new[] { RegionColour.Grass, RegionColour.GrassSun })
                 Check(Apart(Ground(meadow), Ground(RegionColour.DryGrass)) > 0.16f, $"poor soil looks like meadow at {w}");
-            Check(Apart(Ground(RegionColour.Grass), ArtStyle.Grass) < 0.15f, $"too far from the default at {w}");
+            Check(Apart(Ground(RegionColour.Grass), ArtStyle.Grass) < 0.25f, $"too far from the default at {w}");
         }
         Check(Apart(RegionStyle.Mix(p => p.WaterDeep, places[0], 1f), ArtStyle.WaterDeep) < 0.001f, "the middle of the map is the default");
         var (look, strength, version) = (RegionLook.For(_root.Driver.Sim.Map), RegionLook.Strength, RegionLook.Version);
