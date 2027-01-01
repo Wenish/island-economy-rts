@@ -148,6 +148,10 @@ rock that stands exactly on the edge of the rock tiles.
 The family: small peak, tall peak, double peak, rocky ridge, forest mountain (lower, most grass, real forest around it), snowy peak.
 `references/14-mountain-family.jpg` shows all six.
 
+**Rocks in the open sea** (DD-174) are no mountains: they stand on the sea floor, have a notch and a dark wet foot with a line of weed at the water, layers of stone
+on steep sides, broken shoulders and light tops. Seven kinds take turns on the map: stacks, skerries, arch, table with grass, fins, twins, needle. Never a base of
+island ground under them. `references/43-sea-rocks.jpg` shows them from above and from the side.
+
 ## Social and faction identity
 
 | Group | Materials | Signature |

@@ -25,6 +25,7 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Regional colours: where, which, how they get to the shaders | `client/scripts/World/Art/RegionField.cs`, `RegionStyle.cs`, `RegionLook.cs` |
 | Smooth coast and rivers | `client/scripts/World/Art/TerrainField.cs` |
 | Mountains: hand-written peaks, one mountain, all mountains of a map, paint | `client/scripts/World/Art/MountainShapes.cs`, `MountainModel.cs`, `MountainField.cs`, `mountain.gdshader` |
+| Rocks in the open sea | `client/scripts/World/Art/MountainModel.Sea.cs`, `TerrainField.IsReef`, `sea_rock.gdshader` (shares `mountain_body.gdshaderinc`) |
 | Ground textures from the map and the game state | `client/scripts/World/Art/TerrainMaps.cs` |
 | Terrain mesh | `client/scripts/World/TerrainBuilder.cs`, `TerrainHeights.cs` |
 | Sun, ambient light, occlusion, shadow range | `client/scripts/World/Art/WorldLight.cs` |
@@ -319,6 +320,7 @@ Check a change with a series of pictures in steps of 2 % zoom. The difference fr
 | `--art-lab=rivers` | One island with lakes, springs, forks, bends, mills, bridges and mouths on all sides |
 | `--art-lab=regions` | The same island nine times: middle, four sides, four corners of the map (DD-167) |
 | `--regions=off\|0.10` | Strength of the regional colours for comparisons |
+| `--art-lab=reefs` | Rocks in the sea, every kind on every outline (DD-174) |
 | `--art-lab=mountain` | Three mountains with mines and quarries on several sides |
 | `--place=<building id>` | With `--camera`: placement preview at the camera position, for example a mine in the rock |
 | `--art-lab=figures` | Units in four directions, wagons with goods, market carts |

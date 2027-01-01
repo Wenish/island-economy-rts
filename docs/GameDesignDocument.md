@@ -2608,6 +2608,7 @@ Die Darstellung umfasst:
 - Animated Sails, sichtbare Ladung, Kanonen und Truppen an Deck (DD-126)
 - Harbour Activity
 - Ambient Sea Life
+- Felsen im offenen Meer stehen auf dem Meeresgrund und haben verschiedene Formen: Türme, flache Klippen, Felsbogen, Tafelfels mit Gras, Platten, Zwillinge und Nadel. Alle Spieler sehen dieselben (DD-174)
 - Ebenso selten taucht weit draussen ein Ungeheuer wie das von Loch Ness auf und wieder ab (DD-171)
 - Reflexionen von Sonne und Mond, Regenringe, Seegang bei Sturm (DD-117)
 
