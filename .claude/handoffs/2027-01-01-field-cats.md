@@ -1,0 +1,29 @@
+# Field cats
+
+Status: active
+Next step: WP-2 (`FieldCats` and its tests)
+
+## Goal
+Rare little cats stroll and sleep on the fields of crop farms. A farmer who comes close wakes a sleeping cat, it gets up and walks on.
+Presentation only (DD-178).
+
+## Acceptance criteria
+- About every 6th crop farm has a cat, out for about half of the time. None in rain.
+- Look, place and sleep are the same for every client without a message. Only after waking they may differ for the rest of a slot.
+- No section of the performance test gets more than 10 % slower.
+- Tests, client build and smoke test are green, pictures checked.
+
+## Context pointers
+- Pattern: `client/scripts/World/Residents/StreetLife.cs` (pure), `ResidentRenderer.cs` (drawing), `World/AnimalBatch.cs`, `World/Art/AnimalModels.cs`
+- Farmers: `src/IslandEconomyRTS.Simulation/Systems/HarvestRules.cs` (`GetWorker`)
+- Godot on this PC: `tools/godot/Godot_v4.8-stable_mono_win64`
+
+## Work packages
+- [x] WP-1 DD-178, GDD, feature matrix row
+- [ ] WP-2 `World/FieldCats.cs` (no Godot) with `tests/.../World/FieldCatsTests.cs`
+- [ ] WP-3 Cat model, `FieldCatRenderer`, `GameRoot`, `--art-lab=cats`, pictures
+- [ ] WP-4 Smoke test, performance test, art guide, matrix to `umgesetzt`
+
+## Decisions
+- Stops follow from the field tiles, never from the growth: growth changes within a slot, a late client would see another cat.
+- Cats sleep at the outer edge of the field, ripe grain is higher than a cat.

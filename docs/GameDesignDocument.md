@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.24 |
+| Version | 1.25 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2597,6 +2597,7 @@ Beispiele:
 - Der Jäger schiesst am Waldrand und trägt die Beute heim (DD-124). Ist Wild in der Nähe, erlegt er ein sichtbares Tier (DD-163)
 - In grösseren Wäldern leben selten kleine Gruppen von Rehen und Wildschweinen am Waldrand und auf Lichtungen. Sie sind scheu und fliehen vor Menschen in den Wald. Der Ertrag der Jagdhütte hängt nicht von ihnen ab (DD-163)
 - Zwischen den Wohnhäusern vertreiben sich Männer, Frauen und Kinder die Zeit, gekleidet und beschäftigt nach ihrer Stufe, auch bei Piraten und Eingeborenen. Etwa eine Szene pro 10 Häuser, nachts und bei Regen fast niemand. Ab und zu rennt ein Hund herum. Alle Spieler sehen dasselbe (DD-165)
+- Selten streift eine Katze gemütlich über die Felder einer Farm oder schläft dort am Feldrand. Kommt ein Bauer zum Ernten nahe heran, steht sie auf und läuft weiter. Alle Spieler sehen dasselbe (DD-178)
 - Ganz selten läuft ein Bigfoot kurz durch sehr dichten Wald, etwa einmal pro Spieltag irgendwo auf der Karte. Alle Spieler sehen dasselbe (DD-171)
 
 ## 25.5 Maritime Environment
@@ -3976,6 +3977,7 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.12 | Zufällige Karte ist beim Erstellen eines Matches vorausgewählt (DD-164, §3.6) |
 | 1.13 | Bewohner und Hunde beleben die Wohngebiete (DD-165, §25.4) |
 | 1.14 | Flüsse kommen immer aus See oder Bergquelle, sichtbare Fließrichtung, unregelmäßige Seen (DD-166, §3.4) |
+| 1.25 | Katzen auf den Feldern (DD-178, §25.4) |
 | 1.24 | Kleine Details sitzen fest am Boden, natürlicher Kies am Ufer (DD-177, §25.1) |
 | 1.23 | Feuer aus runden, aufsteigenden Flammen (DD-176, §19.1) |
 | 1.22 | Felsen im Meer stehen im Wasser und haben verschiedene Formen (DD-174, §25.5) |
