@@ -25,6 +25,7 @@
     <Compile Include="../../client/scripts/Input/CameraPath.cs" Link="CameraPath.cs" />
     <!-- People in front of the houses (DD-165). -->
     <Compile Include="../../client/scripts/World/Residents/StreetLife.cs" Link="StreetLife.cs" />
+    <Compile Include="../../client/scripts/World/FieldCats.cs" Link="FieldCats.cs" />
     <!-- Bigfoot and the monster in the sea (DD-171). -->
     <Compile Include="../../client/scripts/World/Legends/LegendSightings.cs" Link="LegendSightings.cs" />
     <Compile Include="../../client/scripts/World/RiverFlow.cs" Link="RiverFlow.cs" />
