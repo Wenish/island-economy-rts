@@ -1,8 +1,8 @@
 # Frame drops in the save "Westerholm 2027-01-01 20-04"
 
-Status: active
+Status: done
 Created: 2027-01-01 · Updated: 2027-01-01
-Next step: measure the save with `--load-save --profile-frames` and find the sections with the spikes
+Next step: none
 
 ## Goal
 
@@ -10,9 +10,9 @@ The user gets repeated strong frame drops while this small save is running. Find
 
 ## Acceptance criteria
 
-- [ ] Cause of the drops shown with numbers, before and after on the same save
-- [ ] Same picture and same game rules (simulation state hash unchanged)
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test passes
+- [x] Cause of the drops shown with numbers, before and after on the same save
+- [x] Same picture and same game rules (simulation state hash unchanged)
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test passes
 
 ## Constraints
 
@@ -27,12 +27,17 @@ The user gets repeated strong frame drops while this small save is running. Find
 
 ## Work packages
 
-### WP-1 Measure and find the cause [ ]
+### WP-1 Measure and find the cause [x]
 Agent: inline
+Result: rendering is fine (about 500 FPS optimized). `LandNavigation.Recompute` ran over the whole 880×880 map after every layout change: 128 of 149 slow ticks in 6,000, 10 ms each, about 48 ms in the debug build of `tools/dev.ps1`.
 
 ### WP-2 Fix and compare [ ]
 Depends on: WP-1
+Result: `GridIndex.TakeChangedTiles` lists changed tiles, `LandNavigation` updates only those plus gates and breaches, components per changed island. State hashes unchanged (save 6,000 ticks, lategame 1,200 ticks). Numbers in `docs/technical/Platforms.md`. 2,004 tests and the smoke test pass, rendered lategame sections show no regression.
 
 ## Decisions
 
 ## Open questions
+
+- Left over, rare: long ship routes (up to 17 ms) and big AI decisions (about 20 ms), each for a single tick. Minimap bake 5 ms in the debug build, at most twice per second.
+- One of three debug zoom runs after the fix had 4 hitches up to 207 ms outside all measured scripts, two repeats had none. Cause unknown.

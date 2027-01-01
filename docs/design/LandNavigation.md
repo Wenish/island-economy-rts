@@ -65,7 +65,7 @@ Landeinheiten und der Marktwagen bewegen sich frei und weich über die Insel, st
 
 ### Cache
 
-19. `LandNavigation.For(sim)` liefert eine pro Simulation zwischengespeicherte Instanz. Sie wird neu aufgebaut, sobald sich `Grid.LayoutVersion` ändert (Bau, Abriss, Ruine, Weg, Tor). Der Torzustand (offen/geschlossen) wird bei jeder Abfrage frisch gelesen und braucht keinen Neuaufbau.
+19. `LandNavigation.For(sim)` liefert eine pro Simulation zwischengespeicherte Instanz. Ändert sich `Grid.LayoutVersion` (Bau, Abriss, Ruine, Weg, Tor), liest sie nur die geänderten Felder sowie Tore und Breschen neu und bestimmt die Komponenten nur auf Inseln, deren Begehbarkeit sich geändert hat. Das Ergebnis ist dasselbe wie bei einem vollständigen Neuaufbau (`MatchesFullRebuild` im Test). Der Torzustand (offen/geschlossen) wird bei jeder Abfrage frisch gelesen und braucht keinen Neuaufbau.
 20. Ein Spielstand speichert keine Navigationsdaten. Nach dem Laden entsteht der Cache neu und liefert dieselben Wege.
 
 ### Bewegung (Steering)

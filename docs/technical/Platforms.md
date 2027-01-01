@@ -100,6 +100,15 @@ Multiplayer: the host checks a tenth of the state every second (5 ms) instead of
 
 Exports are compiled ahead of time (ReadyToRun), so the first town or fight does not stutter while .NET compiles it.
 
+Frame drops while AIs build (2027-01-01, save with 10 players and 490 buildings on an 880×880 map): the first land unit that asked for its surroundings after a new building or road rebuilt `LandNavigation` for all 774,400 tiles. It now updates only the changed tiles. Same final state hash in the save and in `lategame`.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Save, debug build, 3,000 ticks: ticks over 50 ms after the first two | 31 | 0 |
+| Save, debug build: p99 per tick | 50.5 ms | 5.0 ms |
+| Save, release build, 6,000 ticks: p99 per tick | 11.3 ms | 5.0 ms |
+| `lategame`, release build, 1,200 ticks: p95 per tick | 13.6 ms | 8.5 ms |
+
 **Open:** a run on a laptop with integrated graphics, on macOS and on Linux. The targets for Low are estimated from the speed difference between the cards.
 
 ## Performance
