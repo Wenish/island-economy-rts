@@ -779,6 +779,73 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: residents ok ({activities.Count} activities, up to {most} triangles, {watch.ElapsedMilliseconds} ms)");
     }
 
+    /// <summary>DD-171: Bigfoot and the monster in the sea are out at their time only, move without a jump and are the same for two clients.
+    /// A ship drives the monster below.</summary>
+    private static void CheckLegends(GameSimulation match)
+    {
+        void Expect(bool ok, string what) { if (!ok) throw new InvalidOperationException($"legends: {what}"); }
+        static int Triangles(ArrayMesh mesh) => mesh.GetFaces().Length / 3;
+        var bigfoot = Triangles(LegendModels.Torso) + Triangles(LegendModels.Head) + 2 * Triangles(LegendModels.Arm) + 2 * Triangles(LegendModels.Leg);
+        var monster = Triangles(LegendModels.SeaNeck) + 3 * Triangles(LegendModels.SeaHump) + Triangles(LegendModels.SeaTail);
+        Expect(bigfoot is > 400 and <= 2200 && monster is > 400 and <= 2200, $"{bigfoot} and {monster} triangles");
+        var (sim, _) = ArtLab.Create("legends");
+        LegendRenderer New(GameSimulation of)
+        {
+            var renderer = new LegendRenderer { Everywhere = true, Drawn = [] };
+            renderer.Settle(() => of, new TerrainHeights(of.Map));
+            return renderer;
+        }
+        var (here, there) = (New(sim), New(sim));
+        foreach (var who in Enum.GetValues<Legend>())
+        {
+            var s = here.Sightings.Find(who, 2)!;
+            var parts = who == Legend.Bigfoot ? 6 : 5;
+            here.Draw(s.From - 2, 0);
+            Expect(here.Drawn!.Count == 0, $"{who} is there before its time");
+            Transform3D[] last = [];
+            for (var ticks = s.From + 1; ticks < s.To; ticks += 0.5)
+            {
+                here.Draw(ticks, 0);
+                var now = here.Drawn.ToArray();
+                if (last.Length == now.Length)
+                    for (var i = 0; i < now.Length; i++) Expect(now[i].Origin.DistanceTo(last[i].Origin) < 0.09f, $"{who} part {i} jumps by {now[i].Origin.DistanceTo(last[i].Origin)}");
+                last = now;
+                if ((int)((ticks - s.From) * 2) % 60 != 0) continue;
+                there.Draw(ticks, 0);
+                Expect(there.Drawn!.SequenceEqual(now), $"two clients see another {who}");
+            }
+            here.Draw((s.From + s.To) / 2, 0);
+            Expect(here.Drawn.Count == parts, $"{here.Drawn.Count} parts of {who}");
+            if (who == Legend.SeaMonster)
+            {
+                var at = LegendSightings.At(s, (s.From + s.To) / 2)!.Value;
+                var ship = sim.State.Ships.Values.First();
+                var berth = (ship.X, ship.Y);
+                (ship.X, ship.Y) = (at.X, at.Y);
+                here.Draw((s.From + s.To) / 2, 0);
+                Expect(here.Drawn.Count == 0, "the monster stays up beside a ship");
+                (ship.X, ship.Y) = berth;
+            }
+            here.Draw(s.To + 1, 0);
+            Expect(here.Drawn.Count == 0, $"{who} does not leave");
+        }
+        here.Free();
+        there.Free();
+        var real = New(match);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var (found, slowest) = (0, 0L);
+        for (var slot = 0; slot < 20; slot++)
+            foreach (var who in Enum.GetValues<Legend>())
+            {
+                var before = watch.ElapsedMilliseconds;
+                if (real.Sightings.Find(who, slot) is not null) found++;
+                slowest = Math.Max(slowest, watch.ElapsedMilliseconds - before);
+            }
+        real.Free();
+        Expect(found == 40, $"only {found} of 40 sightings on the real map");
+        GD.Print($"SMOKE: legends ok ({bigfoot} and {monster} triangles, slowest search {slowest} ms)");
+    }
+
     /// <summary>DD-163: how many groups a map has, where they go, that they flee and come back, and what hunters do to them.</summary>
     private static void CheckWildlife(GameSimulation match)
     {
@@ -921,6 +988,7 @@ public sealed partial class SmokeTest : Node
                 CheckHerds();
                 CheckWildlife(Sim);
                 CheckResidents();
+                CheckLegends(Sim);
                 CheckPonyCoats();
                 CheckGraphics();
             CheckAtmosphere();

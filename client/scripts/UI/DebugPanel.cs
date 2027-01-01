@@ -20,6 +20,9 @@ public sealed partial class DebugPanel : Control
     private readonly OptionButton _overlay = new();
     private OptionButton? _target;
     private double _next;
+    private readonly Label[] _legends = new Label[Enum.GetValues<Legend>().Length];
+    private readonly LegendSighting?[] _sightings = new LegendSighting?[Enum.GetValues<Legend>().Length];
+    private int _sightingLayout = int.MinValue;
 
     internal ShipArtPanel Ships { get; private set; } = null!;
     internal AudioDebugPanel? Audio { get; set; }
@@ -54,6 +57,18 @@ public sealed partial class DebugPanel : Control
         Ships = new ShipArtPanel();
         body.AddChild(Ships);
         Ships.Initialize(game);
+        body.AddChild(new HSeparator());
+        body.AddChild(UiTheme.Label("Rare sightings (DD-171)", 15));
+        foreach (var who in Enum.GetValues<Legend>())
+        {
+            body.AddChild(_legends[(int)who] = UiTheme.Label("", 13));
+            Button(who == Legend.Bigfoot ? "Go to Bigfoot" : "Go to the sea monster", () =>
+            {
+                // The middle of its way.
+                if (_sightings[(int)who] is not { } s || LegendSightings.At(s, (s.From + s.To) / 2) is not { } at) return;
+                game.CameraRig.JumpTo(new Vector3((float)at.X, 0, (float)at.Y), 14f);
+            });
+        }
         body.AddChild(new HSeparator());
         foreach (var title in new[] { "No overlay", "Grid", "Territory", "Road access (green / red)", "Ship navigation", "Cart paths", "Trade links" })
             _overlay.AddItem(title);
@@ -138,6 +153,7 @@ public sealed partial class DebugPanel : Control
                 _target.AddItem($"Ship #{ship.Id}", ship.Id);
             _target.Select(Math.Max(0, _target.GetItemIndex(selected)));
         }
+        ShowSightings(sim);
         var nav = WaterNavigation.For(sim).Stats;
         var net = d.Client?.Stats ?? d.Host?.Stats;
         var entities = s.Buildings.Count + s.Ships.Count + s.Carts.Count + s.Traders.Count + s.TradeRoutes.Count +
@@ -190,6 +206,21 @@ public sealed partial class DebugPanel : Control
         foreach (var ai in s.AiStates.Values)
             lines.Add($"AI, {ai.Phase}\n" + string.Join("\n", ai.Log.TakeLast(5).Select(l => l.Text)));
         _stats.Text = string.Join("\n", lines);
+    }
+
+    /// <summary>When and where the next sighting of each is. Looked for again when one is over or the land has changed.</summary>
+    private void ShowSightings(Simulation.GameSimulation sim)
+    {
+        var changed = _sightingLayout != _game.Driver.LayoutVersion;
+        _sightingLayout = _game.Driver.LayoutVersion;
+        foreach (var who in Enum.GetValues<Legend>())
+        {
+            ref var s = ref _sightings[(int)who];
+            if (changed || s is null || s.To <= sim.CurrentTick) s = _game.Legends.Sightings.Next(sim, who, sim.CurrentTick);
+            var wait = s is null ? 0 : (int)((s.From - sim.CurrentTick) / SimConstants.TicksPerSecond);
+            _legends[(int)who].Text = $"{(who == Legend.Bigfoot ? "Bigfoot" : "Sea monster")}: " +
+                (s is null || LegendSightings.At(s, (s.From + s.To) / 2) is not { } at ? "no place" : $"{(wait <= 0 ? "now" : $"in {wait / 60}:{wait % 60:00}")} at {at.X:0}, {at.Y:0}");
+        }
     }
 
     public override void _Draw()
