@@ -117,7 +117,7 @@ void fragment() {
 	float wavy = dist + (broad - 0.5) * 2.6 + (vnoise(p * 0.55) - 0.5) * 0.9;
 	vec3 c = mix(c_mid, c_deep, smoothstep(3.0, 8.5, wavy));
 	c *= 0.90 + 0.20 * fbm(p * 0.21 + vec2(-time * 0.015, time * 0.01));
-	c = mix(c_shallow, c, smoothstep(0.4, 2.4, wavy));
+	c = mix(c_shallow, c, smoothstep(0.3, 3.1, wavy));
 	float caps = 0.0;
 	float open_sea = smoothstep(0.8, 2.4, dist);
 	if (open_sea > 0.0) {
