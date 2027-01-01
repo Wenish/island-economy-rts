@@ -239,6 +239,13 @@ trees. Give all lumps of a crown the same `core` point, otherwise every lump sha
 `far` version below 60 triangles. Crops are one mesh per tile and have rows along X. Fruits only appear on the ripe
 version.
 
+Small things on the ground (tufts, flowers, pebbles, gravel, DD-177) must never look as if they float:
+
+- Model the lowest part a little below y = 0, stones with about a third in the ground. Blossoms need a stalk.
+- Put them on `TerrainBuilder.GroundAt`, the ground as it is drawn. `TerrainField.Height` is smoother and lies higher at the edge of a bank.
+- Give the mesh a soft spot with `shade:` in `NatureMeshes.Get`, a little larger than the thing itself. Real shadows stay off.
+- Compare with `references/45-grounded-details-before-after.jpg`, also at zoom 44: no dark dots may be left on the meadow.
+
 ## Ships
 
 Everything about ships is in [ships.md](ships.md): the seven designs, the parts kit, yards that turn, deck loads, checks. In short: each
@@ -249,6 +256,8 @@ Banks of rivers and lakes (DD-166), view with `--art-lab=rivers` at `38,37,8`:
 
 - `ScatterRenderer.Bank` puts reeds (`NatureMeshes.Reeds`), gravel and flat river stones along the water. Only in spots: long stretches of
   every bank stay free, and nothing stands beside springs and rapids. They disappear below buildings, roads and bridges.
+- Gravel is one stone per instance, three to seven in a spot, each where the bank meets the water and tilted with it. Never model a patch of stones as
+  one mesh: it cannot follow the bank, its edge floats, and the same patch is recognised everywhere.
 - Reeds are full clumps of leaves with one or two brown heads. Many heads in a row look like a fence.
 - A stone in the river belongs to the foam behind it, see [technical-art-guide.md](technical-art-guide.md#water). Never put one elsewhere.
 

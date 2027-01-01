@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-177 – Kleine Details sitzen fest am Boden
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Steine, Blumen, Gras und Schilf dürfen nicht schweben.
+  - **Kies am Ufer:** nur noch etwa halb so viele Stellen, jede anders, mit 3 bis 7 einzelnen Steinen verschiedener Grösse an der Wasserlinie.
+  - **Wiese:** Die Menge an Gras, Blumen und Steinen bleibt gleich.
+  - **Schatten:** ein einfacher weicher Fleck unter jedem dieser kleinen Dinge. Er muss sehr wenig Leistung kosten und nicht detailliert sein.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** Der Schatten läuft beim Herauszoomen aus, sonst wirkt die Wiese gesprenkelt. Schilf hat keinen Fleck, nur einen dunkleren Fuss. Blumen haben Stiele und ein gemeinsames Blattpolster.
+  - Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+- Begründung: Die kleinen Steine am Fluss und die Details auf der Wiese wirkten schwebend, der Kies zu sehr nach Muster.
+- Betrifft: GDD §25.1, `docs/art-direction/asset-production-guide.md`, `docs/art-direction/technical-art-guide.md`, Feature-Matrix „Details am Boden“
+- Ergänzt: DD-088, DD-166
+
 ### DD-176 – Feuer aus runden Flammen statt Zungen
 - Datum: 2027-01-01
 - Status: Gültig

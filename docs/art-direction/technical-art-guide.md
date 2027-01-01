@@ -203,6 +203,11 @@ One directional light with an orthogonal shadow map. `CameraRig` keeps the camer
 `WorldLight.FitShadows`, so the map covers exactly the visible range. The camera is orthographic, its distance does not
 change the picture. If shadows vanish or get coarse, check `FitShadows` first.
 
+**Contact shade** (DD-177). Tufts, flowers, pebbles and gravel cast no real shadow, there are thousands of them. Their meshes have a second surface instead: two
+triangles with `contact_shade.gdshader`, which multiplies the ground with a soft spot. It is part of the MultiMesh, so it hides, shrinks and thins out with the thing
+and costs one draw call per visible MultiMesh. It is drawn before the water, so no spot lies on a river. It fades with the size of a pixel, like the darker foot
+of the details in `painted_body.gdshaderinc`, otherwise the meadow looks peppered from afar.
+
 ## Time of day and weather
 
 Two systems that know nothing of each other (DD-117). `AtmosphereSchedule` derives both from the match seed and the tick, so nothing is
