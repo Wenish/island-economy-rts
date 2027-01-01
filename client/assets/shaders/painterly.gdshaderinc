@@ -42,33 +42,49 @@ float hash12(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
-float hash13(vec3 p) {
-	p = fract(p * 0.1031);
-	p += dot(p, p.zyx + 31.32);
-	return fract((p.x + p.y) * p.z);
-}
-
 vec2 hash22(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.xx + p3.yz) * p3.zy);
 }
 
+// Random values for lattice points, which several cells work out on their own. They count in integers: the compiler rounds the float
+// hashes above differently for each corner, now and then that turns 0 into 1, and the pattern gets a hard edge between two cells.
+// Use the float hashes only for values that stay within one cell.
+uint lattice_bits(uint h) {
+	h = (h ^ (h >> 16u)) * 0x7feb352du;
+	h = (h ^ (h >> 15u)) * 0x846ca68bu;
+	return h ^ (h >> 16u);
+}
+
+float lattice(ivec2 i) {
+	return float(lattice_bits(uint(i.x) * 73856093u ^ uint(i.y) * 19349663u) >> 8u) / 16777216.0;
+}
+
+float lattice3(ivec3 i) {
+	return float(lattice_bits(uint(i.x) * 73856093u ^ uint(i.y) * 19349663u ^ uint(i.z) * 83492791u) >> 8u) / 16777216.0;
+}
+
+vec2 lattice_pair(ivec2 i) {
+	uint h = lattice_bits(uint(i.x) * 73856093u ^ uint(i.y) * 19349663u);
+	return vec2(uvec2(h & 0xffffu, h >> 16u)) / 65536.0;
+}
+
 float vnoise(vec2 p) {
-	vec2 i = floor(p);
+	ivec2 i = ivec2(floor(p));
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
-		mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+	return mix(mix(lattice(i), lattice(i + ivec2(1, 0)), f.x),
+		mix(lattice(i + ivec2(0, 1)), lattice(i + ivec2(1, 1)), f.x), f.y);
 }
 
 float vnoise3(vec3 p) {
-	vec3 i = floor(p);
+	ivec3 i = ivec3(floor(p));
 	vec3 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(
-		mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
-		mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+		mix(mix(lattice3(i), lattice3(i + ivec3(1, 0, 0)), f.x), mix(lattice3(i + ivec3(0, 1, 0)), lattice3(i + ivec3(1, 1, 0)), f.x), f.y),
+		mix(mix(lattice3(i + ivec3(0, 0, 1)), lattice3(i + ivec3(1, 0, 1)), f.x), mix(lattice3(i + ivec3(0, 1, 1)), lattice3(i + ivec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
 float fbm(vec2 p) {
@@ -77,16 +93,16 @@ float fbm(vec2 p) {
 
 // Distance to the nearest cell point (x) and a random value of that cell (y).
 vec2 cells(vec2 p) {
-	vec2 i = floor(p);
+	ivec2 i = ivec2(floor(p));
 	vec2 f = fract(p);
 	float best = 8.0;
 	float id = 0.0;
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
-			vec2 g = vec2(float(x), float(y));
-			vec2 r = g + hash22(i + g) * 0.8 + 0.1 - f;
+			ivec2 g = ivec2(x, y);
+			vec2 r = vec2(g) + lattice_pair(i + g) * 0.8 + 0.1 - f;
 			float d = dot(r, r);
-			if (d < best) { best = d; id = hash12(i + g + 7.7); }
+			if (d < best) { best = d; id = lattice(i + g + ivec2(7919, 0)); }
 		}
 	}
 	return vec2(sqrt(best), id);

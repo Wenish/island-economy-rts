@@ -180,6 +180,10 @@ puts it all on the sun, the environment and the shader globals `air_*`, and hold
   grey water into pink. By day and in a storm the pool nearly goes.
 - **Rough sea** is painted, the surface stays flat: `swell` in `water.gdshader` draws the waves from `air_sea` (lit back, dark face, torn foam).
   Only a storm breaks, rain gets the soft swell. Surf and the foam around rocks grow with it, ships pitch (`ShipRenderer`).
+- **Noise counts its lattice points in integers** (`lattice`, `lattice3`, `lattice_pair` in `painterly.gdshaderinc`). Every cell works out its
+  corners on its own, and the compiler may round a float hash differently for each. About one corner in a hundred jumped from 0 to 1: straight
+  edges in the sea and cut strokes that drifted along. `hash12` and `hash22` are only for values that no neighbour cell works out again.
+- **The clocks of sea and wind start over after 4 hours** (`Atmosphere.ClockSeconds`, `time_rollover_secs` for `TIME`), patterns jump at that moment.
 - **Broad noise is baked** (`AirNoise`, read with `soft_noise`). The fog covers every pixel, `fbm` there costs more than all the rest.
 - **Clocks of wind and sea are summed up in C#.** `TIME * speed` in a shader jumps when the speed changes.
 - **Weather belongs to the world, never to the screen.** Rain that sticks to the picture while the island moves below makes people sick.

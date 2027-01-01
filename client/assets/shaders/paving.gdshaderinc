@@ -44,8 +44,8 @@ vec3 slab(vec3 c, vec2 q, vec2 size, float id, float moss, float px) {
 // Round field stones in loose rows. x = distance to the edge of the stone in tiles, y = random value, middle = from p to its middle.
 vec2 cobble_at(vec2 p, out vec2 middle) {
 	vec2 q = p * COBBLES;
-	vec2 i = floor(q);
-	vec2 f = q - i;
+	ivec2 i = ivec2(floor(q));
+	vec2 f = q - vec2(i);
 	float best = 9.0;
 	float next = 9.0;
 	vec2 a = vec2(0.0);
@@ -53,9 +53,9 @@ vec2 cobble_at(vec2 p, out vec2 middle) {
 	float id = 0.0;
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
-			vec2 g = vec2(float(x), float(y));
-			vec2 h = hash22(i + g);
-			vec2 r = g + 0.5 + (h - 0.5) * 0.62 - f;
+			ivec2 g = ivec2(x, y);
+			vec2 h = lattice_pair(i + g);
+			vec2 r = vec2(g) + 0.5 + (h - 0.5) * 0.62 - f;
 			float d = dot(r, r);
 			if (d < best) {
 				next = best;

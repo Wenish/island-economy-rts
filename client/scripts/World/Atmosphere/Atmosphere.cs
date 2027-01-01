@@ -31,6 +31,10 @@ public sealed partial class Atmosphere : Node3D
     /// moves in every frame would crawl along the edges.</summary>
     private const float TurnStep = 0.05f;
 
+    /// <summary>Wind and waves jump once when their clocks start over, so that comes late. Longer, and the rounding of floats makes them
+    /// stutter. The same as <c>time_rollover_secs</c> in project.godot.</summary>
+    private const double ClockSeconds = 4 * 3600;
+
     private SimDriver _driver = null!;
     private CameraRig _camera = null!;
     private float _rain, _fog, _storm, _wet;
@@ -168,8 +172,8 @@ public sealed partial class Atmosphere : Node3D
         Air = air;
         if (!LaunchOptions.Freeze)
         {
-            _windTime = (_windTime + delta * Mathf.Lerp(1f, air.Wind, 0.45f)) % 3600;
-            _seaTime = (_seaTime + delta * (1f + air.Sea * 1.1f)) % 3600;
+            _windTime = (_windTime + delta * Mathf.Lerp(1f, air.Wind, 0.45f)) % ClockSeconds;
+            _seaTime = (_seaTime + delta * (1f + air.Sea * 1.1f)) % ClockSeconds;
         }
         WorldLight.Show(air, TurnStep);
         Publish(air);

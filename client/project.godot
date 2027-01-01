@@ -144,6 +144,7 @@ unit_formation={
 [rendering]
 
 renderer/rendering_method="forward_plus"
+limits/time/time_rollover_secs=14400.0
 anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.16, 0.32, 0.42, 1)
 
