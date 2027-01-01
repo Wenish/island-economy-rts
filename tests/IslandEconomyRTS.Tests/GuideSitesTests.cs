@@ -149,6 +149,50 @@ public class GuideSitesTests(ITestOutputHelper output)
         Assert.True(town.SlowestMs < 500, $"a suggestion took {town.SlowestMs:0} ms");
     }
 
+    /// <summary>The guide remembers what fits. It must notice a new quarry, and the quick check before the walk to it must not lose a site.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("proc_isles_g7_fair_rc_2_914_a_th")]
+    [InlineData("proc_isles_g7_fair_rc_2_470_a_sm")]
+    [InlineData("proc_isles_g7_fair_fc_2_2838_a_tl")]
+    [InlineData("proc_isles_g7_fair_ns_2_2542_a_ts")]
+    [InlineData("proc_isles_g7_fair_ns_2_3333_a_mm")]
+    [InlineData("proc_isles_g7_rand_ns_2_222_a_tl")]
+    public void AMasonFitsOnlyOnceAQuarryStands(string mapId)
+    {
+        var town = new Town(mapId);
+        var (sim, planner) = (town.Sim, SettlementPlanner.For(town.Sim));
+        var mason = sim.Content.GetBuilding(AiContentIds.Stonemason);
+        Assert.False(planner.HasFreeQuarry(Player, town.Home));
+        Assert.False(town.Sites.HasSite(mason.Id, town.Home));
+
+        // Settlers unlock the quarry.
+        town.Follow(AiContentIds.Fisherman);
+        town.Follow(AiContentIds.Marketplace);
+        town.Houses(10);
+        town.Build.FillResidences(town.Home);
+        town.Build.UpgradeResidences(Player, town.Home, 8);
+        town.Build.FillResidences(town.Home);
+        for (var i = 0; i < 4 && town.Follow(AiContentIds.Quarry, required: false).Count == 0; i++) town.Follow(AiContentIds.Marketplace);
+        var quarry = Assert.Single(town.Own(AiContentIds.Quarry));
+        Assert.True(planner.HasFreeQuarry(Player, town.Home));
+        Assert.True(town.Sites.HasSite(mason.Id, town.Home));
+
+        var (w, h) = Footprint.RotatedSize(sim.Content.GetBuilding(quarry.DefId).Footprint.Width, sim.Content.GetBuilding(quarry.DefId).Footprint.Height, quarry.Rotation);
+        var (mw, mh) = (mason.Footprint.Width, mason.Footprint.Height);
+        var reached = 0;
+        for (var y = -25; y < 25; y++)
+        for (var x = -25; x < 25; x++)
+        {
+            var at = quarry.Origin.Offset(x, y);
+            if (!sim.Map.InBounds(at) || QuarryRules.FindQuarry(sim, Player, mason, at, 0) is null) continue;
+            reached++;
+            var gap = Math.Max(Math.Max(-(x + mw - 1), x - (w - 1)), Math.Max(-(y + mh - 1), y - (h - 1)));
+            Assert.True(gap <= mason.QuarryRange + 2, $"a mason {gap} tiles away reaches the quarry");
+        }
+        Assert.True(reached > 0);
+    }
+
     [Fact]
     public void ABuildingWithoutARoadGetsOne()
     {

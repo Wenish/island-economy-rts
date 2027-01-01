@@ -298,12 +298,14 @@ public sealed class SettlementPlanner
         // Trading Post at a river mouth still finds the plain sites behind them (DD-016, generated maps).
         var n2 = def.QuarryRange > 0 ? _candidates.Count : Math.Min(MaxCheckedCandidates * 4, _candidates.Count);
         var checkedSites = 0;
+        if (def.QuarryRange > 0) CollectFreeQuarries(playerId, s);
         for (var i = 0; i < n2; i++)
         {
             if (def.QuarryRange <= 0 && checkedSites >= MaxCheckedCandidates) break;
             checkedSites++;
             var c = _candidates[i];
-            if (def.QuarryRange > 0 && QuarryRules.FindQuarry(_sim, playerId, def, c.Origin, c.Rotation) is null)
+            // The walk to a quarry is searched for every site, so sites too far from all of them are left out first.
+            if (def.QuarryRange > 0 && (!AnyInReach(_freeQuarries, c.Origin, c.W, c.H, def.QuarryRange + 2) || QuarryRules.FindQuarry(_sim, playerId, def, c.Origin, c.Rotation) is null))
                 continue;
             if (!PlacementCheck.CheckBuilding(_sim, playerId, def.Id, c.Origin, c.Rotation, _preview))
             {
@@ -630,6 +632,28 @@ public sealed class SettlementPlanner
         }
         if (_consumers.Count > 0 && !AnyInReach(_consumers, origin, w, h, -1)) penalty += OutsideConsumerPenalty;
         return penalty;
+    }
+
+    private readonly List<(TilePos Origin, int W, int H, int Radius)> _freeQuarries = [];
+
+    /// <summary>True if a quarry of the settlement takes another mason. Without one no mason has a site.</summary>
+    public bool HasFreeQuarry(int playerId, SettlementState s)
+    {
+        CollectFreeQuarries(playerId, s);
+        return _freeQuarries.Count > 0;
+    }
+
+    /// <summary>Quarries of the settlement that take another mason (<see cref="QuarryRules.FindQuarry"/>).</summary>
+    private void CollectFreeQuarries(int playerId, SettlementState s)
+    {
+        _freeQuarries.Clear();
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id || b.OwnerId != playerId || !b.Enabled || b.Construction != ConstructionState.Completed) continue;
+            if (_sim.Content.FindBuilding(b.DefId) is not { QuarrySlots: > 0 } def || QuarryRules.Occupancy(_sim, b) >= def.QuarrySlots) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            _freeQuarries.Add((b.Origin, w, h, 0));
+        }
     }
 
     /// <summary>True if any footprint in <paramref name="list"/> is within the Chebyshev gap <paramref name="radius"/>

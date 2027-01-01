@@ -202,7 +202,54 @@ public sealed class GuideSites
     }
 
     private readonly Dictionary<(string Def, int Settlement, bool Tight), bool> _room = [];
-    private (int Layout, int Ready) _roomLayout = (int.MinValue, 0);
+    private readonly Dictionary<int, (int Layout, int Print, long Tick)> _surroundings = [];
+
+    /// <summary>Tiles around a settlement whose buildings can matter for a site in it, such as a fisherman of a neighbour.</summary>
+    private const int SurroundingTiles = 24;
+
+    /// <summary>A search is repeated after this many ticks at the latest: few sites also depend on coins for quays and bridges.</summary>
+    private const long RoomTicks = 30 * 20;
+
+    /// <summary>Forgets what fits into a settlement once something changed in or around it. Others build all the time somewhere on the
+    /// map, and looking for a site that does not exist takes long.</summary>
+    private void CheckSurroundings(SettlementState s)
+    {
+        var layout = Sim.Grid.LayoutVersion;
+        var tick = Sim.CurrentTick;
+        var known = _surroundings.TryGetValue(s.Id, out var old);
+        var due = !known || tick - old.Tick >= RoomTicks || tick < old.Tick;
+        if (!due && old.Layout == layout) return;
+        var print = Surroundings(s);
+        if (due || print != old.Print)
+        {
+            foreach (var key in _room.Keys.Where(k => k.Settlement == s.Id).ToList()) _room.Remove(key);
+            old.Tick = tick;
+        }
+        _surroundings[s.Id] = (layout, print, old.Tick);
+    }
+
+    /// <summary>Fingerprint of everything a site search reads: land, buildings, roads and plants.</summary>
+    private int Surroundings(SettlementState s)
+    {
+        var bounds = Planner.TerritoryBounds(s);
+        bool Close(TilePos t) => t.X >= bounds.MinX - SurroundingTiles && t.X <= bounds.MaxX + SurroundingTiles
+            && t.Y >= bounds.MinY - SurroundingTiles && t.Y <= bounds.MaxY + SurroundingTiles;
+        // Sums, so the order of the entries does not matter.
+        var sum = HashCode.Combine(bounds, Sim.Grid.TerritoryTileCount(s.Id), s.OwnerId);
+        unchecked
+        {
+            foreach (var b in Sim.State.Buildings.Values)
+                if (b.OwnerId == _player || Close(b.Origin))
+                    sum += HashCode.Combine(HashCode.Combine(b.Id, b.DefId, b.OwnerId, b.SettlementId), b.Construction, b.IsRuin, b.GateClosed, b.Enabled, b.IsRoadConnected);
+            foreach (var road in Sim.State.Roads.Values)
+                if (Close(road.Tile)) sum += HashCode.Combine(1, road.Tile, road.OwnerId, road.Kind);
+            foreach (var plant in Sim.State.Vegetation.Values)
+                if (Close(plant.Tile)) sum += HashCode.Combine(2, plant.Tile, plant.Kind, plant.Crop);
+            foreach (var i in Sim.State.ClearedForestTiles)
+                if (Close(Sim.Map.PosOf(i))) sum += HashCode.Combine(3, i);
+        }
+        return sum;
+    }
 
     /// <summary>True if a building fits somewhere in the settlement, whether the player can pay it right now or not.</summary>
     /// <param name="defId">Building.</param>
@@ -210,15 +257,10 @@ public sealed class GuideSites
     /// <param name="tight">Also count the gaps between the blocks, the last resort of the suggestions.</param>
     public bool HasSite(string defId, SettlementState s, bool tight = false)
     {
-        // A finished quarry makes room for a mason.
-        var layout = (Sim.Grid.LayoutVersion, Sim.State.Buildings.Values.Count(b => b.SettlementId == s.Id && b.Construction == ConstructionState.Completed));
-        if (_roomLayout != layout)
-        {
-            _room.Clear();
-            _roomLayout = layout;
-        }
+        CheckSurroundings(s);
         if (_room.TryGetValue((defId, s.Id, tight), out var known)) return known;
-        return _room[(defId, s.Id, tight)] = Content.FindBuilding(defId) is { } def && Groups(def, s).SelectMany(g => g.Requests).Where(r => tight || !r.AnyOffset).Any(r => Planner.FindSite(_player, s, r) is { Reason:
+        return _room[(defId, s.Id, tight)] = Content.FindBuilding(defId) is { } def
+            && (def.QuarryRange <= 0 || Planner.HasFreeQuarry(_player, s)) && Groups(def, s).SelectMany(g => g.Requests).Where(r => tight || !r.AnyOffset).Any(r => Planner.FindSite(_player, s, r) is { Reason:
             CommandRejectReason.None or CommandRejectReason.InsufficientFunds or CommandRejectReason.InsufficientResources or CommandRejectReason.NotUnlocked });
     }
 
