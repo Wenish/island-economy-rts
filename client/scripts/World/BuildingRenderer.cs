@@ -189,6 +189,20 @@ public sealed partial class BuildingRenderer : Node3D
         BuildingMeshFactory.Rivers = RiverFlow.For(heights.Map);
         BuildingMeshFactory.Prepare(_sim.Content, _sim.State.Buildings.Values);
         Sync();
+        driver.BeforeTick += GiveWay;
+    }
+
+    public override void _ExitTree()
+    {
+        if (_driver is not null) _driver.BeforeTick -= GiveWay;
+    }
+
+    /// <summary>Called before every tick and once per frame, so that the boats make every step on every machine, whatever the frame rate (DD-173).</summary>
+    private void GiveWay()
+    {
+        var t = FrameProfile.Now();
+        Boats?.GiveWay.Step(_sim);
+        FrameProfile.Add("Boats.giveway", t);
     }
 
     /// <summary>Walkers, carts and construction progress of buildings well outside the camera view are not updated
@@ -227,6 +241,7 @@ public sealed partial class BuildingRenderer : Node3D
             FrameProfile.Add("Buildings.sync", profileStart);
         }
         profileStart = FrameProfile.Now();
+        GiveWay();
         ProcessEntries((float)delta);
         FrameProfile.Add("Buildings.walkers", profileStart);
     }
@@ -309,6 +324,7 @@ public sealed partial class BuildingRenderer : Node3D
                 }
                 e.Node.QueueFree();
                 _entries.Remove(b.Id);
+                Boats?.GiveWay.Remove(b.Id);
             }
             var def = _sim.Content.FindBuilding(b.DefId);
             if (def is null) continue;
@@ -329,9 +345,10 @@ public sealed partial class BuildingRenderer : Node3D
                     {
                         Puffs = Puffs, Felling = Felling, Wild = Wild,
                         Boat = Boats is not null && trade == Trade.Angler && FishingTrips.HasBoat(b)
-                            ? new FishingBoat(node, def.FactionOnly switch { "pirates" => BoatKind.Pirate, "natives" => BoatKind.Canoe, _ => BoatKind.Rowing }, ShoreDocks.Facing(_heights.Map, def, b.Origin, b.Rotation), Boats)
+                            ? new FishingBoat(node, def.FactionOnly switch { "pirates" => BoatKind.Pirate, "natives" => BoatKind.Canoe, _ => BoatKind.Rowing }, Boats)
                             : null,
                     };
+                if (e.Worker?.Boat is not null) Boats!.GiveWay.Add(b, ShoreDocks.Facing(_heights.Map, def, b.Origin, b.Rotation));
                 if (def.Gate && BuildingModels.ClosedGate(visual) is { } leaves)
                 {
                     e.Gate = new MeshInstance3D { Name = "Gate", Mesh = leaves, Visible = false };
@@ -352,6 +369,7 @@ public sealed partial class BuildingRenderer : Node3D
         {
             _entries[id].Node.QueueFree();
             _entries.Remove(id);
+            Boats?.GiveWay.Remove(id);
         }
     }
 

@@ -377,6 +377,7 @@ internal sealed class WorkerFigure
                 work = new WorkTime(Trade.Boatman, 0f, 1f);
                 break;
             case FishingPhase.Rowing:
+            case FishingPhase.Fishing when boat.GivesWay:
                 (facing, work) = (boat.RowsForward ? ahead : -ahead, new WorkTime(Trade.Rower, FishingBoat.Strokes(now), 1f));
                 break;
             default:

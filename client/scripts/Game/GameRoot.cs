@@ -96,6 +96,7 @@ public sealed partial class GameRoot : Node3D
         var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Wild = wildlife, Felling = Felling, Spray = new SprayRenderer { Name = "Spray" }, Boats = new FishingBoats() };
         AddChild(buildings);
         buildings.Initialize(Driver, heights);
+        if (LaunchOptions.ArtLab?.StartsWith("fishing:", StringComparison.Ordinal) == true) ArtLab.ShowGiveWay(sim, buildings.Boats);
         AddChild(buildings.Spray); // after the buildings, whose fire carts report to it
         buildings.Spray.Initialize(heights);
         AddChild(Felling); // after the buildings, whose woodcutters report to it

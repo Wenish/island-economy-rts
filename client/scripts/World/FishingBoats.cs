@@ -3,7 +3,6 @@ using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
-using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
@@ -31,6 +30,9 @@ public sealed class FishingBoats
 
     /// <summary>Boats that were shown on a trip so far (tests).</summary>
     internal HashSet<int> Out { get; } = [];
+
+    /// <summary>Where the boats are beside their routes because of ships (DD-173). Stepped by <see cref="BuildingRenderer"/>.</summary>
+    internal FishingGiveWay GiveWay { get; } = new();
 
     /// <summary>Game time that all players share, for everything that rocks.</summary>
     internal static double Clock(GameSimulation sim, FrameTime time) => (sim.CurrentTick - 1 + time.Alpha) / (double)SimConstants.TicksPerSecond;
@@ -90,19 +92,18 @@ internal sealed class FishingBoat
     private readonly FishingBoats _water;
     private readonly MeshInstance3D _hull, _starboard, _haul;
     private readonly MeshInstance3D? _port;
-    private readonly int _facing;
-    private (GridIndex Grid, int Layout, ulong Seed)? _found;
     private FishingTrip? _trip;
-    private FishingMoment? _home;
     private Vector2? _last;
     private (long From, long To)? _cycle;
     /// <summary>Night or storm at some moment of the current cycle.</summary>
     private (bool Night, bool Storm) _rough;
     private bool _hauled;
+    /// <summary>Speed beside the route, and how much he rows because of it (0 to 1).</summary>
+    private float _aside, _pull;
 
-    public FishingBoat(Node3D parent, BoatKind kind, int facing, FishingBoats water)
+    public FishingBoat(Node3D parent, BoatKind kind, FishingBoats water)
     {
-        (_boat, _facing, _water) = (ShipModels.GetBoat(kind), facing, water);
+        (_boat, _water) = (ShipModels.GetBoat(kind), water);
         _hull = new MeshInstance3D { Name = "Boat", Mesh = _boat.Hull.Mesh, Visible = false };
         parent.AddChild(_hull);
         _starboard = new MeshInstance3D { Name = "Oar", Mesh = _boat.Oar };
@@ -113,6 +114,8 @@ internal sealed class FishingBoat
 
     /// <summary>He looks ahead with a paddle and back with oars.</summary>
     public bool RowsForward => _boat.Paddle;
+    /// <summary>He rows away from a ship or back to his place instead of fishing.</summary>
+    public bool GivesWay => _pull > 0.5f;
     /// <summary>Fishing places of the current trip.</summary>
     public int Places => _trip?.Places ?? 0;
     /// <summary>Middle of the floor in this frame.</summary>
@@ -137,17 +140,12 @@ internal sealed class FishingBoat
     /// <summary>Shows the boat; null if the fisher works on the landing in this cycle.</summary>
     public FishingMoment? Update(GameSimulation sim, BuildingState b, double behind, FrameTime time, PuffRenderer? puffs)
     {
-        var key = (sim.Grid, sim.Grid.LayoutVersion, FishingTrips.Seed(sim, b));
-        // Something was built somewhere, which rarely concerns this boat: the huts look again one after the other within a few frames.
-        var elsewhere = _found is { } found && found.Grid == key.Grid && found.Seed == key.Item3 && time.Seconds >= 0f && !ViewDetail.Turn(b.Id);
-        if (_found != key && !elsewhere)
-        {
-            _found = key;
-            _home = FishingTrips.Moored(sim, b, _facing);
-            _trip = FishingTrips.Find(sim, b, _facing);
-        }
+        // While the match is paused the huts cannot take turns by its clock.
+        (_trip, var home) = _water.GiveWay.Plan(sim, b, time.Seconds < 0f || sim.IsPaused && ViewDetail.Turn(b.Id));
         FishingMoment? trip = b.Status == ProductionStatus.Producing && _trip is not null && !StaysIn(sim, b) ? FishingTrips.At(sim, b, _trip, behind) : null;
-        if ((trip ?? _home) is not { } now)
+        if (trip is not null) trip = Aside(trip.Value, _water.GiveWay.Get(b.Id, time.Alpha), out _pull);
+        else _aside = _pull = 0f;
+        if ((trip ?? home) is not { } now)
         {
             _hull.Visible = false;
             _last = null;
@@ -172,9 +170,22 @@ internal sealed class FishingBoat
         MoveOars(rows, now);
         var hauled = trip is not null && now.HasCatch && !(now.Phase == FishingPhase.Unloading && now.Seconds > now.Length * 0.5);
         if (hauled != _hauled) _haul.Visible = _hauled = hauled;
-        var speed = rows ? (float)(FishingTrips.Speed * Math.Clamp(Math.Min(now.Seconds, now.Length - now.Seconds), 0, 1)) : 0f;
-        _water.Track(b.Id, _boat.Hull, at, heading, speed * 1.6f, now.Phase is FishingPhase.Ashore or FishingPhase.Unloading);
+        var speed = rows ? (float)(FishingTrips.Speed * Ramp(now)) : 0f;
+        _water.Track(b.Id, _boat.Hull, at, heading, Mathf.Max(speed, _aside) * 1.6f, now.Phase is FishingPhase.Ashore or FishingPhase.Unloading);
         return trip;
+    }
+
+    /// <summary>1 while he rows at full speed, less at both ends of a way.</summary>
+    private static double Ramp(in FishingMoment now) => Math.Clamp(Math.Min(now.Seconds, now.Length - now.Seconds), 0, 1);
+
+    /// <summary>The boat beside its route, out of the way of a ship. A fisher who is moved puts his rod down and rows.</summary>
+    private FishingMoment Aside(in FishingMoment now, in BoatOffset aside, out float pull)
+    {
+        _aside = (float)aside.Speed;
+        pull = Mathf.SmoothStep(0.03f, 0.16f, _aside);
+        if (aside == default) return now;
+        var (x, y) = FishingGiveWay.Heading(now, aside);
+        return now with { X = now.X + aside.X, Y = now.Y + aside.Y, DirX = x, DirY = y, Rowed = now.Rowed + aside.Rowed };
     }
 
     private void MoveOars(bool rows, in FishingMoment now)
@@ -183,6 +194,7 @@ internal sealed class FishingBoat
         var phase = Mathf.PosMod(strokes, 1f) * Mathf.Tau;
         // Into the water at the bow, through it to the stern, back above it. They come out and in softly at both ends of the way.
         var share = rows ? Mathf.SmoothStep(0f, 0.5f, (float)Math.Min(now.Seconds, now.Length - now.Seconds)) : 0f;
+        share = Mathf.Max(share, _pull);
         var (sweep, dip) = (0.55f * Mathf.Cos(phase), 0.30f - 0.26f * Mathf.Sin(-phase));
         var lock_ = _boat.Rowlock;
         if (_port is null)
