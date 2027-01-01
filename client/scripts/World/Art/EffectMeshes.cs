@@ -21,7 +21,7 @@ public static class EffectMeshes
         if (Fires.TryGetValue(building, out var known)) return known;
         var faces = building.GetFaces();
         var seats = new List<Vector3>();
-        var body = Body(building, width, height).Grow(-0.05f);
+        var body = Body(building, width, height).Grow(-0.12f);
         var (nx, nz) = (width * 4, height * 4);
         for (var i = 0; i < nx; i++)
         for (var j = 0; j < nz; j++)
@@ -30,20 +30,18 @@ public static class EffectMeshes
             var z = (j + 0.2f + 0.6f * TerrainHeights.Hash01(i, j, 32)) / nz * height - height / 2f;
             if (body.HasPoint(new Vector2(x, z)) && TopAt(faces, x, z) is var y and > 0.35f) seats.Add(new Vector3(x, y, z));
         }
-        // Every third seat burns, the highest ones always.
+        // Few large fires read as one blaze. The highest seats always burn, the others are spread over the whole roof.
         seats.Sort((a, b) => b.Y.CompareTo(a.Y));
-        var burning = seats.Where((_, i) => i < 2 || i % 3 == 0).Take(4 + width * height * 2).ToArray();
+        // Trees and sheds in the yard do not burn.
+        if (seats.Count > 0 && seats[seats.Count / 2].Y * 0.62f is var roof) seats.RemoveAll(s => s.Y < roof);
+        var fires = Math.Min(4 + width * height, MaxFires);
+        var chosen = new List<Vector3>();
+        foreach (var seat in seats.Take(2).Concat(seats.Skip(2).Select((s, i) => (Seat: s, Order: TerrainHeights.Hash01(i, width, 36))).OrderBy(s => s.Order).Select(s => s.Seat)))
+            if (chosen.Count < fires && chosen.All(c => c.DistanceSquaredTo(seat) > 0.17f)) chosen.Add(seat);
+        var burning = chosen.OrderByDescending(s => s.Y).ToArray();
         if (burning.Length == 0) burning = [new Vector3(0, 0.05f, 0)];
-        var tool = new SurfaceTool();
-        tool.Begin(Mesh.PrimitiveType.Triangles);
-        for (var i = 0; i < burning.Length; i++)
-        {
-            var size = 0.38f + 0.30f * TerrainHeights.Hash01(i, width, 33);
-            Tongue(tool, burning[i] - new Vector3(0, 0.06f, 0), size, TerrainHeights.Hash01(i, height, 34));
-            Tongue(tool, burning[i] + new Vector3(0.13f, -0.10f, 0.07f), size * 0.6f, TerrainHeights.Hash01(i, height, 35));
-        }
-        tool.SetMaterial(Materials.Flame);
-        return Fires[building] = (tool.Commit(), burning.Take(Math.Max(2, width * height / 2)).Take(6).ToArray());
+        var flames = Blazes(burning.Select((seat, i) => (seat - new Vector3(0, 0.05f, 0), 0.42f + 0.44f * TerrainHeights.Hash01(i, width, 33), TerrainHeights.Hash01(i, height, 34))));
+        return Fires[building] = (flames, burning.Take(Math.Max(2, width * height / 2)).Take(6).ToArray());
     }
 
     /// <summary>Ground rectangle of the building itself, without yard, fences, trees and flag poles: the middle 94 % of the
@@ -87,14 +85,23 @@ public static class EffectMeshes
         }
     }
 
-    /// <summary>Flames at free places, for ships on fire (DD-157).</summary>
-    public static ArrayMesh Tongues(IEnumerable<(Vector3 Foot, float Size, float Seed)> tongues)
+    /// <summary>Fires at free places, also for ships (DD-157) and camp fires. Size = about the height of the fire.</summary>
+    public static ArrayMesh Blazes(IEnumerable<(Vector3 Foot, float Size, float Seed)> fires)
     {
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
-        foreach (var (foot, size, seed) in tongues) Tongue(tool, foot, size, seed);
+        Aabb? bounds = null;
+        foreach (var (foot, size, seed) in fires)
+        {
+            Blaze(tool, foot, size, seed);
+            // The shader lifts the lumps far above the mesh.
+            var reach = new Aabb(foot - new Vector3(1f, 0.5f, 1f) * size, new Vector3(2f, 2.8f, 2f) * size);
+            bounds = bounds?.Merge(reach) ?? reach;
+        }
         tool.SetMaterial(Materials.Flame);
-        return tool.Commit();
+        var mesh = tool.Commit();
+        if (bounds is { } box) mesh.CustomAabb = box;
+        return mesh;
     }
 
     /// <summary>Highest point of the model above (x, z), 0 without a face.</summary>
@@ -114,31 +121,30 @@ public static class EffectMeshes
         return top;
     }
 
-    private static readonly (float T, float R)[] Profile = [(0f, 0.55f), (0.22f, 1f), (0.5f, 0.78f), (0.78f, 0.36f), (1f, 0f)];
+    /// <summary>Fires of one building, a limit for its triangles.</summary>
+    private const int MaxFires = 14;
+    private const int Embers = 2, Lumps = 6, Sparks = 2;
 
-    private static void Tongue(SurfaceTool tool, Vector3 foot, float size, float seed)
+    /// <summary>One fire: embers that stay, lumps of flame that rise and a few sparks. <c>flame.gdshader</c> places and moves them, the mesh
+    /// only says which lump a vertex belongs to.</summary>
+    private static void Blaze(SurfaceTool tool, Vector3 foot, float size, float seed)
     {
-        const int sides = 7;
-        for (var r = 0; r + 1 < Profile.Length; r++)
-        for (var s = 0; s < sides; s++)
-        {
-            Vertex(r, s);
-            Vertex(r + 1, s + 1);
-            Vertex(r + 1, s);
-            Vertex(r, s);
-            Vertex(r, s + 1);
-            Vertex(r + 1, s + 1);
-        }
+        for (var i = 0; i < Embers; i++) Lump(1, i / (float)Embers, 0);
+        for (var i = 0; i < Lumps; i++) Lump(1, i / (float)Lumps, 1);
+        for (var i = 0; i < Sparks; i++) Lump(0, (i + 0.3f) / Sparks, 2);
 
-        void Vertex(int ring, int side)
+        void Lump(int detail, float place, int kind)
         {
-            var angle = side % sides * Mathf.Tau / sides;
-            var (t, radius) = Profile[ring];
-            var direction = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-            tool.SetNormal((direction + Vector3.Up * (t * 0.5f - 0.1f)).Normalized());
-            tool.SetUV(new Vector2(side / (float)sides, t));
-            tool.SetUV2(new Vector2(seed, size));
-            tool.AddVertex(foot + direction * (radius * size * 0.36f) + Vector3.Up * (t * size));
+            var (points, tris) = MeshKit.Sphere(detail);
+            // Godot draws clockwise faces.
+            for (var i = 0; i < tris.Length; i += 3)
+                foreach (var corner in new[] { tris[i], tris[i + 2], tris[i + 1] })
+                {
+                    tool.SetNormal(points[corner]);
+                    tool.SetUV(new Vector2(place, seed));
+                    tool.SetUV2(new Vector2(size, kind));
+                    tool.AddVertex(foot + points[corner] * size);
+                }
         }
     }
 

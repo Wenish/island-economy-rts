@@ -211,7 +211,7 @@ public static partial class FigureKit
     {
         if (PropCache.TryGetValue(prop, out var mesh)) return mesh;
         if (prop == StreetProp.Flames)
-            return PropCache[prop] = EffectMeshes.Tongues([(new Vector3(0, 0.015f, 0), 0.20f, 0.2f), (new Vector3(0.030f, 0.010f, 0.020f), 0.14f, 0.5f), (new Vector3(-0.028f, 0.010f, -0.012f), 0.15f, 0.8f)]);
+            return PropCache[prop] = EffectMeshes.Blazes([(new Vector3(0, 0.015f, 0), 0.20f, 0.2f)]);
         return PropCache[prop] = Built(b =>
         {
             Vector3 P(float x, float y, float z) => new(x, y, z);

@@ -420,6 +420,9 @@ public sealed partial class MeshKit
 
     private static readonly (Vector3[] Points, int[] Tris)[] Spheres = [Icosphere(0), Icosphere(1), Octahedron()];
 
+    /// <summary>Unit sphere for meshes that a shader moves: 0 = 20 triangles, 1 = 80, 2 = octahedron.</summary>
+    internal static (Vector3[] Points, int[] Tris) Sphere(int detail) => Spheres[detail];
+
     private static (Vector3[], int[]) Octahedron() =>
         ([Vector3.Up, Vector3.Down, Vector3.Right, Vector3.Left, Vector3.Back, Vector3.Forward], [0, 4, 2, 0, 2, 5, 0, 5, 3, 0, 3, 4, 1, 2, 4, 1, 5, 2, 1, 3, 5, 1, 4, 3]);
 

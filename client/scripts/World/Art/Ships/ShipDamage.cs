@@ -68,15 +68,14 @@ public static class ShipDamage
     {
         if (shown.Flames == 0) return null;
         if (Fires.TryGetValue((model, shown.Flames, shown.Pattern), out var mesh)) return mesh;
-        var tongues = new List<(Vector3 Foot, float Size, float Seed)>();
+        var fires = new List<(Vector3 Foot, float Size, float Seed)>();
         for (var i = 0; i < shown.Flames; i++)
         {
-            var (at, size) = (Seat(model, i, shown.Pattern), 0.36f - 0.05f * i);
-            tongues.Add((at, size, Hash(i, shown.Pattern, 41)));
-            tongues.Add((at + new Vector3(0.10f, 0f, 0.05f), size * 0.66f, Hash(i, shown.Pattern, 42)));
-            tongues.Add((at + new Vector3(-0.09f, 0f, 0.04f), size * 0.55f, Hash(i, shown.Pattern, 43)));
+            var (at, size) = (Seat(model, i, shown.Pattern), 0.42f - 0.05f * i);
+            fires.Add((at, size, Hash(i, shown.Pattern, 41)));
+            fires.Add((at + new Vector3(0.11f, 0f, 0.05f), size * 0.60f, Hash(i, shown.Pattern, 42)));
         }
-        return Fires[(model, shown.Flames, shown.Pattern)] = EffectMeshes.Tongues(tongues);
+        return Fires[(model, shown.Flames, shown.Pattern)] = EffectMeshes.Blazes(fires);
     }
 
     /// <summary>Seat of fire <paramref name="i"/> on the deck, also the place where smoke rises.</summary>
