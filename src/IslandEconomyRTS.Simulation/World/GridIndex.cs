@@ -29,6 +29,10 @@ public sealed class GridIndex
     private readonly List<int> _networkTiles = [];
     private readonly List<int> _networkSeeds = [];
     private bool _networksDirty = true;
+    /// <summary>Tiles whose building, road or vegetation changed since <see cref="TakeChangedTiles"/>, each once.</summary>
+    private readonly List<int> _changedTiles = [];
+    private readonly bool[] _tileChanged;
+    private bool _allTilesChanged = true;
 
     public GridIndex(GameSimulation sim)
     {
@@ -40,6 +44,7 @@ public sealed class GridIndex
         _forestCleared = new bool[_map.TileCount];
         _vegetationAt = new VegetationState?[_map.TileCount];
         _networkId = new int[_map.TileCount];
+        _tileChanged = new bool[_map.TileCount];
         _resourceUsers = new int[_map.TileCount];
         Rebuild();
     }
@@ -84,9 +89,31 @@ public sealed class GridIndex
         foreach (var (idx, veg) in State.Vegetation)
             if (idx >= 0 && idx < _vegetationAt.Length) _vegetationAt[idx] = veg;
         _networksDirty = true;
+        _allTilesChanged = true;
         Version++;
         _territoryVersion++;
         WaterNavigation.OnGridRebuilt(_sim);
+    }
+
+    private void TileChanged(int index)
+    {
+        if (_allTilesChanged || _tileChanged[index]) return;
+        _tileChanged[index] = true;
+        _changedTiles.Add(index);
+    }
+
+    /// <summary>Moves the tiles whose building, road or vegetation changed since the last call into <paramref name="into"/>.
+    /// False when every tile may have changed (first call, <see cref="Rebuild"/>). Only for <see cref="LandNavigation"/>: a second
+    /// reader would miss changes. Changes inside a building (ruin, upgrade, gate) are not listed.</summary>
+    internal bool TakeChangedTiles(List<int> into)
+    {
+        into.Clear();
+        into.AddRange(_changedTiles);
+        foreach (var i in _changedTiles) _tileChanged[i] = false;
+        _changedTiles.Clear();
+        var listed = !_allTilesChanged;
+        _allTilesChanged = false;
+        return listed;
     }
 
     // ---- queries ----
@@ -484,6 +511,7 @@ public sealed class GridIndex
         State.Roads[idx] = new RoadState { Tile = tile, OwnerId = ownerId, SettlementId = settlementId, Kind = kind };
         _roadOwner[idx] = ownerId;
         SetRoadSpeed(idx, kind);
+        TileChanged(idx);
         ClearForest(idx);
         Changed();
     }
@@ -494,6 +522,7 @@ public sealed class GridIndex
         State.Roads.Remove(idx);
         _roadOwner[idx] = 0;
         SetRoadSpeed(idx, null);
+        TileChanged(idx);
         Changed();
     }
 
@@ -526,6 +555,7 @@ public sealed class GridIndex
             _forestCleared[idx] = false;
             State.ClearedForestTiles.Remove(idx);
         }
+        TileChanged(idx);
         Version++;
         return veg;
     }
@@ -563,6 +593,7 @@ public sealed class GridIndex
     {
         if (_vegetationAt[index] is null) return false;
         _vegetationAt[index] = null;
+        TileChanged(index);
         State.Vegetation.Remove(index);
         return true;
     }
@@ -594,6 +625,7 @@ public sealed class GridIndex
         RemoveVegetationEntry(idx);
         if (_map.GetTerrain(idx) != TerrainType.Forest || _forestCleared[idx]) return;
         _forestCleared[idx] = true;
+        TileChanged(idx);
         State.ClearedForestTiles.Add(idx);
     }
 
@@ -609,6 +641,7 @@ public sealed class GridIndex
             var idx = _map.Index(b.Origin.X + x, b.Origin.Y + y);
             if (value == 0 && _buildingAt[idx] != b.Id) continue;
             _buildingAt[idx] = value;
+            TileChanged(idx);
         }
     }
 

@@ -55,6 +55,15 @@ public sealed class LandNavigation
     private readonly int[] _gateAt;
     private readonly double[] _factor;
     private readonly int[] _component;
+    /// <summary>Tiles that can ever be walked on, by island index + 1, in map order.</summary>
+    private readonly int[][] _ground;
+    /// <summary>Road speed in percent of passable tiles faster than open ground (else 0), and how many tiles have each speed.</summary>
+    private readonly byte[] _fast;
+    private readonly int[] _fastTiles = new int[256];
+    /// <summary>Building tiles that are passable right now (open breach, gate): the state of the building decides.</summary>
+    private readonly List<int> _changeable = [];
+    private readonly List<int> _dirty = [];
+    private readonly SortedSet<int> _dirtyIslands = [];
     private double _maxFactor = 1.0;
     private int _layoutVersion = int.MinValue;
     private readonly Dictionary<PathKey, int[]> _cache = new();
@@ -102,56 +111,100 @@ public sealed class LandNavigation
         _parent = new int[n];
         _stamp = new int[n];
         _closed = new bool[n];
+        _fast = new byte[n];
+        var ground = new List<int>[_map.Islands.Count + 1];
+        for (var i = 0; i < ground.Length; i++) ground[i] = [];
+        for (var i = 0; i < n; i++)
+            if (_map.GetTerrain(i) is var t && (TerrainInfo.IsBuildable(t) || TerrainInfo.IsRiver(t))) ground[_map.GetIslandIndex(i) + 1].Add(i);
+        _ground = [.. ground.Select(g => g.ToArray())];
     }
 
-    /// <summary>Recomputes the tile caches and drops cached paths when <see cref="GridIndex.LayoutVersion"/> changed.</summary>
+    /// <summary>Brings the tile caches up to date when <see cref="GridIndex.LayoutVersion"/> changed. Only the tiles that changed are
+    /// looked at again: on a large map a full rebuild takes 10 to 50 ms, and ten building AIs change the layout all the time.</summary>
     private void EnsureCurrent()
     {
         var version = _sim.Grid.LayoutVersion;
         if (version == _layoutVersion) return;
         _layoutVersion = version;
+        if (!_sim.Grid.TakeChangedTiles(_dirty)) Recompute();
+        else if (!Refresh()) return; // same ground as before: the cached paths still hold
+        _maxFactor = 1.0;
+        for (var percent = _fastTiles.Length - 1; percent > 100; percent--)
+            if (_fastTiles[percent] > 0) { _maxFactor = percent / 100.0; break; }
         _cache.Clear();
         _cacheOrder.Clear();
         Stats.CachedPaths = 0;
-        Recompute();
     }
 
     private void Recompute()
     {
-        var grid = _sim.Grid;
-        var buildings = _sim.State.Buildings;
-        _maxFactor = 1.0;
-        for (var i = 0; i < _walkable.Length; i++)
-        {
-            var terrain = _map.GetTerrain(i);
-            var road = grid.HasRoad(i);
-            var ground = TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsRiver(terrain) && road;
-            var building = grid.BuildingAt(i);
-            _road[i] = road;
-            _gateAt[i] = 0;
-            _walkable[i] = ground && building == 0;
-            if (ground && building != 0 && buildings.TryGetValue(building, out var b) && _sim.Content.FindBuilding(b.DefId) is { } def)
-            {
-                if (b.IsRuin && def.RuinPassable) _walkable[i] = true;
-                else if (grid.PassageGate(i) is not null) _gateAt[i] = building;
-            }
-            var factor = road ? grid.RoadSpeedPercent(i) / 100.0 : grid.HasTree(i) ? ForestSpeedFactor : 1.0;
-            _factor[i] = factor;
-            if ((_walkable[i] || _gateAt[i] != 0) && factor > _maxFactor) _maxFactor = factor;
-        }
-        BuildComponents();
+        _changeable.Clear();
+        for (var i = 0; i < _walkable.Length; i++) UpdateTile(i);
+        for (var island = 0; island < _ground.Length; island++) BuildComponents(island);
     }
 
-    private void BuildComponents()
+    /// <summary>Updates the changed tiles and every tile whose passability depends on the state of its building (gates, and walls
+    /// that can become a breach). False when nothing changed for walkers.</summary>
+    private bool Refresh()
     {
-        Array.Clear(_component);
-        var next = 0;
-        for (var i = 0; i < _component.Length; i++)
+        _dirty.AddRange(_changeable);
+        _changeable.Clear();
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (_sim.Content.FindBuilding(b.DefId) is not { } def || !def.Gate && !(b.IsRuin && def.RuinPassable)) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            for (var y = b.Origin.Y; y < b.Origin.Y + h; y++)
+            for (var x = b.Origin.X; x < b.Origin.X + w; x++)
+                if (_map.InBounds(x, y)) _dirty.Add(y * _w + x);
+        }
+        var changed = false;
+        foreach (var i in _dirty)
+        {
+            var passable = PassableForAny(i);
+            changed |= UpdateTile(i);
+            if (PassableForAny(i) != passable) _dirtyIslands.Add(_map.GetIslandIndex(i) + 1);
+        }
+        foreach (var island in _dirtyIslands) BuildComponents(island);
+        _dirtyIslands.Clear();
+        return changed;
+    }
+
+    /// <summary>Reads one tile from the grid. True when something changed for walkers.</summary>
+    private bool UpdateTile(int i)
+    {
+        var grid = _sim.Grid;
+        var terrain = _map.GetTerrain(i);
+        var road = grid.HasRoad(i);
+        var ground = TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsRiver(terrain) && road;
+        var building = grid.BuildingAt(i);
+        var gate = 0;
+        var walkable = ground && building == 0;
+        if (ground && building != 0)
+        {
+            if (grid.IsBreach(i)) walkable = true;
+            else if (grid.PassageGate(i) is not null) gate = building;
+            if (walkable || gate != 0) _changeable.Add(i);
+        }
+        var factor = road ? grid.RoadSpeedPercent(i) / 100.0 : grid.HasTree(i) ? ForestSpeedFactor : 1.0;
+        var fast = (byte)(road && (walkable || gate != 0) && grid.RoadSpeedPercent(i) is > 100 and var percent ? percent : 0);
+        if (_walkable[i] == walkable && _gateAt[i] == gate && _road[i] == road && _factor[i] == factor && _fast[i] == fast) return false;
+        if (_fast[i] != 0) _fastTiles[_fast[i]]--;
+        if (fast != 0) _fastTiles[fast]++;
+        (_walkable[i], _gateAt[i], _road[i], _factor[i], _fast[i]) = (walkable, gate, road, factor, fast);
+        return true;
+    }
+
+    /// <summary>Flood-fills the land areas of one island (<paramref name="island"/> = index + 1, 0 = land outside of all islands).
+    /// An area is named after its first tile, so the names do not depend on the order of changes.</summary>
+    private void BuildComponents(int island)
+    {
+        var tiles = _ground[island];
+        foreach (var i in tiles) _component[i] = 0;
+        foreach (var i in tiles)
         {
             if (!PassableForAny(i) || _component[i] != 0) continue;
-            next++;
-            var island = _map.GetIslandIndex(i);
-            _component[i] = next;
+            var name = i + 1;
+            _component[i] = name;
             _stack.Push(i);
             while (_stack.Count > 0)
             {
@@ -164,12 +217,23 @@ public sealed class LandNavigation
                     var ny = y + d.Y;
                     if (!_map.InBounds(nx, ny)) continue;
                     var ni = ny * _w + nx;
-                    if (_component[ni] != 0 || !PassableForAny(ni) || _map.GetIslandIndex(ni) != island) continue;
-                    _component[ni] = next;
+                    if (_component[ni] != 0 || !PassableForAny(ni) || _map.GetIslandIndex(ni) != island - 1) continue;
+                    _component[ni] = name;
                     _stack.Push(ni);
                 }
             }
         }
+    }
+
+    /// <summary>Tests: the updated caches equal those of a navigation built from scratch.</summary>
+    internal bool MatchesFullRebuild()
+    {
+        EnsureCurrent();
+        var fresh = new LandNavigation(_sim);
+        fresh.Recompute();
+        return _walkable.AsSpan().SequenceEqual(fresh._walkable) && _gateAt.AsSpan().SequenceEqual(fresh._gateAt)
+            && _road.AsSpan().SequenceEqual(fresh._road) && _factor.AsSpan().SequenceEqual(fresh._factor)
+            && _component.AsSpan().SequenceEqual(fresh._component) && _fastTiles.AsSpan().SequenceEqual(fresh._fastTiles);
     }
 
     private bool PassableForAny(int i) => _walkable[i] || _gateAt[i] != 0;

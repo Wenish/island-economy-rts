@@ -2,6 +2,7 @@ using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Tests.Construction;
 using IslandEconomyRTS.Tests.Economy;
@@ -208,6 +209,50 @@ public class LandNavigationTests
         Assert.False(nav.IsGateOpenFor(tp, 0));
         Assert.False(nav.IsGateOpenFor(tp, 2));
         Assert.False(sim.Content.GetBuilding(tp.DefId).Gate);
+    }
+
+    [Fact]
+    public void Updated_tiles_equal_a_full_rebuild_after_every_change()
+    {
+        var sim = Rivers.Founded();
+        var nav = LandNavigation.For(sim);
+        void Check(string step) => Assert.True(nav.MatchesFullRebuild(), step);
+        Check("start");
+        Ok(sim, new PlaceRoadCommand([Bridge], RoadKind.Bridge));
+        Check("bridge");
+        var house = Eco.Force(sim, "pioneer_residence", Sites.Residence);
+        Check("house");
+        foreach (var id in new[] { "wall", "gate", "city_gate" })
+        {
+            var b = Eco.Force(sim, id, Sites.ForestSite);
+            Check(id);
+            Assert.False(nav.IsPassable(b.Origin, 0));
+            FireRules.MakeRuin(sim, b);
+            Check(id + " in ruins");
+            Assert.True(nav.IsPassable(b.Origin, 0));
+            b.IsRuin = false;
+            sim.Grid.BuildingConditionChanged();
+            Check(id + " rebuilt");
+            Assert.False(nav.IsPassable(b.Origin, 0));
+            sim.Grid.RemoveBuilding(b);
+            Check(id + " removed");
+        }
+        sim.Grid.Plant(Sites.ForestSite, null, 1, 0);
+        Check("tree");
+        Assert.Equal(LandNavigation.ForestSpeedFactor, nav.StepCostFactor(Sites.ForestSite));
+        sim.Grid.RemoveVegetation(sim.Map.Index(Sites.ForestSite));
+        Check("felled");
+        foreach (var kind in Enum.GetValues<RoadKind>())
+        {
+            sim.Grid.AddRoad(Sites.InlandGrass, 1, house.SettlementId, kind);
+            Check($"{kind}");
+        }
+        sim.Grid.RemoveRoad(Sites.InlandGrass);
+        Check("road removed");
+        sim.Grid.RemoveRoad(Bridge);
+        Check("bridge removed");
+        sim.Grid.Rebuild();
+        Check("grid rebuilt");
     }
 
     /// <summary>First (row-major) rectangle of the player's island where every tile is passable open ground (factor 1).</summary>
