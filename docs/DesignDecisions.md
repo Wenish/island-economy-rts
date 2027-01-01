@@ -31,6 +31,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
   - **Seen:** Mindestens 12 Kacheln, neu auch auf winzigen Inseln. Dort haben weiterhin etwa vier von zehn Inseln einen Fluss. Seen sind abwechslungsreich geformt, weder ganz rund noch ganz viereckig, und passen sich Berg und Küste an.
   - **Bauland:** Flüsse und Seen kosten nicht viel mehr Bauland als vorher, auf winzigen und kleinen Inseln wegen des Sees etwas mehr.
   - **Aussehen:** Vorbild ist das Concept Art „Flüsse & Seen im Raster“ (Ufer an den Kachelkanten, Schilf und Kies punktuell, helle Seeränder mit dunkler Mitte, Wasserfall auf einer Kachel). Es muss zum übrigen Spiel passen (DD-088).
+  - **Ruhige Seen (Ergänzung 2027-01-01):** Auf Seen entstehen versetzt kleine Wellenringe und verblassen wieder. Gerade Strömungslinien gibt es nur in Flüssen.
   - **Vorhandene Karten und Spielstände:** Four Isles wird angepasst, generierte Karten bekommen Version 7 (`proc_isles_g7_`). Ältere Spielstände lassen sich nicht mehr laden.
   - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** Etwa zwei Drittel der Seen haben einen Abfluss, drei gibt es nur auf riesigen Inseln. Zuflüsse vom Berg gibt es auf grossen und riesigen Inseln in etwa 40 % der Fälle, in denen ein Berg in der Nähe liegt.
 - Begründung: Nutzer 2027-01-01: Die Flüsse wirken zu statisch, und manche gehen einfach durch die Insel.

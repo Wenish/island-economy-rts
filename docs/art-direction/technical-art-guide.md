@@ -126,7 +126,8 @@ inflow and outflow, tiles since the source, place of a stone, kind and tiles to 
   (`comets(…, 0.155, 1.6, 0.026)`: distance of the lanes, length of a cell, thickness), from afar few and bold. Speed: `pace`.
 - **Never point a drifting pattern along a direction that changes from place to place** (slope of a mask, angle to the light). Far from the corner
   of the map it tears into hairs. `river_foam` in `water.gdshader` reads the side of the mouth from `flow_map` instead.
-- **Lakes** are nearly still: light shore, deep middle (`LakeDeep`), a few thin lines. Only where a river leaves or comes in does the water move.
+- **Lakes** are still: light shore, deep middle (`LakeDeep`), and small rings that appear in turn, widen and fade (`lake_rings`). No straight strokes:
+  they read as a current. Only right at the opening of a river does the water move.
 - **Stones** lie where `RiverFlow.StoneAt` says. Shader (wake) and `ScatterRenderer` (stone) use the same place. Below bridges and mills there are none.
 - **The rim** at the bank comes from the depth buffer like the collar of the sea, the dark strip beside it from the coast map, shifted towards the light.
 - The wheel of a water mill turns with the river: `RiverFlow.RunsLeft` picks the model variant, `RotorBar(…, clockwise)` the direction.
