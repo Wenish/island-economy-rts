@@ -10,6 +10,8 @@ public struct AirState
     public float Pitch, Yaw;
     /// <summary>Bright side of the sky, in degrees like <see cref="Yaw"/>. Before dawn it wanders from the moon to the sunrise, while the light jumps.</summary>
     public float SkyYaw;
+    /// <summary>Strength of the spell of rain alone, without the rain of a storm.</summary>
+    public float RainSpell;
     public float Saturation, Wind, Sea, Rain, Fog, Storm, Cloud, Lamps;
     /// <summary>Shares of lit windows: people still awake, people already up (<see cref="AtmosphereSchedule.WindowsAt"/>).</summary>
     public Vector2 Windows;

@@ -186,6 +186,10 @@ public sealed partial class MatchControls : Control
         GetViewport().SetInputAsHandled();
     }
 
+    /// <summary>Photo mode (DD-170): the match can stand still, in singleplayer only.</summary>
+    public bool CanHold => !Driver.IsNetworked;
+    public bool Held { get => _localPause; set { if (CanHold) SetLocalPause(value); } }
+
     // ---------------------------------------------------------------- match menu (O02)
 
     private void SetLocalPause(bool paused)
@@ -280,6 +284,8 @@ public sealed partial class MatchControls : Control
             buttons.AddChild(Ui.Btn("Save game", ButtonKind.Secondary, () => { Save(false); BuildMenu(); }, "F5"));
         if (!networked)
             buttons.AddChild(Ui.Btn("Load game", ButtonKind.Secondary, () => ShowScreen(new LoadGameScreen())));
+        if (_game.PhotoMode is { } photo)
+            buttons.AddChild(Ui.Btn("Photo mode", ButtonKind.Secondary, () => { CloseMenu(); photo.Enter(); }, "F6"));
         buttons.AddChild(Ui.Btn("Settings", ButtonKind.Secondary, () => ShowScreen(new SettingsScreen())));
         buttons.AddChild(Ui.Btn("Controls and hotkeys", ButtonKind.Secondary, () => ShowScreen(SettingsScreen.OnControls())));
         if (!spectator)

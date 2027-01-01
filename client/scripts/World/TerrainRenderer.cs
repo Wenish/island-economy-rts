@@ -66,7 +66,7 @@ public sealed partial class TerrainRenderer : Node3D
             AddChild(node);
         }
         ClientProfile.Add("mountains", started);
-        AddChild(TerrainBuilder.BuildWater(map, _maps.Water));
+        AddChild(_sea = TerrainBuilder.BuildWater(map, _maps.Water));
         if (TerrainBuilder.BuildInlandWater(heights, _maps.InlandWater) is { } inland) AddChild(inland);
         var (falling, rocks, falls) = WaterfallMeshes.Build(heights, _maps.Waterfall);
         if (rocks is not null) AddChild(new MeshInstance3D { Name = "WaterfallRocks", Mesh = rocks });
@@ -78,6 +78,29 @@ public sealed partial class TerrainRenderer : Node3D
     }
 
     public override void _Process(double delta) { var t = Core.FrameProfile.Now(); FadeGrid((float)delta); ProcessTimed(); Core.FrameProfile.Add("Terrain", t); }
+
+    private MeshInstance3D _sea = null!;
+    private MeshInstance3D? _seaBed;
+
+    /// <summary>Photo mode (DD-170): the sea reaches to the horizon. Below it lies a dark floor, because the transparent sea is not in the depth
+    /// buffer and depth of field would take it for the far distance.</summary>
+    public void ShowHorizon(bool on)
+    {
+        const float wide = 16000f;
+        var size = ((PlaneMesh)_sea.Mesh).Size;
+        _sea.Scale = on ? new Vector3(wide / size.X, 1f, wide / size.Y) : Vector3.One;
+        if (on && _seaBed is null)
+        {
+            _seaBed = new MeshInstance3D
+            {
+                Name = "SeaBed", Mesh = new PlaneMesh { Size = new Vector2(wide, wide) }, Position = _sea.Position + Vector3.Down * 1.1f,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = ArtStyle.WaterMid, Roughness = 1f, MetallicSpecular = 0f },
+            };
+            AddChild(_seaBed);
+        }
+        if (_seaBed is not null) _seaBed.Visible = on;
+    }
 
     private void FadeGrid(float delta)
     {

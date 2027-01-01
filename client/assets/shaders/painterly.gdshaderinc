@@ -22,6 +22,8 @@ global uniform vec3 air_to_light;
 global uniform vec2 air_sky_dir; // on the ground, towards the bright side of the sky
 global uniform vec4 air_view; // focus of the camera (x, z), yaw, visible tiles
 
+#include "res://assets/shaders/sky.gdshaderinc"
+
 // Warm light around houses at night (LightMap.cs) and the colour of lamps and windows.
 global uniform sampler2D air_lights : filter_linear, repeat_disable;
 global uniform sampler2D air_noise : filter_linear, repeat_enable; // AirNoise.cs
@@ -275,12 +277,14 @@ vec3 soaked(vec3 c, float amount) {
 // Sky as the water at p shows it: bright towards the light. The camera is orthographic and would see the same sky everywhere, so the
 // colours run over the picture instead.
 vec3 sky_at(vec2 p) {
+	if (air_eye.w > 0.5) return sky_mirror(eye_to(p, 0.0), soft_noise(p * 0.05) - 0.5) * (1.0 + air_flash * 0.8);
 	float along = dot(p - air_view.xy, air_sky_dir) / air_view.w;
 	return mix(air_sky_far, air_sky_near, smoothstep(-0.75, 1.05, along + (soft_noise(p * 0.05) - 0.5) * 0.5)) * (1.0 + air_flash * 1.5);
 }
 
 // Path of light below the sun or moon, seen from an eye in front of the picture: 1 in the middle of the path, 0 beside it.
 float light_path(vec2 p) {
+	if (air_eye.w > 0.5) return eye_light_path(eye_to(p, 0.0));
 	vec2 eye = air_view.xy + vec2(sin(air_view.z), cos(air_view.z)) * air_view.w * 1.15;
 	vec2 to = normalize(air_to_light.xz + vec2(0.0001, 0.0));
 	vec2 d = (p - eye) / air_view.w;

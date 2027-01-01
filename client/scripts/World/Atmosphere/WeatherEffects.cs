@@ -1,5 +1,6 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.Input;
 
 namespace IslandEconomyRTS.Client.World;
 
@@ -31,6 +32,12 @@ public sealed partial class WeatherEffects : Node3D
 
     /// <summary>Pictures: one lightning that stays.</summary>
     public bool Hold { get; set; }
+
+    /// <summary>Camera of the photo mode (DD-170): lightning strikes far out, over the sea or the land behind.</summary>
+    public PhotoCamera? Eye { get; set; }
+
+    /// <summary>Direction of the last lightning, seen from the photo camera.</summary>
+    public Vector3 BoltDirection { get; private set; } = Vector3.Forward;
 
     /// <summary>Lightnings so far (tests).</summary>
     public int Strikes { get; private set; }
@@ -102,7 +109,7 @@ public sealed partial class WeatherEffects : Node3D
     /// <summary>Shows the weather of this moment; <paramref name="strike"/> asks for a lightning right now.</summary>
     public void Show(in AirState air, float delta, bool strike, Vector3 focus, float yaw, float zoom)
     {
-        _air.Visible = air.Fog > 0.004f || (air.Cloud > 0.004f && !_simple);
+        _air.Visible = Eye is not null || air.Fog > 0.004f || (air.Cloud > 0.004f && !_simple);
         if (_air.Visible)
         {
             _airMaterial.SetShaderParameter("fog", air.Fog);
@@ -153,6 +160,16 @@ public sealed partial class WeatherEffects : Node3D
         var side = _random.Randf() < 0.5f ? -1f : 1f;
         var foot = focus + ahead * zoom * _random.RandfRange(0.05f, 0.45f) + right * zoom * side * _random.RandfRange(0.25f, 0.75f);
         foot.Y = ArtStyle.SeaLevel;
+        if (Eye is { } eye)
+        {
+            var far = _random.RandfRange(420f, 620f);
+            // Within the picture, but seldom in its middle. As high as a third of the picture.
+            var aside = Mathf.DegToRad(eye.Lens * _random.RandfRange(0.15f, 0.62f)) * side;
+            (ahead, right) = (ahead.Rotated(Vector3.Up, -aside), right.Rotated(Vector3.Up, -aside));
+            foot = new Vector3(eye.Position.X, ArtStyle.SeaLevel, eye.Position.Z) + ahead * far;
+            zoom = far * Mathf.Tan(Mathf.DegToRad(Mathf.Min(eye.Lens, 50f) * 0.5f)) * 1.15f;
+            BoltDirection = (foot + Vector3.Up * zoom * 0.62f - eye.Position).Normalized();
+        }
         var points = new List<Vector3>();
         var uv = new List<Vector2>();
         void Stroke(Vector3 from, Vector3 to, int steps, float width, bool branches)

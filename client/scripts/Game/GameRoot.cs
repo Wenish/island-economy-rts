@@ -38,6 +38,8 @@ public sealed partial class GameRoot : Node3D
     public WorldAudio? WorldAudio { get; private set; }
     /// <summary>F10 (DD-131); null in runs without UI.</summary>
     public HiddenUi? HiddenUi { get; private set; }
+    /// <summary>F6 (DD-170); null in runs without UI.</summary>
+    public PhotoMode? PhotoMode { get; private set; }
 
     private int _cycleIndex = -1;
 
@@ -212,8 +214,11 @@ public sealed partial class GameRoot : Node3D
         var controls = new MatchControls { Name = "MatchControls" };
         layer.AddChild(controls);
         controls.Initialize(this, session);
-        if (!LaunchOptions.NoGui)
+        if (!LaunchOptions.NoGui || LaunchOptions.PhotoShots is not null || LaunchOptions.PhotoPath is not null)
+        {
             AddChild(HiddenUi = new HiddenUi(this, controls, terrain, [layer, overLists], [territory, pirateZones, markers, Tool]) { Name = "HiddenUi" });
+            AddChild(PhotoMode = new PhotoMode(this, HiddenUi, controls, terrain) { Name = "PhotoMode" }); // after HiddenUi, so it sees input first
+        }
         if (!LaunchOptions.Automated && !AppSettings.LowFpsHintShown)
             AddChild(new LowFpsHint(Hud, controls.OpenGraphicsSettings) { Name = "LowFpsHint" });
         if (OS.GetCmdlineUserArgs().Contains("--network-smoke")) AddChild(new NetworkSmoke());
@@ -239,6 +244,7 @@ public sealed partial class GameRoot : Node3D
         else if (LaunchOptions.UnitShots != null) AddChild(new UnitShots { Name = "UnitShots" });
         else if (LaunchOptions.ShipShots != null) AddChild(new ShipShots { Name = "ShipShots" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
+        else if (LaunchOptions.PhotoShots != null || LaunchOptions.PhotoPath != null) AddChild(new PhotoShots { Name = "PhotoShots" });
         else if (LaunchOptions.GuideShots != null && LaunchOptions.GuidePartTwo) AddChild(new GuidePartTwoShots { Name = "GuideShots" });
         else if (LaunchOptions.GuideShots != null) AddChild(new GuideShots { Name = "GuideShots" });
         else if (LaunchOptions.OverlayShots != null) AddChild(new OverlayShots { Name = "OverlayShots" });

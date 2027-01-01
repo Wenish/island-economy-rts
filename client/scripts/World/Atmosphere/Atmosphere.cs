@@ -51,6 +51,37 @@ public sealed partial class Atmosphere : Node3D
     public float Strength { get; private set; }
     public float Wet => _wet;
 
+    // ---------------------------------------------------------------- photo mode (DD-170)
+
+    /// <summary>The free camera while it is on: then there is a sky, and sea, haze and rain follow its perspective.</summary>
+    public PhotoCamera? Eye
+    {
+        get => _eye;
+        set
+        {
+            _eye = value;
+            if (value is not null && _sky is null) AddChild(_sky = new SkyDome { Name = "Sky" });
+            if (_sky is not null) _sky.Visible = value is not null;
+            _effects.Eye = value;
+            if (value is null) SunTurn = 0f;
+            Step(0f);
+        }
+    }
+    private PhotoCamera? _eye;
+    private SkyDome? _sky;
+
+    /// <summary>Turns sun, moon, shadows and sky together, in degrees.</summary>
+    public float SunTurn { get; set; }
+
+    /// <summary>Time and weather chosen by hand, to bring them back after the photo mode.</summary>
+    public readonly record struct Choice(bool Time, double Minutes, float Speed, Weather? Kind, float Strength);
+
+    public Choice Chosen
+    {
+        get => new(ManualTime, _manualMinutes, ManualSpeed, ManualWeather, ManualStrength);
+        set => (ManualTime, _manualMinutes, ManualSpeed, ManualWeather, ManualStrength, _snap) = (value.Time, value.Minutes, value.Speed, value.Kind, value.Strength, true);
+    }
+
     // ---------------------------------------------------------------- overrides (debug panel, pictures)
 
     /// <summary>The time of day is chosen by hand instead of following the match.</summary>
@@ -66,9 +97,10 @@ public sealed partial class Atmosphere : Node3D
         _manualMinutes = AtmosphereSchedule.MinuteOf(Mathf.PosMod(hour, 24f)) - AtmosphereSchedule.MinuteOf(AtmosphereSchedule.StartHour);
     }
 
-    public void SetWeather(Weather kind, float strength = 1f)
+    /// <param name="fade">The weather changes slowly, as in a match.</param>
+    public void SetWeather(Weather kind, float strength = 1f, bool fade = false)
     {
-        (ManualWeather, ManualStrength, _snap) = (kind, Mathf.Clamp(strength, 0f, 1f), true);
+        (ManualWeather, ManualStrength, _snap) = (kind, Mathf.Clamp(strength, 0f, 1f), !fade);
     }
 
     public void Show(Preset preset)
@@ -162,6 +194,8 @@ public sealed partial class Atmosphere : Node3D
         _snap = false;
 
         var air = WeatherLook.Over(DayPhases.At(Hour), _rain, _fog, _storm);
+        air.Yaw += SunTurn;
+        air.SkyYaw += SunTurn;
         _effects.Show(air, delta, _strike, _camera.Focus, _camera.YawRadians, _camera.Zoom);
         _strike = false;
         if (_effects.Flash is var flash and > 0f)
@@ -176,8 +210,23 @@ public sealed partial class Atmosphere : Node3D
             _seaTime = (_seaTime + delta * (1f + air.Sea * 1.1f)) % ClockSeconds;
         }
         WorldLight.Show(air, TurnStep);
+        if (_eye is not null) ShowSky(air);
         Publish(air);
         _lights.Update(delta, air.Lamps > 0.01f);
+    }
+
+    private void ShowSky(in AirState air)
+    {
+        var s = SkyStyle.At(Hour, air);
+        var (yaw, height) = (Mathf.DegToRad(air.Yaw), Mathf.DegToRad(s.Height));
+        var light = new Vector3(Mathf.Sin(yaw) * Mathf.Cos(height), Mathf.Sin(height), Mathf.Cos(yaw) * Mathf.Cos(height));
+        Set("sky_zenith", Linear(s.Zenith));
+        Set("sky_middle", Linear(s.Middle));
+        Set("sky_horizon", Linear(s.Horizon));
+        var glow = Linear(s.Glow);
+        Set("sky_glow", new Vector4(glow.X, glow.Y, glow.Z, s.GlowStrength));
+        Set("sky_light", new Vector4(light.X, light.Y, light.Z, s.HazeDensity));
+        _sky!.Show(s, _effects.BoltDirection);
     }
 
     private void Publish(in AirState air)
@@ -205,10 +254,11 @@ public sealed partial class Atmosphere : Node3D
         var sky = Mathf.DegToRad(air.SkyYaw);
         Set("air_sky_dir", new Vector2(Mathf.Sin(sky), Mathf.Cos(sky)));
         var focus = _camera.Focus;
+        Set("air_eye", _eye is { } eye ? new Vector4(eye.Position.X, eye.Position.Y, eye.Position.Z, 1f) : default);
         Set("air_view", new Vector4(focus.X, focus.Z, _camera.YawRadians, _camera.Zoom));
     }
 
-    private static Vector3 Linear(Color c)
+    internal static Vector3 Linear(Color c)
     {
         var l = c.SrgbToLinear();
         return new Vector3(l.R, l.G, l.B);
@@ -228,7 +278,7 @@ public sealed partial class Atmosphere : Node3D
     public override void _ExitTree()
     {
         // Menus and previews show things in the reference light.
-        (_rain, _fog, _storm, _wet) = (0, 0, 0, 0);
+        (_rain, _fog, _storm, _wet, _eye) = (0, 0, 0, 0, null);
         Publish(DayPhases.At(AtmosphereSchedule.AfternoonHour));
         RegionLook.Clear();
     }

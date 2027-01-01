@@ -126,6 +126,8 @@ void fragment() {
 	float off = smooth_coast.r * inside; // even slope, for everything that keeps a distance from the shore
 
 	float time = air_sea_time;
+	bool flat_view = air_eye.w > 0.5; // photo mode: the sea reaches to the horizon
+	float fine = flat_view ? resolved(px, 9.0) : 1.0;
 	float broad = fbm(p * 0.06 + vec2(time * 0.008, 0.0));
 	float wavy = dist + (broad - 0.5) * 2.6 + (vnoise(p * 0.55) - 0.5) * 0.9;
 	vec4 region = region_water(p, map_size);
@@ -133,13 +135,14 @@ void fragment() {
 	vec3 mid = in_region(c_mid, c_mid_regions, region);
 	vec3 shallow = in_region(c_shallow, c_shallow_regions, region);
 	vec3 c = mix(mid, deep, smoothstep(3.0, 8.5, wavy));
-	c *= 0.90 + 0.20 * fbm(p * 0.21 + vec2(-time * 0.015, time * 0.01));
+	c *= mix(1.0, 0.90 + 0.20 * fbm(p * 0.21 + vec2(-time * 0.015, time * 0.01)), fine);
 	c = mix(shallow, c, smoothstep(0.3, 3.1, wavy));
 	float caps = 0.0;
 	float open_sea = smoothstep(0.8, 2.4, dist);
 	if (open_sea > 0.0) {
 		if (air_sea > 0.0) {
 			vec3 wave = swell(p, time, px) * air_sea * open_sea;
+			if (flat_view) wave *= resolved(px, SWELL_SPACING * 2.0);
 			c = mix(c, shallow, wave.z * 0.42);
 			c *= 1.0 + wave.x;
 			// Only a really rough sea breaks.
@@ -149,6 +152,7 @@ void fragment() {
 		float small = resolved(px, 0.30);
 		if (small > 0.0) s += strokes(p + 40.0, time * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * small;
 		s *= mix(1.0, 0.38, smoothstep(0.035, 0.09, px)); // calm from far away
+		s *= mix(0.25, 1.0, fine);
 		c = mix(c, c_stroke, s * open_sea * 0.50);
 		c = mix(c, c * 1.16, strokes(p.yx + 11.0, time * 0.7, 0.32, 0.12) * open_sea);
 	}
@@ -184,7 +188,16 @@ void fragment() {
 	c = mix(c, c_foam, collar * 0.75);
 
 	// Sky and light of the hour lie on the water like glaze. In the clear afternoon there is none.
-	if (air_sky > 0.0) {
+	if (flat_view) {
+		// Seen flat the sea is a mirror, and the more so the lower the sun.
+		vec3 look = eye_to(p, v_world.y);
+		float tilt = (soft_noise(p * vec2(0.35, 0.8) + time * 0.05) - 0.5) * 2.0 * resolved(px, 6.0);
+		float steep = pow(1.0 - max(-look.y, 0.0), 5.0);
+		float share = mix(0.05, mix(0.36, 0.80, clamp(air_sky * 1.8, 0.0, 1.0)) * mix(1.0, 0.6, air_sea), steep) + air_sky * 0.16;
+		share = clamp(share * (1.0 + tilt * 0.30), 0.0, 0.9) * (1.0 - max(white, collar * 0.75)) * mix(0.35, 1.0, smoothstep(0.3, 3.5, wavy));
+		EMISSION = sky_mirror(look, tilt) * (1.0 + air_flash * 0.8) * share;
+		c *= 1.0 - share;
+	} else if (air_sky > 0.0) {
 		float share = air_sky * mix(0.25, 1.0, smoothstep(0.3, 3.5, wavy)) * (0.80 + 0.40 * soft_noise(p * vec2(0.35, 0.8) + time * 0.05));
 		share = clamp(share, 0.0, 0.9) * (1.0 - max(white, collar * 0.75));
 		EMISSION = sky_at(p) * share;
@@ -192,6 +205,9 @@ void fragment() {
 	}
 	if (air_glint.a > 0.0) {
 		float path = light_path(p);
+		// Far out the strokes melt into one glow.
+		if (flat_view) path *= 0.9;
+		if (flat_view && path > 0.01) EMISSION += air_glint.rgb * air_glint.a * (1.0 - white) * path * (1.0 - resolved(px, 1.1)) * (0.55 + 0.45 * vnoise(vec2(SCREEN_UV.x * 90.0, SCREEN_UV.y * 520.0 + time * 1.3)));
 		if (path > 0.01) EMISSION += air_glint.rgb * (light_strokes(p, path, px) * 0.85 + path * 0.10) * air_glint.a * smoothstep(0.2, 1.4, dist) * (1.0 - white);
 	}
 	ALBEDO = c;

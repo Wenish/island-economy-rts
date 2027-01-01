@@ -8,6 +8,7 @@ public static class WeatherLook
 {
     public static AirState Over(AirState air, float rain, float fog, float storm)
     {
+        air.RainSpell = rain;
         (air.Rain, air.Fog, air.Storm, air.Cloud) = (Mathf.Max(rain * 0.7f, storm), 0f, storm, Mathf.Max(rain * 0.45f, storm));
         Lay(ref air, AirStyle.Rain, rain);
         Lay(ref air, AirStyle.Fog, fog);

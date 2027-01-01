@@ -50,7 +50,10 @@ public static class ViewDetail
     /// <summary>Share of the tufts, flowers and pebbles that is drawn at all.</summary>
     public static float MeadowDensity { get; private set; } = 1f;
 
-    /// <summary>Visible tiles, vertically.</summary>
+    /// <summary>The camera of the photo mode sees to the horizon (DD-170). Small things are moved and drawn up to this distance.</summary>
+    private const float Reach = 240f;
+
+    /// <summary>Visible tiles, vertically. With perspective those at the nearest ground in view.</summary>
     public static float Zoom { get; private set; } = 26f;
     private static Rect2? _area;
     private static ulong _frame = ulong.MaxValue;
@@ -89,6 +92,13 @@ public static class ViewDetail
             _area = null;
             return;
         }
+        if (camera is Input.PhotoCamera photo)
+        {
+            Zoom = photo.EquivalentZoom;
+            foreach (var fade in Fades) fade.Update(Zoom);
+            _area = Ahead(viewport, camera);
+            return;
+        }
         Zoom = camera.Size;
         foreach (var fade in Fades) fade.Update(Zoom);
         _area = Ground(viewport, camera);
@@ -108,6 +118,22 @@ public static class ViewDetail
             (min, max) = (min.Min(new Vector2(hit.X, hit.Z)), max.Max(new Vector2(hit.X, hit.Z)));
         }
         return new Rect2(min, max - min);
+    }
+
+    /// <summary>The same with perspective: from the place of the camera to where its corner rays reach the ground or <see cref="Reach"/>.</summary>
+    private static Rect2 Ahead(Viewport viewport, Camera3D camera)
+    {
+        var size = viewport.GetVisibleRect().Size;
+        var at = new Vector2(camera.GlobalPosition.X, camera.GlobalPosition.Z);
+        var area = new Rect2(at, Vector2.Zero);
+        for (var i = 0; i < 4; i++)
+        {
+            var dir = camera.ProjectRayNormal(new Vector2(i % 2 * size.X, i / 2 * size.Y));
+            var flat = new Vector2(dir.X, dir.Z);
+            var far = dir.Y < -1e-3f ? Mathf.Min(Reach, camera.GlobalPosition.Y / -dir.Y * flat.Length()) : Reach;
+            area = area.Expand(at + flat.Normalized() * far);
+        }
+        return area;
     }
 
     /// <summary>Whether a thing on the ground may be in view. The margin covers its height, shadow and smoke.</summary>

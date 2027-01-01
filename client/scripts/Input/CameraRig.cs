@@ -26,13 +26,29 @@ public sealed partial class CameraRig : Node3D
     /// <summary>True while the player drags a window: the map must not scroll when it reaches the screen edge.</summary>
     public bool HoldEdgeScroll { get; set; }
     public float PanSpeed { get; set; } = 1.1f;
-    public Vector3 Focus => _focus;
+    /// <summary>Camera of the photo mode while it is on (DD-170). This one rests meanwhile, and whoever asks for the view (weather, sounds)
+    /// gets that of the photo camera.</summary>
+    public PhotoCamera? Photo
+    {
+        get => _photo;
+        set
+        {
+            _photo = value;
+            _dragging = false;
+            if (value is not null) return;
+            _camera.MakeCurrent();
+            UpdateCamera();
+        }
+    }
+    private PhotoCamera? _photo;
+
+    public Vector3 Focus => _photo?.Focus ?? _focus;
 
     /// <summary>Current (smoothed) view height in tiles.</summary>
-    public float Zoom => _zoom;
+    public float Zoom => _photo?.EquivalentZoom ?? _zoom;
 
     /// <summary>Current (smoothed) yaw in radians; the minimap turns with it (DD-023).</summary>
-    public float YawRadians => Mathf.DegToRad(_yaw);
+    public float YawRadians => _photo?.YawRadians ?? Mathf.DegToRad(_yaw);
 
     public override void _Ready()
     {
@@ -79,6 +95,7 @@ public sealed partial class CameraRig : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (_photo is not null) return;
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } when GetViewport().GuiGetHoveredControl() is not null:
@@ -129,6 +146,7 @@ public sealed partial class CameraRig : Node3D
 
     public override void _Process(double delta)
     {
+        if (_photo is not null) return;
         _targetZoom = Mathf.Clamp(_targetZoom, MinZoom, MaxZoom);
         var dt = (float)delta;
         var move = Vector2.Zero;
@@ -174,7 +192,7 @@ public sealed partial class CameraRig : Node3D
 
     private void UpdateCamera()
     {
-        if (_camera is null) return;
+        if (_camera is null || _photo is not null) return;
         var yaw = Mathf.DegToRad(_yaw);
         var pitch = Mathf.DegToRad(Pitch);
         var dir = new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), Mathf.Cos(yaw) * Mathf.Cos(pitch));

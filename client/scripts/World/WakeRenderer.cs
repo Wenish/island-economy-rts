@@ -107,7 +107,8 @@ public sealed partial class WakeRenderer : Node3D
         var centre = from + look * ((TerrainHeights.WaterLevel - from.Y) / Mathf.Min(look.Y, -0.01f));
         var view = GetViewport().GetVisibleRect().Size;
         var radius = camera.Size * (0.65f + 0.5f * view.X / Mathf.Max(view.Y, 1f)) + FullSpeed * Life;
-        var coarse = camera.Size > CoarseZoom;
+        var coarse = ViewDetail.Zoom > CoarseZoom;
+        if (camera is Input.PhotoCamera photo) (centre, radius) = (photo.Focus, 160f);
         foreach (var trail in _trails.Values)
         {
             if (trail.Samples.Count < 2 || trail.Head.Bow.DistanceTo(new Vector2(centre.X, centre.Z)) > radius) continue;

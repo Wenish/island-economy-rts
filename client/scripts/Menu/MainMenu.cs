@@ -140,6 +140,15 @@ public sealed partial class MainMenu : Control
 			_ = MenuShots.Run(this, shots);
 			return;
 		}
+		if (LaunchOptions.PaintSky is { } sky)
+		{
+			System.IO.Directory.CreateDirectory(sky);
+			using var clouds = World.SkyPainter.Paint();
+			using var deck = World.SkyPainter.PaintDeck();
+			GD.Print($"SKY: {clouds.SavePng(System.IO.Path.Combine(sky, "clouds.png"))} {deck.SavePng(System.IO.Path.Combine(sky, "deck.png"))}");
+			GetTree().Quit();
+			return;
+		}
 		if (LaunchOptions.SplashShots is { } splash)
 		{
 			_ = SplashShots.Run(this, splash);
@@ -192,7 +201,7 @@ public sealed partial class MainMenu : Control
 			}
 			return;
 		}
-		if ((LaunchOptions.CameraShots != null || LaunchOptions.OverlayShots != null || LaunchOptions.ShipShots != null || LaunchOptions.GuideShots != null) && !LaunchOptions.SmokeTest)
+		if ((LaunchOptions.CameraShots != null || LaunchOptions.PhotoShots != null || LaunchOptions.PhotoPath != null || LaunchOptions.OverlayShots != null || LaunchOptions.ShipShots != null || LaunchOptions.GuideShots != null) && !LaunchOptions.SmokeTest)
 		{
 			MatchLauncher.StartQuickPlay(GetTree());
 			return;

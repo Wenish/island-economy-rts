@@ -20,6 +20,10 @@ namespace IslandEconomyRTS.Client.Core;
 /// <c>proc_isles_g7_fair_fc_2_5_a_shj</c> or the 1000×1000 map <c>proc_isles_g7_rand_ns_10_1_80_lh</c>; default Four Isles).</item>
 /// <item><c>--camera=x,y[,zoom[,quarter turns]][;x,y...]</c>: dev screenshots. Starts Quick Play, jumps the camera to each tile,
 /// saves <c>cam_x_y.png</c> into the <c>--screenshot</c> directory and quits (windowed runs).</item>
+/// <item><c>--photo=x,z,height,yaw,pitch[,lens[,sun]][;...]</c>: the same through the free camera of the photo mode (DD-170), saved as
+/// <c>photo_1.png</c> and so on. Angles in degrees, <c>sun</c> turns the light. <c>@night,rain</c> at the end of a spot chooses its mood (<c>--atmosphere</c>).</item>
+/// <item><c>--photo-path=&lt;json&gt;</c>: plays a saved camera path of the photo mode and quits, for videos (<c>tools/build/trailer.sh</c>).</item>
+/// <item><c>--paint-sky=&lt;dir&gt;</c>: paints the clouds of the photo mode, copy <c>clouds.png</c> and <c>deck.png</c> to <c>client/assets/sky</c>.</item>
 /// <item><c>--no-gui</c>: hides the HUD (world screenshots with <c>--camera</c>, <c>--art-lab</c>).</item>
 /// <item><c>--art-lab[=island|coast|rivers|walls|mountain|peaks|range|regions|herds|residents|wildlife|doorstep|workers|residences|sheet|sheet:&lt;id,id&gt;]</c>: art sandbox in the real renderer: a small test island with every
 /// asset category, the waterfront on all four sides, or every building model in rows. With <c>--camera</c> it saves screenshots and quits.</item>
@@ -86,6 +90,11 @@ public static class LaunchOptions
     public static bool NetworkSpectator => Has("--network-spectator");
     public static string? MapId => Value("--map");
     public static string? CameraShots => Value("--camera");
+    /// <summary>Dev pictures through the free camera (<see cref="Game.PhotoShots"/>).</summary>
+    public static string? PhotoShots => Value("--photo");
+    /// <summary>Camera path that is played for a video (<see cref="Game.PhotoShots"/>).</summary>
+    public static string? PhotoPath => Value("--photo-path");
+    public static string? PaintSky => Value("--paint-sky");
     /// <summary>Building whose placement preview the camera screenshots show at the middle of the picture (with <c>--camera</c>).</summary>
     public static string? PlacePreview => Value("--place");
     /// <summary>Dev option <c>--grid</c>: painted tile grid without a build tool (pictures).</summary>
@@ -118,7 +127,7 @@ public static class LaunchOptions
     public static string? Quality => Value("--quality");
     public static string? Gfx => Value("--gfx");
     /// <summary>Tests, pictures and measurements: they must not depend on the player's graphics settings or frame limits.</summary>
-    public static bool Automated { get; } = Bench || SmokeTest || ScenarioTest || ProfileLoad || ProfileFrames || CameraShots is not null || MenuShots is not null || SplashShots is not null
+    public static bool Automated { get; } = Bench || SmokeTest || ScenarioTest || ProfileLoad || ProfileFrames || CameraShots is not null || PhotoShots is not null || PhotoPath is not null || PaintSky is not null || MenuShots is not null || SplashShots is not null
         || OverlayShots is not null || GuideShots is not null || ShipShots is not null || UnitShots is not null || UiGallery || Has("--network-smoke") || Has("--selection-shots") || Has("--profile-client");
     public static string? LoadSave => Value("--load-save");
     /// <summary>Dev UI kit gallery instead of the menu (screenshots with <see cref="ScreenshotPath"/>).</summary>

@@ -27,6 +27,9 @@ public sealed partial class HiddenUi : Node
     /// <summary>True while the UI is hidden.</summary>
     public bool Active { get; private set; }
 
+    /// <summary>The photo mode hides the UI through this node and handles all input itself (DD-170).</summary>
+    public bool Photo { get; private set; }
+
     /// <summary>True while the hint with the key is on screen.</summary>
     public bool HintVisible => _hint.Visible;
 
@@ -59,7 +62,7 @@ public sealed partial class HiddenUi : Node
     }
 
     /// <summary>The player has to see or decide something: the UI cannot be hidden and comes back by itself.</summary>
-    private bool NeedsPlayer => _controls.NeedsPlayer || PopupLayer.Modals.GetChildCount() > 0;
+    public bool NeedsPlayer => _controls.NeedsPlayer || PopupLayer.Modals.GetChildCount() > 0;
 
     /// <summary>Hides or shows the UI. Hiding does nothing while the player has to answer something.</summary>
     public void Set(bool hidden)
@@ -71,8 +74,18 @@ public sealed partial class HiddenUi : Node
         _terrain.HideGrid = hidden;
         _game.CameraRig.Camera.SetCullMaskValue(BuildingRenderer.HealthBarLayer, !hidden);
         _game.SelectTool.Suspended = hidden;
+        if (!hidden) Photo = false;
         if (hidden) ShowHint();
         else _hint.Visible = false;
+    }
+
+    /// <summary>Hides the UI for the photo mode; false if the player has to answer something first.</summary>
+    public bool EnterPhoto()
+    {
+        Set(true);
+        Photo = Active;
+        _hint.Visible = false;
+        return Active;
     }
 
     private void ShowHint()
@@ -84,7 +97,7 @@ public sealed partial class HiddenUi : Node
 
     public override void _Process(double delta)
     {
-        if (!Active) return;
+        if (!Active || Photo) return;
         if (NeedsPlayer)
         {
             Set(false);
@@ -98,6 +111,7 @@ public sealed partial class HiddenUi : Node
 
     public override void _Input(InputEvent e)
     {
+        if (Photo) return;
         if (e.IsActionPressed(ToggleAction))
         {
             // A drag with the mouse (selection, road, formation) ends first.

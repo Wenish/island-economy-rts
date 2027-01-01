@@ -81,7 +81,27 @@ public static class WorldLight
     public static void FitShadows(float zoom, float cameraDistance)
     {
         if (_sun is null || !GodotObject.IsInstanceValid(_sun)) return;
+        if (_sun.DirectionalShadowMode != DirectionalLight3D.ShadowMode.Orthogonal)
+        {
+            _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
+            (_sun.DirectionalShadowFadeStart, _sun.DirectionalShadowBlendSplits) = (1f, false);
+        }
         var distance = cameraDistance + zoom * 0.45f + 6f;
         if (Mathf.Abs(_sun.DirectionalShadowMaxDistance - distance) > 0.5f) _sun.DirectionalShadowMaxDistance = distance;
+    }
+
+    /// <summary>Shadows for the photo camera (DD-170), which sees near and far things at once: four maps, sharp in front, until the haze takes over.</summary>
+    public static void FitShadows(float height)
+    {
+        if (_sun is null || !GodotObject.IsInstanceValid(_sun)) return;
+        if (_sun.DirectionalShadowMode != DirectionalLight3D.ShadowMode.Parallel4Splits)
+        {
+            _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
+            (_sun.DirectionalShadowFadeStart, _sun.DirectionalShadowBlendSplits) = (0.8f, true);
+            (_sun.DirectionalShadowSplit1, _sun.DirectionalShadowSplit2, _sun.DirectionalShadowSplit3) = (0.08f, 0.22f, 0.5f);
+        }
+        // In steps: every change moves the edges of all shadows.
+        var distance = Mathf.Ceil((110f + height * 2.2f) / 20f) * 20f;
+        if (!Mathf.IsEqualApprox(_sun.DirectionalShadowMaxDistance, distance)) _sun.DirectionalShadowMaxDistance = distance;
     }
 }

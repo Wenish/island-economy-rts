@@ -14,7 +14,35 @@ uniform float calm = 1.0;
 
 varying float v_fade;
 
+// Rain around the photo camera (DD-170): every stroke falls in a box that repeats across the world, so flying passes through it.
+void around_the_eye(vec2 corner, vec2 seed, vec3 look, out vec3 place, out float fade) {
+	vec3 eye = air_eye.xyz;
+	vec2 own = hash22(vec2(seed.x * 523.0, seed.y * 389.0) + 7.0);
+	float box = mix(9.0, 70.0, own.x);
+	vec3 fall = normalize(vec3(0.62, 0.0, -0.30) * 0.16 * air_wind + vec3(0.0, -1.0, 0.0));
+	vec3 at = vec3(hash22(vec2(seed.x * 811.0, seed.y * 677.0)), fract(seed.x * 57.31)).xzy * box;
+	at += fall * TIME * (16.0 + 10.0 * own.y);
+	// The box lies ahead of the eye.
+	vec3 middle = eye + look * box * 0.42;
+	at += round((middle - at) / box) * box;
+	vec3 from = at - eye;
+	float away = length(from);
+	float ahead = dot(from, look);
+	vec3 side = normalize(cross(fall, from));
+	place = at + side * corner.x * max(away, 1.0) * 0.00075 * (1.0 + 0.5 * air_sea) + fall * corner.y * mix(0.45, 1.5, own.x) * mix(1.0, 1.4, air_sea);
+	vec3 edge = abs(at - middle) / box * 2.0;
+	fade = smoothstep(1.0, 0.75, max(edge.x, max(edge.y, edge.z))) * smoothstep(1.2, 4.0, ahead) * mix(0.95, 0.55, own.x);
+	if (seed.x > air_rain * 1.05) place = vec3(0.0, -1000.0, 0.0);
+}
+
 void vertex() {
+	if (air_eye.w > 0.5) {
+		vec3 place;
+		float fade;
+		around_the_eye(UV, UV2, -INV_VIEW_MATRIX[2].xyz, place, fade);
+		v_fade = fade;
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(place, 1.0)).xyz;
+	} else {
 	float zoom = air_view.w;
 	vec2 own = hash22(vec2(UV2.x * 523.0, UV2.y * 389.0) + 7.0);
 	// Most strokes are far away, few are near.
@@ -49,6 +77,7 @@ void vertex() {
 	if (UV2.x > air_rain * 1.05) VERTEX = vec3(0.0, -1000.0, 0.0);
 	v_fade = smoothstep(0.0, 0.12, t) * change * mix(1.0, 0.70, near);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(VERTEX, 1.0)).xyz;
+	}
 }
 
 void fragment() {
