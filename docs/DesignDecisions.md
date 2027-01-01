@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-173 – Fischerboote weichen grossen Schiffen aus
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Die kleinen Fischerboote fahren zur Seite, wenn ein grosses Schiff kommt, und kehren danach auf ihre Route zurück. Das wirkt ruhig und nicht hektisch.
+  - **Keine Garantie:** Fährt eine ganze Flotte vorbei, darf ein Schiff auch durch ein Boot fahren.
+  - **Überall gleich:** Alle Spieler sehen dasselbe, ohne zusätzlichen Netzwerkverkehr. Wer mitten in einem Ausweichen lädt oder beitritt, kann dieses Boot kurz etwas anders sehen, bis das Schiff vorbei ist.
+  - **Beim Angeln** legt der Fischer die Rute weg, rudert zur Seite und angelt dann weiter.
+  - **Werte aus der Umsetzung:** reagiert rund 4 s vorher, höchstens 0,6 Felder/s zur Seite und 0,35 zurück, höchstens 1,6 Felder neben der Route, rund ein halbes Feld Wasser zum Rumpf. Ruhende Schiffe werden umfahren. Nie über Land, am Steg gilt immer die normale Route.
+  - Gilt für die Boote aller Fraktionen. Reine Darstellung, Ertrag, Regeln und die grossen Schiffe bleiben gleich.
+- Begründung: Es soll lebendiger wirken, bisher fuhren die Schiffe mitten durch die Boote.
+- Betrifft: GDD §25.4, `docs/art-direction/ships.md`, Feature-Matrix „Arbeiter bei der Arbeit“
+- Ergänzt: DD-151
+
 ### DD-171 – Bigfoot im Wald und ein Ungeheuer im Meer
 - Datum: 2027-01-01
 - Status: Gültig

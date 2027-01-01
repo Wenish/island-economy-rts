@@ -2588,7 +2588,7 @@ Beispiele:
 - Arbeiter, Karren und Einheiten hüpfen vor dem Gebäude aus einem Staubwölkchen heraus und verschwinden davor wieder. Durch Wände läuft niemand (DD-122)
 - Jeder Beruf hat eine eigene Bewegung mit passendem Werkzeug. Bäume wackeln bei jedem Axthieb und kippen am Ende um (DD-124)
 - Ab und zu schert ein Schäfer ein Schaf und trägt die Wolle heim. Das Schaf ist danach dünn, bis die Wolle nachgewachsen ist (DD-124)
-- Bei etwa zwei Dritteln der Fischerhütten rudert der Fischer im kleinen Boot hinaus und angelt dort, bei den übrigen angelt er auf dem Steg. Jede Hütte hat ihren eigenen Ablauf, der bei allen Spielern gleich ist (DD-151). Bei Nacht und Sturm bleiben die Boote am Steg, dann angeln alle vom Ufer aus (DD-153)
+- Bei etwa zwei Dritteln der Fischerhütten rudert der Fischer im kleinen Boot hinaus und angelt dort, bei den übrigen angelt er auf dem Steg. Jede Hütte hat ihren eigenen Ablauf, der bei allen Spielern gleich ist (DD-151). Bei Nacht und Sturm bleiben die Boote am Steg, dann angeln alle vom Ufer aus (DD-153). Kommt ein grosses Schiff, rudern sie ruhig zur Seite und kehren danach zurück (DD-173)
 - Der Jäger schiesst am Waldrand und trägt die Beute heim (DD-124). Ist Wild in der Nähe, erlegt er ein sichtbares Tier (DD-163)
 - In grösseren Wäldern leben selten kleine Gruppen von Rehen und Wildschweinen am Waldrand und auf Lichtungen. Sie sind scheu und fliehen vor Menschen in den Wald. Der Ertrag der Jagdhütte hängt nicht von ihnen ab (DD-163)
 - Zwischen den Wohnhäusern vertreiben sich Männer, Frauen und Kinder die Zeit, gekleidet und beschäftigt nach ihrer Stufe, auch bei Piraten und Eingeborenen. Etwa eine Szene pro 10 Häuser, nachts und bei Regen fast niemand. Ab und zu rennt ein Hund herum. Alle Spieler sehen dasselbe (DD-165)
@@ -3970,6 +3970,7 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.12 | Zufällige Karte ist beim Erstellen eines Matches vorausgewählt (DD-164, §3.6) |
 | 1.13 | Bewohner und Hunde beleben die Wohngebiete (DD-165, §25.4) |
 | 1.14 | Flüsse kommen immer aus See oder Bergquelle, sichtbare Fließrichtung, unregelmäßige Seen (DD-166, §3.4) |
+| 1.20 | Fischerboote weichen grossen Schiffen aus (DD-173, §25.4) |
 | 1.19 | Bigfoot im Wald und Ungeheuer im Meer, sehr selten (DD-171, §25.4, §25.5) |
 | 1.18 | Fotomodus mit gemalten Himmeln und Kamerafahrten (DD-170, §24.4) |
 | 1.17 | Wasserfälle mit Gischt und Tropfen (DD-169, §25.1) |

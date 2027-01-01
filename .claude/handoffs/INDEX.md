@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2027-01-01 fishing-give-way: Fishing boats row calmly out of the way of ships, the same for every client (DD-173)
 - [done] 2027-01-01 legends: Very rare Bigfoot in dense woods and a monster in the sea, the same for every client (DD-171)
 - [done] 2027-01-01 photo-mode: Photo mode for all players with painted skies, free camera, camera paths and video export (DD-170)
 - [done] 2027-01-01 waterfalls: Waterfalls from the mountains and into the sea with spray and mist

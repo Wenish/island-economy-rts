@@ -61,6 +61,9 @@ mast or owner's colour. A person kneels in the middle, so keep the floor free th
   Never use local time or random numbers there, or players see different things.
 - Night and storm: the boat stays at the landing for every cycle that touches one of them and he fishes from the shore (DD-153). Decided by
   `Atmosphere.KeepsBoatsIn` from the schedule of the match, not from the settings of the player. `--atmosphere` and the debug panel overrule it.
+- Ships: a boat rows aside when a ship would pass too close (DD-173). `FishingGiveWay` in the simulation project adds an offset to the route,
+  stepped once per tick from `SimDriver.BeforeTick` and at the start of each frame. Never step it with frame time or only for boats in view.
+- View: `--art-lab=fishing:40,pass=2` shows the boats 2 s before three ships are in front of the middle huts.
 - View: `--art-lab=fishing` at `36,20,12` shows all phases, `--art-lab=fishing:34` all huts 34 s into the same cycle.
 
 ## Files
