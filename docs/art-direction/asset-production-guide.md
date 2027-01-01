@@ -356,9 +356,19 @@ Residents and dogs between the houses (DD-165), view with `--art-lab=residents`,
 - Dogs are a `Species` of `AnimalBatch`. The coat belongs to the house.
 - People stand 0.2 from the wall or at the edge of the road, the carts drive in the middle.
 
+Bigfoot and the monster in the sea (DD-171), view with `--art-lab=legends`, another moment with `--art-lab=legends:<seconds>`:
+
+- `LegendSightings` decides when and where. It is a pure function of match seed, tick and the fixed map, so every client sees the same without a
+  message. Never use `Random`, the camera or a setting of the player in it. What is built on the way only cancels a sighting, it never moves
+  it. It does not use Godot, the tests compile it too.
+- `LegendModels` holds the meshes, `LegendRenderer` the poses. Bigfoot is as high as the crowns and lighter than the shade of the wood, otherwise
+  nobody sees him between the trees. He takes the way where the fewest trees stand in front of him in the usual view.
+- The monster needs no transparency, the open sea hides everything below the surface. Its foam goes through `FishingBoats.Foam`.
+- In a match the F8 panel says when and where the next sighting is and moves the camera there. The smoke test is `CheckLegends`.
+
 ## Cost
 
-Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, resident with prop and seat 700, sheep 600, cow 850, deer and boar 600.
+Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, resident with prop and seat 700, sheep 600, cow 850, deer and boar 600, Bigfoot and sea monster 1,800.
 The lab prints the triangles of each building.
 Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
 material per building.
