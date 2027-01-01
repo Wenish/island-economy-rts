@@ -29,6 +29,7 @@ public sealed partial class BuildingRenderer : Node3D
         public MeshInstance3D? Flames;
         public Node3D? Plague;
         public FireCart? Cart;
+        public MillWheel? Wheel;
         public MeshInstance3D? Gate;
         public float GateLintel, GateShut;
         public float Top;
@@ -217,6 +218,9 @@ public sealed partial class BuildingRenderer : Node3D
     internal Vector3? WorkerPosition(int buildingId) =>
         _entries.TryGetValue(buildingId, out var e) && e.Worker is { Visible: true } worker ? worker.Position : null;
 
+    /// <summary>Test hook (smoke test): the wheel of a water mill.</summary>
+    internal MillWheel? WheelOf(int buildingId) => _entries.TryGetValue(buildingId, out var e) ? e.Wheel : null;
+
     /// <summary>World transform of a building or its preview; waterfront buildings turn to the sea.</summary>
     public static Transform3D BuildingTransform(TerrainHeights heights, BuildingDefinition def, TilePos origin, int rotation) =>
         FootprintTransform(heights, origin, def.Footprint.Width, def.Footprint.Height, ShoreDocks.Facing(heights.Map, def, origin, rotation), ShoreDocks.Base(def));
@@ -275,8 +279,9 @@ public sealed partial class BuildingRenderer : Node3D
                     _activeQuarries.Add(hidden.QuarryId);
                 continue;
             }
-            if (!e.UnderConstruction && e.Worker == null && e.Cart == null && e.Gate == null) continue;
+            if (!e.UnderConstruction && e.Worker == null && e.Cart == null && e.Gate == null && e.Wheel == null) continue;
             if (!_sim.State.Buildings.TryGetValue(id, out var b)) continue;
+            e.Wheel?.Update(b, delta);
             if (e.Gate != null) MoveGate(e, b.GateClosed && !e.UnderConstruction, delta);
             if (e.Cart != null && !e.UnderConstruction) e.Cart.Update(_sim, b, _heights, time, b.FireCartWorkTicks > 0 ? FireOf(b.FireCartTargetId, b.FireCartPath![^1]) : null, Spray);
             if (!e.UnderConstruction && e.Worker == null) continue;
@@ -349,6 +354,7 @@ public sealed partial class BuildingRenderer : Node3D
                             : null,
                     };
                 if (e.Worker?.Boat is not null) Boats!.GiveWay.Add(b, ShoreDocks.Facing(_heights.Map, def, b.Origin, b.Rotation));
+                if (visual == BuildingModels.WaterMillId) e.Wheel = new MillWheel(node, b, BuildingMeshFactory.VariantOf(visual, b) == 1);
                 if (def.Gate && BuildingModels.ClosedGate(visual) is { } leaves)
                 {
                     e.Gate = new MeshInstance3D { Name = "Gate", Mesh = leaves, Visible = false };

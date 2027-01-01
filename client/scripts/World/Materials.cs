@@ -152,6 +152,17 @@ public static class Materials
         }
     }
 
+    private static ShaderMaterial? _mill, _millSpray, _millWake;
+
+    /// <summary>Water mill: like <see cref="Painted"/>, but its wheel stands at the instance parameter "wheel" (<see cref="MillWheel"/>).</summary>
+    public static ShaderMaterial Mill => _mill ??= ArtStyle.NewMaterial("painted_mill");
+
+    /// <summary>Water in the air at the wheel of a water mill (<see cref="MillWater"/>).</summary>
+    public static ShaderMaterial MillSpray => _millSpray ??= MillWater.NewMaterial("mill_spray", 0);
+
+    /// <summary>Foam on the river at the wheel of a water mill (<see cref="MillWater"/>).</summary>
+    public static ShaderMaterial MillWake => _millWake ??= MillWater.NewMaterial("mill_wake", SeaPriority + 2);
+
     private static ShaderMaterial? _waterfallMist;
 
     /// <summary>Mist and drops at waterfalls (<see cref="World.WaterfallMist"/>); instance custom data = phase, kind, seed, half width.</summary>

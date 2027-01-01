@@ -82,6 +82,8 @@ public static partial class ArtLab
             ("water_mill", 33, 22, 0), ("water_mill", 42, 24, 2), ("water_mill", 25, 38, 3), ("settler_residence", 29, 29, 0), ("settler_residence", 32, 29, 0),
             ("citizen_residence", 29, 33, 0), ("grain_farm", 31, 33, 0), ("pioneer_residence", 20, 35, 0), ("pioneer_residence", 21, 25, 0), ("windmill", 19, 25, 0),
         }) Put(sim, player, id, x, y, r);
+        // One of the mills has no grain: its wheel stands still and dry (DD-175).
+        sim.State.Buildings.Values.Last(b => b.DefId == "water_mill").Status = ProductionStatus.MissingInput;
         foreach (var (x0, y0, x1, y1, kind) in new[]
         {
             (22, 28, 34, 28, RoadKind.Road), (28, 29, 28, 44, RoadKind.Road), (20, 37, 30, 37, RoadKind.Paved), (38, 21, 38, 29, RoadKind.Paved), (21, 31, 21, 28, RoadKind.Road),

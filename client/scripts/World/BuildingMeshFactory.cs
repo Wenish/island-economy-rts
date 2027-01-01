@@ -56,7 +56,7 @@ public static class BuildingMeshFactory
         var model = Built(key);
         Prepared.TryRemove(key, out _);
         mesh = new ArrayMesh();
-        model.Main?.CommitTo(mesh, Materials.Painted);
+        model.Main?.CommitTo(mesh, visualId == BuildingModels.WaterMillId ? Materials.Mill : Materials.Painted);
         model.Accent?.CommitTo(mesh, Materials.AccentDefault);
         if (model.Smoke.Length > 0) SmokePoints[mesh] = model.Smoke;
         Cache[key] = mesh;

@@ -391,13 +391,19 @@ public static partial class BuildingModels
         }
     }
 
+    /// <summary>Wheel of the water mill in the mesh, its axle along Z. The river lies <see cref="S.LandLevel"/> below the ground, the paddles
+    /// dip about 0.12 into it. <see cref="MillWater"/> hangs its water on the same numbers.</summary>
+    internal static readonly Vector3 MillHub = new(0, -0.04f, 0.40f);
+    internal const float MillRadius = 0.70f, MillWidth = 0.40f;
+    internal const int MillPaddles = 14;
+
     /// <summary>Mill house on the land half (-Z), wheel over the river half (+Z). The river flows along X, in variant 1 towards -X.</summary>
     private static void WaterMill(BuildingKit b)
     {
         var at = new Vector3(-0.10f, 0, -0.43f);
         const float sx = 1.36f, sz = 0.82f;
         // River wall below the house.
-        b.M.Box(new Vector3(0, -0.60f, -0.43f), new Vector3(1.84f, 0.65f, 0.94f), S.StoneDark, S.Stone.On(Surface.Cobble));
+        b.M.Box(new Vector3(0, -0.85f, -0.43f), new Vector3(1.84f, 0.90f, 0.94f), S.StoneDark, S.Stone.On(Surface.Cobble));
         b.Walls(at, sx, sz, 0.52f, S.Stone);
         b.Jetty(at + new Vector3(0, 0.52f, 0), sx, sz, 0.38f, S.Timbered, 0.04f);
         b.GableRoof(at + new Vector3(0, 0.90f, 0), sx + 0.08f, sz + 0.08f, 0.66f, S.RoofTile, S.Timbered);
@@ -413,17 +419,17 @@ public static partial class BuildingModels
         b.Dormer(h, Side.Front, 0.36f, 0.26f, 0.30f);
         b.Chimney(h, -0.42f, -0.18f, 0.14f, S.Stone, false);
         // Wheel with its outer bearing on two posts in the river.
-        var hub = new Vector3(0, 0.36f, 0.40f);
+        var hub = MillHub;
         b.M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(hub.X, hub.Y, -0.02f)), () => b.M.Cylinder(Vector3.Zero, 0.045f, 0.70f, S.WoodDark, 8));
-        b.PaddleWheel(hub, 0.60f, 0.40f, 14, clockwise: b.Variant == 1);
-        foreach (var s in new[] { -1f, 1f }) b.Strut(new Vector3(s * 0.34f, -0.60f, 0.66f), new Vector3(s * 0.035f, 0.40f, 0.66f), 0.065f, S.TimberFrame);
-        b.M.Box(new Vector3(0, 0.27f, 0.66f), new Vector3(0.20f, 0.06f, 0.085f), S.TimberFrame);
+        b.PaddleWheel(hub, MillRadius, MillWidth, MillPaddles, clockwise: b.Variant == 1);
+        foreach (var s in new[] { -1f, 1f }) b.Strut(new Vector3(s * 0.34f, -0.85f, 0.66f), new Vector3(s * 0.035f, hub.Y + 0.04f, 0.66f), 0.065f, S.TimberFrame);
+        b.M.Box(new Vector3(0, hub.Y - 0.09f, 0.66f), new Vector3(0.20f, 0.06f, 0.085f), S.TimberFrame);
         // Jetty with flour.
-        b.M.Box(new Vector3(0.78f, 0.03f, 0.26f), new Vector3(0.34f, 0.045f, 0.48f), S.WoodLight);
-        foreach (var x in new[] { 0.65f, 0.91f }) b.M.Box(new Vector3(x, -0.60f, 0.46f), new Vector3(0.055f, 0.66f, 0.055f), S.WoodDark);
-        b.Sack(0.74f, 0.16f, 1.05f, null, 0.075f);
-        b.Sack(0.86f, 0.24f, 1f, null, 0.075f);
-        b.Sack(0.75f, 0.34f, 0.95f, null, 0.075f);
+        b.M.Box(new Vector3(0.855f, 0.03f, 0.26f), new Vector3(0.25f, 0.045f, 0.48f), S.WoodLight);
+        foreach (var x in new[] { 0.77f, 0.94f }) b.M.Box(new Vector3(x, -0.85f, 0.46f), new Vector3(0.055f, 0.91f, 0.055f), S.WoodDark);
+        b.Sack(0.81f, 0.16f, 1.05f, null, 0.075f);
+        b.Sack(0.90f, 0.25f, 1f, null, 0.075f);
+        b.Sack(0.82f, 0.36f, 0.95f, null, 0.075f);
         b.Barrel(0.80f, -0.12f, 1f, 0.05f);
     }
 

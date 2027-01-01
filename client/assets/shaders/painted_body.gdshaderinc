@@ -17,6 +17,11 @@ uniform float shrink = -1.0;
 instance uniform float built = 1000.0;
 #endif
 
+#ifdef WATER_WHEEL
+// Angle of the wheel in radians, set by MillWheel.cs: it turns only while the mill grinds (DD-175).
+instance uniform float wheel = 0.0;
+#endif
+
 #ifdef SAILING
 // Set by ShipRenderer.cs: angle in radians to which the crew has hauled the yards, and the side of the mast (-1 to 1) on which
 // the triangular sails hang.
@@ -99,7 +104,13 @@ void vertex() {
 	if (v_kind == S_WINDOW) v_room = room_of(placed > 0.5 ? ivec2(round(origin.xz * 2.0)) : ivec2(0), int(CUSTOM0.g * 255.0 + 0.5));
 	if (v_kind == S_ROTOR) {
 		// CUSTOM0.g = 1: turns the other way round (MeshKit.RotorBar).
+#ifdef WATER_WHEEL
+		float a = CUSTOM0.g > 0.5 ? -wheel : wheel;
+#elif defined(UNDER_CONSTRUCTION)
+		float a = 0.0;
+#else
 		float a = TIME * (CUSTOM0.g > 0.5 ? -0.7 : 0.7) + (placed > 0.5 ? v_seed * 0.01 : 0.0);
+#endif
 		mat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
 		VERTEX.xy = r * (VERTEX.xy - UV2) + UV2;
 		NORMAL.xy = r * NORMAL.xy;

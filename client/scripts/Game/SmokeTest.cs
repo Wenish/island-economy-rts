@@ -572,6 +572,42 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: {seen.Count} land units ok");
     }
 
+    /// <summary>DD-175: the wheel of a water mill turns only while it grinds, rides over the gap between two lots of grain, runs down softly and is
+    /// dry in the end.</summary>
+    private static void CheckMillWheel()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException($"mill wheel: {what}");
+        }
+        var mill = new BuildingState { Id = 7, DefId = "water_mill", Construction = ConstructionState.Completed, Status = ProductionStatus.MissingInput };
+        var node = new MeshInstance3D();
+        var wheel = new MillWheel(node, mill, false);
+        void Run(float seconds)
+        {
+            for (var i = 0; i < seconds * 30f; i++) wheel.Update(mill, 1f / 30f);
+        }
+        var angle = wheel.Angle;
+        Run(2f);
+        Check(wheel.Run == 0f && wheel.Angle == angle && !wheel.Wet, "stands still and dry without grain");
+        mill.Status = ProductionStatus.Producing;
+        Run(0.5f);
+        Check(wheel.Run is > 0f and < 0.5f && wheel.Wet, "starts softly");
+        Run(2f);
+        Check(wheel.Run == 1f && wheel.Angle != angle, "turns while it grinds");
+        mill.Status = ProductionStatus.MissingInput;
+        Run(1f);
+        Check(wheel.Run == 1f, "rides over a short gap");
+        Run(2f);
+        Check(wheel.Run is > 0f and < 1f, "runs down softly");
+        Run(4f);
+        angle = wheel.Angle;
+        Run(1f);
+        Check(wheel.Run == 0f && wheel.Angle == angle && !wheel.Wet, "stands still and dry in the end");
+        node.Free();
+        GD.Print("SMOKE: mill wheel ok");
+    }
+
     /// <summary>DD-091: herds of the lab farms over some minutes: size follows the yield, everybody stays on the pasture on a tile of
     /// their own, a paused farm calls them home and a new field drives them away.</summary>
     private static void CheckHerds()
@@ -985,6 +1021,7 @@ public sealed partial class SmokeTest : Node
                 foreach (var id in new[] { "proc_isles_g7_rand_ns_2_5_a_tl", "proc_isles_g7_rand_ns_4_77_20_th" }) CheckMountainShapes(TileMap.FromDefinition(ProceduralMaps.TryCreate(id)!));
                 CheckMountainNiches();
                 CheckNativeVillage();
+                CheckMillWheel();
                 CheckHerds();
                 CheckWildlife(Sim);
                 CheckResidents();
