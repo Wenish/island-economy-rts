@@ -43,6 +43,11 @@ Richer, warmer default look (user's Reference 02) and subtle colour differences 
 - 2027-01-01: north is the top of the map data, in every climate mode (user)
 - 2027-01-01: sea gradient over very long distances, without a visible point of change (user)
 
+## Update (DD-168)
+The user found the islands not vibrant enough and wanted island and sea closer to the references. Now 55 % land, 70 % sea, a more saturated default palette, and
+a flatter curve for the sea. The sea changes by at most 2.5 (OKLab x 100) per 65 tiles on the 1000 x 1000 map, no edge in pictures of the steepest place.
+The numbers below are from the first version.
+
 ## Result
 - Final values: 22 % land, 25 % sea. At 10 to 15 % the regions are hardly visible, at 30 % southern meadow comes close to poor soil and islands stop looking like one world.
   East and west were too close to the default at first: their palettes were moved further away instead of raising the influence.

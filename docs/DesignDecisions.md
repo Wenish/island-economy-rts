@@ -21,9 +21,20 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
-### DD-167 – Neue Grundstimmung und regionale Farben der Inselwelt
+### DD-168 – Inseln und Meer leuchten stärker und folgen den Referenzen enger
 - Datum: 2027-01-01
 - Status: Gültig
+- Entscheidung: Die Farben von Inseln und Meer dürfen deutlich kräftiger sein und näher an den vier Referenzbildern liegen als nach DD-167.
+  - **Grundpalette:** Wiesen, Wälder, karger Boden, Küste und Küstenwasser sind satter und heller.
+  - **Stärke der Regionen:** 55 % an Land und 70 % im Meer statt 15 bis 25 % (`RegionStyle.cs`). Man sieht einer Insel an, aus welcher Gegend sie kommt.
+  - **Bleibt wie in DD-167:** nur die Lage auf der Karte zählt, ein Licht für alle, eine Farbpalette pro Insel, Gebäude und Schiffe behalten ihre Farben, karger Boden bleibt erkennbar. Das Meer wechselt weiterhin ohne sichtbaren Übergang.
+- Begründung: Nutzer 2027-01-01: Die Inseln wirkten zu wenig lebendig, auch das Meer darf näher an der Referenz sein.
+- Betrifft: GDD §25.1, `docs/art-direction/`, Feature-Matrix „Neu im Rework“
+- Ersetzt: Punkt „Dezent“ und „Endgültige Stärke“ in DD-167
+
+### DD-167 – Neue Grundstimmung und regionale Farben der Inselwelt
+- Datum: 2027-01-01
+- Status: Gültig, die Stärke gilt nach DD-168
 - Entscheidung: Die Welt bekommt eine sattere, wärmere Grundstimmung (Referenz 02: lebendiges Grün, türkises Küstenwasser, tiefes blaugrünes Meer, warme Erde). Dazu unterscheiden sich die Inseln je nach Lage auf der Karte leicht in der Farbe.
   - **Regionen:** Mitte Grundpalette. Norden tieferes, kühleres Grün und dunkleres Blau. Osten frisches Sommergrün und klares Blau. Süden goldenere Wiesen und wärmere Erde. Westen kräftigeres Türkis und wärmere Küste. Diagonalen mischen sich von selbst.
   - **Dezent:** 75 bis 85 % Grundpalette, 15 bis 25 % Region. Man soll den Unterschied eher spüren als sehen, alle Inseln gehören zur selben Welt.

@@ -81,10 +81,10 @@ an awning or a banner. Homes may go without, except the richest two tiers.
 
 ## Default look and regions
 
-The default look (DD-167) is rich and cosy: lively green with sunlit yellow patches, deep forests, a teal sea with a wide turquoise shelf, warm earth and
+The default look (DD-167, DD-168) is vibrant and cosy: lively green with sunlit yellow patches, deep forests, a teal sea with a wide turquoise shelf, warm earth and
 coast. `references/39-default-look-before-after.jpg` shows the step from the look before it.
 
-Islands and sea lean towards the part of the map they lie in. The player should feel the difference before seeing it, and every island must still belong to
+Islands and sea take the colours of the part of the map they lie in. A player sees where an island comes from, and every island must still belong to
 the same world (`references/37-regions.jpg`, `38-region-islands.jpg`).
 
 | Region | Meadow and trees | Earth, coast, rock | Water |
@@ -95,8 +95,9 @@ the same world (`references/37-regions.jpg`, `38-region-islands.jpg`).
 | South | Golden and olive | Warm, poor soil turns brown | Bright blue |
 | West | Cool, lush green | Sandy, light | Strongest turquoise |
 
-- **Amount:** 22 % region on land, 25 % in the sea, the rest is the default palette. More than 30 % is not allowed. Between two directions both are mixed
-  and share this amount.
+- **Amount:** 55 % region on land, 70 % in the sea, the rest is the default palette. Between two directions both are mixed and share this amount.
+  Above 70 % on land, southern meadow and poor soil look alike.
+- **Vibrant, not neon:** meadow has a saturation of about 0.75 to 0.80 on screen, like the reference. Trees in the south are olive, never autumn orange.
 - **Each material on its own:** meadow follows fully, leaves and coast 90 %, earth 80 %, rock 70 %. Never one filter over everything.
 - **One palette per island,** from the middle of its tiles, with a tiny deviation of its own. No change inside an island.
 - **The sea has no border.** It changes over the whole map, so slowly that there is no place where you could say it happens
