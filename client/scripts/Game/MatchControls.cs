@@ -104,7 +104,7 @@ public sealed partial class MatchControls : Control
     {
         var guide = _game.Hud.Guide;
         if (Driver.IsSpectator) return;
-        if (LaunchOptions.Guide) guide.Start();
+        if (LaunchOptions.Guide) guide.Start(Enum.TryParse<UI.Guide.GuideStep>(LaunchOptions.GuideStep, out var step) ? step : UI.Guide.GuideStep.Settle);
         else if (!LaunchOptions.Automated && !LaunchOptions.NoGui && _session?.ScenarioId is null && LaunchOptions.Scenario is null
             && !guide.Resume() && AppSettings.OfferGuide && guide.IsNewMatch) AskForGuide();
     }

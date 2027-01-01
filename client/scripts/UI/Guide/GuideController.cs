@@ -134,7 +134,9 @@ public sealed partial class GuideController : Node
     {
         if (!Active || (_refresh -= delta) > 0) return;
         _refresh = 0.2;
+        var started = FrameProfile.Now();
         Refresh();
+        FrameProfile.Add("Guide", started);
     }
 
     /// <summary>Checks the step and updates the card.</summary>

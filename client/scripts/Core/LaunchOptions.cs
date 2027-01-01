@@ -33,7 +33,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// stay on a clear afternoon without it; <c>auto</c> lets them follow the match.</item>
 /// <item><c>--regions=&lt;off|0.10...&gt;</c>: strength of the regional colours (DD-167) for comparisons, <c>off</c> = default palette everywhere.</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
-/// <item><c>--guide</c>: starts the beginner guide without the question at the start of the match (DD-118).</item>
+/// <item><c>--guide[=step]</c>: starts the beginner guide without the question at the start of the match (DD-118), e.g.
+/// <c>--load-save=... --bench --guide=Bricks</c> to measure a step.</item>
 /// <item><c>--guide-shots=&lt;dir&gt;</c>: dev screenshots of the beginner guide: question, every step of part 1 with its pointers
 /// (Quick Play, windowed runs, size with <c>--shot-size</c>). With <c>--guide-part2</c> a test player plays part 2 through the marked
 /// buttons instead, headless too: it ends with an error when a click leads nowhere.</item>
@@ -150,7 +151,9 @@ public static class LaunchOptions
     public static Vector2I? ShotSize => Value("--shot-size")?.Split('x') is [var w, var h] && int.TryParse(w, out var x) && int.TryParse(h, out var y)
         ? new Vector2I(x, y) : null;
     /// <summary>Dev option <c>--guide</c>: starts the beginner guide (DD-118) without asking.</summary>
-    public static bool Guide => Has("--guide");
+    public static bool Guide => Has("--guide") || GuideStep is not null;
+    /// <summary>Step to start with (<c>--guide=Bricks</c>), e.g. to measure the guide in a loaded save.</summary>
+    public static string? GuideStep => Value("--guide");
     /// <summary>Dev screenshots of the beginner guide into this directory (<see cref="Game.GuideShots"/>).</summary>
     public static string? GuideShots => Value("--guide-shots");
     /// <summary>With <c>--guide-shots</c>: plays part 2 of the guide instead (<see cref="Game.GuidePartTwoShots"/>).</summary>
