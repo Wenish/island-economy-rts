@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.World;
 using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
@@ -15,7 +17,11 @@ public sealed class RiverFlow
     public const float StoneAlong = 0.30f;
     private const byte LakeKind = 64, RiverKind = 128;
 
+    private static readonly ConditionalWeakTable<TileMap, RiverFlow> Cache = new();
+
     private readonly TileMap _map;
+
+    public static RiverFlow For(TileMap map) => Cache.GetValue(map, m => new RiverFlow(m));
 
     /// <summary>One texel per tile for <c>inland_water.gdshader</c>. R: sides the water comes from (bits 0–3) and goes to (bits 4–7).
     /// G: tiles since the source, modulo 256. B: a stone in the river, 0 none, else 128 + 255 × its place across (left positive, as seen
@@ -42,7 +48,16 @@ public sealed class RiverFlow
         return (tile % _map.Width + 0.5f + dx * along + dz * left, tile / _map.Width + 0.5f + dz * along - dx * left);
     }
 
-    public RiverFlow(TileMap map)
+    /// <summary>True if the river runs from right to left in front of a building that stands on it with its front row (water mill).</summary>
+    public bool RunsLeft(TilePos origin, int width, int height, int rotation)
+    {
+        var left = Footprint.NormalizeRotation(rotation) switch { 0 => 0, 1 => 2, 2 => 1, _ => 3 };
+        foreach (var tile in Footprint.Tiles(origin, width, height, rotation))
+            if (Footprint.IsFrontRow(origin, width, height, rotation, tile) && _map.InBounds(tile)) return To(_map.Index(tile), left);
+        return false;
+    }
+
+    private RiverFlow(TileMap map)
     {
         _map = map;
         Texels = new byte[map.TileCount * 4];
@@ -207,9 +222,9 @@ public sealed class RiverFlow
         var hash = (uint)tile * 2654435761u;
         hash = (hash ^ hash >> 15) * 2246822519u;
         hash ^= hash >> 13;
-        if (hash % 100 >= 26) return 0;
-        // Never in the very middle, where the current is strongest.
-        var across = 0.10f + 0.14f * (hash >> 8 & 255) / 255f;
+        if (hash % 100 >= 20) return 0;
+        // A little beside the middle. Close to the bank the bank would hide one arm of the wake.
+        var across = 0.04f + 0.12f * (hash >> 8 & 255) / 255f;
         return (byte)(128 + 255f * ((hash >> 20 & 1) == 0 ? across : -across));
     }
 }

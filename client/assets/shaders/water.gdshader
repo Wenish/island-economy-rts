@@ -7,6 +7,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;
 
 uniform vec2 map_size = vec2(1.0);
 uniform sampler2D coast_map : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D flow_map : filter_nearest, repeat_disable, hint_default_black; // RiverFlow.cs
 uniform vec3 c_deep : source_color;
 uniform vec3 c_mid : source_color;
 uniform vec3 c_shallow : source_color;
@@ -71,6 +72,32 @@ vec3 swell(vec2 p, float time, float px) {
 	return result;
 }
 
+// In front of a river the foam of its rapids drifts out, spreads and tears apart. The sea tile at the mouth knows the direction.
+float river_foam(vec2 p, float time) {
+	vec2 tile = floor(p);
+	float foam = 0.0;
+	for (int y = -2; y <= 2; y++) {
+		for (int x = -2; x <= 2; x++) {
+			vec2 at = tile + vec2(float(x), float(y));
+			vec4 flow = texelFetch(flow_map, ivec2(at), 0);
+			if (abs(flow.a * 255.0 - 128.0) > 0.5) continue;
+			int to = int(flow.r * 255.0 + 0.5) >> 4;
+			vec2 dir = to == 1 ? vec2(-1.0, 0.0) : to == 2 ? vec2(1.0, 0.0) : to == 4 ? vec2(0.0, -1.0) : vec2(0.0, 1.0);
+			vec2 d = p - at - 0.5;
+			float along = dot(d, dir) + 0.5;
+			float across = dot(d, vec2(dir.y, -dir.x));
+			float reach = max(along, 0.0);
+			float side = abs(across) / (0.50 + reach * 0.26);
+			if (side > 1.0 || along < -0.6 || along > 1.9) continue;
+			float seed = hash12(at) * 20.0;
+			float torn = vnoise(vec2(along * 1.9 - time * 0.85 + seed, across * 6.5 / (1.0 + reach * 0.5))) * 0.6 + vnoise(vec2(along * 4.2 - time * 1.35, across * 13.0 + seed)) * 0.4;
+			float dense = 1.0 - smoothstep(0.0, 1.55, along) - smoothstep(0.30, 1.0, side) * 0.75;
+			foam = max(foam, smoothstep(0.50, 0.66, torn + dense * 0.52 - 0.16) * smoothstep(0.0, 0.35, dense + 0.1));
+		}
+	}
+	return foam;
+}
+
 void fragment() {
 	vec2 p = v_world.xz;
 	float px = max(length(dFdx(p)), length(dFdy(p)));
@@ -124,6 +151,7 @@ void fragment() {
 	float ring = smoothstep(0.045 + 0.055 * air_sea, 0.0, abs(off + ragged * 0.9 - ring_at)) * smoothstep(0.0, 0.45, lap) * smoothstep(0.42, 0.58, vnoise(p * 1.9 + 5.0));
 	white = clamp(lip * 0.92 + ring * mix(0.45, 0.85, air_sea), 0.0, 1.0);
 	}
+	if (smooth_coast.b > 0.01) white = max(white, river_foam(p, time) * inside * 0.76);
 	white = max(white, caps * 0.85);
 	if (air_rain > 0.0) c = mix(c, c_stroke, rain_rings(p, px) * 0.55);
 	c = mix(c, c_foam, white);

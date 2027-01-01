@@ -60,6 +60,7 @@ public sealed class TerrainMaps
         _usageTexture = Texture(_usage);
         _laidTexture = Texture(_laid);
         var size = new Vector2(_map.Width, _map.Height);
+        var flow = Texture(RiverFlow.For(_map).Texels);
 
         Terrain = ArtStyle.NewMaterial("terrain");
         Terrain.SetShaderParameter("map_size", size);
@@ -96,6 +97,7 @@ public sealed class TerrainMaps
         Water.RenderPriority = Materials.SeaPriority;
         Water.SetShaderParameter("map_size", size);
         Water.SetShaderParameter("coast_map", _coastTexture);
+        Water.SetShaderParameter("flow_map", flow);
         Water.SetShaderParameter("c_deep", ArtStyle.WaterDeep);
         Water.SetShaderParameter("c_mid", ArtStyle.WaterMid);
         Water.SetShaderParameter("c_shallow", ArtStyle.WaterShallow);
@@ -109,7 +111,11 @@ public sealed class TerrainMaps
         InlandWater.SetShaderParameter("coast_map", _coastTexture);
         InlandWater.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
         InlandWater.SetShaderParameter("surface_level", ArtStyle.InlandWaterLevel);
+        InlandWater.SetShaderParameter("flow_map", flow);
+        InlandWater.SetShaderParameter("usage_map", _usageTexture);
         InlandWater.SetShaderParameter("c_river", ArtStyle.River);
+        InlandWater.SetShaderParameter("c_lake", ArtStyle.LakeDeep);
+        InlandWater.SetShaderParameter("c_shallow", ArtStyle.WaterShallow);
         InlandWater.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
         InlandWater.SetShaderParameter("c_foam", ArtStyle.Foam);
     }

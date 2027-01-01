@@ -104,6 +104,8 @@ public static class ArtStyle
     public static readonly Color WaterStroke = new(0.560f, 0.790f, 0.880f);
     public static readonly Color Foam = new(0.955f, 0.985f, 0.975f);
     public static readonly Color River = new(0.190f, 0.500f, 0.640f);
+    /// <summary>Middle of a lake.</summary>
+    public static readonly Color LakeDeep = new(0.120f, 0.385f, 0.560f);
     public static readonly Color SeaFloor = new(0.300f, 0.500f, 0.500f);
 
     // ---------------------------------------------------------------- building materials
@@ -200,6 +202,9 @@ public static class ArtStyle
     /// <summary>Fresh green of saplings and young crops.</summary>
     public static readonly Color YoungLeaf = new(0.560f, 0.740f, 0.270f);
     public static readonly Color MeadowTuft = new(0.480f, 0.600f, 0.220f);
+    /// <summary>Reeds on the banks: leaves and the brown heads.</summary>
+    public static readonly Color ReedLeaf = new(0.460f, 0.560f, 0.230f);
+    public static readonly Paint Cattail = new(new Color(0.430f, 0.270f, 0.160f), Surface.Plain);
 
     // ---------------------------------------------------------------- people and animals
     public static readonly Paint Skin = new(new Color(0.930f, 0.745f, 0.575f));

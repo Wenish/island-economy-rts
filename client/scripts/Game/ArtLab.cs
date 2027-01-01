@@ -16,7 +16,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
 /// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124),
 /// "residents" everybody of the streets with all activities (DD-165), "wildlife" deer and wild boar in all poses, in their woods and in front of hunters (DD-163),
-/// "fire" fire carts at work on burning houses (DD-129), "impacts" cannonballs that hit (DD-157), "paving" every road finish as street and square, with marketplaces.
+/// "fire" fire carts at work on burning houses (DD-129), "impacts" cannonballs that hit (DD-157), "paving" every road finish as street and square, with marketplaces,
+/// "rivers" lakes, springs, forks and mouths on all sides (<c>ArtLab.Rivers.cs</c>, DD-166).
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static partial class ArtLab
@@ -107,9 +108,10 @@ public static partial class ArtLab
         var quays = mode == "quays";
         var coast = fishing || walls || harbour || quays || mode == "coast" || (ships && ids.Contains("harbour"));
         var mountain = mode == "mountain";
+        var rivers = mode == "rivers";
         var peaks = mode == "peaks";
         var range = mode == "range";
-        var rows = ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
+        var rows = ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : rivers ? RiversMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
         files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || peaks || range || mountain || ships, coast, mountain);
@@ -135,6 +137,7 @@ public static partial class ArtLab
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
         else if (range) FillRange(sim, player);
+        else if (rivers) FillRivers(sim, player);
         else if (!peaks && !ships) FillIsland(sim, player);
         if (ships) FillShips(sim, player, ids);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
