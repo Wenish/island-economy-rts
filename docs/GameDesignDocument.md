@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.17 |
+| Version | 1.18 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2498,6 +2498,10 @@ Fährt die Maus auf der großen Karte (M) über eine Insel, zeigt eine Karte neb
 
 Die Kamera arbeitet unabhängig von der Spielsimulation.
 
+## 24.3 Photo Mode
+
+Im Fotomodus (DD-170) fliegt jeder Spieler mit einer freien Kamera mit echter Perspektive durch die Welt und sieht einen gemalten Himmel, der zu Tageszeit und Wetter passt. Tageszeit, Wetter, Sonnenrichtung, Brennweite, Bloom und Tiefenunschärfe wählt er nur für seine eigene Ansicht. Kamerafahrten entstehen aus Wegpunkten, lassen sich speichern und für Trailer als Video exportieren. Im Einzelspiel kann die Partie dabei anhalten, im Mehrspieler läuft sie weiter. Befehle sind im Fotomodus nicht möglich.
+
 ## 24.3 Zoom Levels
 
 Unterschiedliche Zoomstufen ermöglichen:
@@ -2530,7 +2534,7 @@ Die visuelle Ausrichtung orientiert sich an:
 
 Die Darstellung soll charmant und lebendig wirken, statt Fotorealismus anzustreben.
 
-Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, türkises Flachwasser und freundlich blaues Meer. Die Insel liegt deutlich über dem Meer (DD-089): Das Ufer ist eine steile Kante aus Erde und Geröll, kein Sandstrand, damit sofort klar ist, dass dort keine normalen Gebäude stehen können. Kai und Küstengebäude stehen eben auf Inselhöhe; zum Meer hin fällt eine gemauerte Kaimauer ab, Holz nur für Fischersteg und Helling (DD-095). Flüsse und Seen liegen knapp unter ihrem Ufer und stürzen an der Mündung ins Meer. Wasserfälle am Berg und an der Mündung reißen weiß auf, an ihrem Fuß stehen Gischt und spritzende Tropfen in der Luft (DD-169). Berge sind wuchtige Miniaturberge mit abgerundeten Kanten und wenigen großen Flächen in warmem Grau, bis etwa 6 Felder hoch. Der Fels beginnt mit einer klaren Stufe genau am Rand der Felsfelder, auf den Absätzen wachsen Gras und Büsche, selten liegt eine kleine Schneekappe auf dem Gipfel (DD-097). Minen und Steinbruch formen den Berg: Der Fels läuft um sie herum und steigt dahinter ohne Lücke an (DD-097). An der Küste liegen nur wenige Felsbrocken in kleinen Gruppen (DD-089). Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
+Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, türkises Flachwasser und freundlich blaues Meer. Die Insel liegt deutlich über dem Meer (DD-089): Das Ufer ist eine steile Kante aus Erde und Geröll, kein Sandstrand, damit sofort klar ist, dass dort keine normalen Gebäude stehen können. Kai und Küstengebäude stehen eben auf Inselhöhe; zum Meer hin fällt eine gemauerte Kaimauer ab, Holz nur für Fischersteg und Helling (DD-095). Flüsse und Seen liegen knapp unter ihrem Ufer und stürzen an der Mündung ins Meer. Wasserfälle am Berg und an der Mündung reißen weiß auf, an ihrem Fuß stehen Gischt und spritzende Tropfen in der Luft (DD-169). Berge sind wuchtige Miniaturberge mit abgerundeten Kanten und wenigen großen Flächen in warmem Grau, bis etwa 6 Felder hoch. Der Fels beginnt mit einer klaren Stufe genau am Rand der Felsfelder, auf den Absätzen wachsen Gras und Büsche, selten liegt eine kleine Schneekappe auf dem Gipfel (DD-097). Minen und Steinbruch formen den Berg: Der Fels läuft um sie herum und steigt dahinter ohne Lücke an (DD-097). An der Küste liegen nur wenige Felsbrocken in kleinen Gruppen (DD-089). Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen (Bloom und Tiefenunschärfe gibt es dezent nur im Fotomodus, DD-170). Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
 
 **Grundstimmung und Regionen (DD-167, DD-168):** Kräftiges, lebendiges Grün, warme Erde, türkises Küstenwasser und ein tiefes blaugrünes Meer. Je nach Lage auf der Karte sind Inseln sichtbar anders gefärbt: im Norden kühler und tiefer, im Osten frischer, im Süden goldener, im Westen türkiser. Das hängt nur von der Lage ab, nie vom Klimamodus oder den Ressourcen. Die Farbe des Meeres wandert so sanft über die Karte, dass kein Übergang zu sehen ist. Licht und Kamera sind überall gleich.
 
@@ -2819,6 +2823,7 @@ Vorgesehene Funktionen:
 - Autosave
 - Movable Windows: Spielfenster an der Kopfzeile verschieben, Doppelklick setzt den Platz zurück (DD-102)
 - Hide UI: Oberfläche mit F10 ausblenden (DD-131)
+- Photo Mode: freie Kamera mit gemaltem Himmel, Taste F6 (DD-170, §24.3)
 
 ## 26.12 Accessibility
 
@@ -3963,6 +3968,7 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.12 | Zufällige Karte ist beim Erstellen eines Matches vorausgewählt (DD-164, §3.6) |
 | 1.13 | Bewohner und Hunde beleben die Wohngebiete (DD-165, §25.4) |
 | 1.14 | Flüsse kommen immer aus See oder Bergquelle, sichtbare Fließrichtung, unregelmäßige Seen (DD-166, §3.4) |
+| 1.18 | Fotomodus mit gemalten Himmeln und Kamerafahrten (DD-170, §24.3) |
 | 1.17 | Wasserfälle mit Gischt und Tropfen (DD-169, §25.1) |
 | 1.16 | Kräftigere Farben und stärkere Regionen (DD-168, §25.1) |
 | 1.15 | Neue Grundstimmung und regionale Farben von Inseln und Meer (DD-167, §25.1) |

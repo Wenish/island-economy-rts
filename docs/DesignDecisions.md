@@ -21,6 +21,21 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-170 – Fotomodus mit gemalten Himmeln und Kamerafahrten
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Jeder Spieler kann im Match in einen Fotomodus wechseln. Dort fliegt eine freie Kamera mit echter Perspektive durch die Welt, und man sieht einen gemalten Himmel.
+  - **Himmel:** als Shader gemalt, nicht als fertige Bilder. Alle Stimmungen der Referenztafel (Mittag, goldene Stunde, Sonnenuntergang, klare Nacht, Regennacht, Morgennebel, Sonnenuntergang im Nebel, Sturm, Nachtsturm) gehen fliessend ineinander über.
+  - **Licht:** Himmel und Welt benutzen dieselbe Tageszeit und dasselbe Wetter (DD-117). Das Meer spiegelt den Himmel, Fernes verblasst in seine Farbe.
+  - **Kamerafahrten:** Wegpunkte setzen, weich abspielen, speichern. Für Trailer lässt sich eine Fahrt Bild für Bild als Video exportieren.
+  - **Bloom und Tiefenunschärfe:** dezent und abschaltbar, nur im Fotomodus.
+  - **Normale Ansicht:** bleibt genau wie bisher.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** Taste F6. Tageszeit, Wetter und Sonnenrichtung lassen sich nur für die eigene Ansicht wählen, beim Verlassen gilt wieder die Partie. Im Einzelspiel kann man die Partie anhalten, im Mehrspieler läuft sie weiter.
+  - Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+- Begründung: Nutzer 2027-01-01: Die Kamera soll sich für einen Trailer filmisch platzieren lassen und dabei richtig gut aussehen.
+- Betrifft: GDD §24, §25.1 und §26.11, `docs/art-direction/`, Feature-Matrix „Neu im Rework“
+- Ersetzt: das Verbot von Bloom und Tiefenunschärfe aus DD-088 und DD-117, nur für den Fotomodus. Ergänzt DD-131
+
 ### DD-169 – Wasserfälle stäuben und spritzen
 - Datum: 2027-01-01
 - Status: Gültig
