@@ -21,6 +21,22 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-167 – Neue Grundstimmung und regionale Farben der Inselwelt
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Die Welt bekommt eine sattere, wärmere Grundstimmung (Referenz 02: lebendiges Grün, türkises Küstenwasser, tiefes blaugrünes Meer, warme Erde). Dazu unterscheiden sich die Inseln je nach Lage auf der Karte leicht in der Farbe.
+  - **Regionen:** Mitte Grundpalette. Norden tieferes, kühleres Grün und dunkleres Blau. Osten frisches Sommergrün und klares Blau. Süden goldenere Wiesen und wärmere Erde. Westen kräftigeres Türkis und wärmere Küste. Diagonalen mischen sich von selbst.
+  - **Dezent:** 75 bis 85 % Grundpalette, 15 bis 25 % Region. Man soll den Unterschied eher spüren als sehen, alle Inseln gehören zur selben Welt.
+  - **Unabhängig von den Regeln:** Es zählt nur die Lage der Insel auf der Karte, nie Klimamodus, Fruchtbarkeit, Erz oder andere Einstellungen zu Ressourcen. Norden ist der obere Kartenrand, wie in DD-039, in jedem Klimamodus.
+  - **Insel:** Jede Insel hat eine feste, einheitliche Farbpalette mit einer winzigen eigenen Abweichung. Sie hängt nicht von Kamera oder Zoom ab und ist bei allen Spielern gleich.
+  - **Meer:** Die Farbe wandert sehr sanft über die ganze Karte. Man merkt nach langer Fahrt, dass man in anderen Gewässern ist, aber es gibt keine Stelle, an der man den Übergang sieht.
+  - **Ein Licht:** Sonne, Umgebungslicht, Belichtung und Nachbearbeitung sind überall gleich. Die Regionen stecken nur in den Materialien.
+  - **Bleibt gleich:** Gebäude, Schiffe, Einheiten, Feldfrüchte, Erz und Spielerfarben. Brauner Boden (DD-057) bleibt überall klar erkennbar.
+  - Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+- Begründung: Nutzer 2027-01-01: Die Welt soll wärmer, reicher und gemütlicher wirken, mit vier Referenzbildern als Richtung.
+- Betrifft: GDD §25.1, `docs/art-direction/`, Feature-Matrix „Neu im Rework“
+- Ersetzt: Ergänzt DD-088 und DD-117, das Meer ist blaugrün statt „freundlich blau“
+
 ### DD-166 – Flüsse kommen immer aus einem See oder vom Berg, und man sieht, wohin sie fliessen
 - Datum: 2027-01-01
 - Status: Gültig

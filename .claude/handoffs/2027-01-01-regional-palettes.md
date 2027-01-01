@@ -1,0 +1,44 @@
+# Regional island colours and new default look
+
+Status: active
+Created: 2027-01-01 · Updated: 2027-01-01
+Next step: WP-1
+
+## Goal
+Richer, warmer default look (user's Reference 02) and subtle colour differences between islands by their position on the map
+(04 north, 01 east, 03 south, 02 west). One light for the whole world. Decision: DD-167.
+
+## Acceptance criteria
+- [ ] Reference 02 is recognisable as the default look, regions are subtle and belong to one world
+- [ ] The sea changes over the whole map without a place where the change can be seen
+- [ ] Colours depend on nothing but the position, never on climate mode, fertilities or ore
+- [ ] Light, environment and camera do not know the regions
+- [ ] Poor soil (DD-057) stays readable in every region
+- [ ] Tests green, client builds, smoke test, no benchmark section more than 10 % slower, docs written
+
+## Targets (sRGB on screen)
+| | Before | 02 default | 04 north | 01 east | 03 south |
+|---|---|---|---|---|---|
+| Deep sea | 29,89,139 | 1,91,130 | 0,66,127 | 1,102,172 | 18,98,172 |
+| Coastal water | 65,153,166 | 4,167,165 | 3,104,154 | 4,128,195 | 30,118,188 |
+| Meadow | 129–144,154–165,62 | 136–166,179–192,33–44 | 80–99,141–157,50 | 121–138,170–179,25 | 216–233,172–183,43 |
+| Forest | 88,119,57 | 54,116,31 | 47,96,52 | 69,131,32 | 96,110,29 |
+
+## Design
+- `RegionField.cs` (no Godot, tested): weights N/E/S/W from the normalised position. Islands get one fixed value, the sea a gradient of its own.
+- `RegionStyle.cs`: five palettes and all tuning values.
+- Land: island map plus blended palette texture as shader globals, read in `meadow()` and friends. Sea: weights texture, cubic lookup.
+- Trees, bushes, tufts: instance tint. Loose rocks: `Surface.InstanceRock`.
+- Untouched: buildings, ships, units, crops, ore, paving, minimap.
+
+## Work packages
+- [ ] WP-1 `RegionField`, `RegionStyle`, tests, `--art-lab=regions`, `--regions`
+- [ ] WP-2 Default look 02 in `ArtStyle`, light, all times of day
+- [ ] WP-3 Textures, shaders, tints
+- [ ] WP-4 Compare 10 to 30 %, set the final values
+- [ ] WP-5 Quality check, sea gradient, camera run, performance
+- [ ] WP-6 Art direction docs, reference pictures
+
+## Decisions
+- 2027-01-01: north is the top of the map data, in every climate mode (user)
+- 2027-01-01: sea gradient over very long distances, without a visible point of change (user)

@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.14 |
+| Version | 1.15 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2532,6 +2532,8 @@ Die Darstellung soll charmant und lebendig wirken, statt Fotorealismus anzustreb
 
 Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, türkises Flachwasser und freundlich blaues Meer. Die Insel liegt deutlich über dem Meer (DD-089): Das Ufer ist eine steile Kante aus Erde und Geröll, kein Sandstrand, damit sofort klar ist, dass dort keine normalen Gebäude stehen können. Kai und Küstengebäude stehen eben auf Inselhöhe; zum Meer hin fällt eine gemauerte Kaimauer ab, Holz nur für Fischersteg und Helling (DD-095). Flüsse und Seen liegen knapp unter ihrem Ufer und stürzen an der Mündung ins Meer. Berge sind wuchtige Miniaturberge mit abgerundeten Kanten und wenigen großen Flächen in warmem Grau, bis etwa 6 Felder hoch. Der Fels beginnt mit einer klaren Stufe genau am Rand der Felsfelder, auf den Absätzen wachsen Gras und Büsche, selten liegt eine kleine Schneekappe auf dem Gipfel (DD-097). Minen und Steinbruch formen den Berg: Der Fels läuft um sie herum und steigt dahinter ohne Lücke an (DD-097). An der Küste liegen nur wenige Felsbrocken in kleinen Gruppen (DD-089). Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
 
+**Grundstimmung und Regionen (DD-167):** Lebendiges Grün, warme Erde, türkises Küstenwasser und ein tiefes blaugrünes Meer. Je nach Lage auf der Karte sind Inseln leicht anders gefärbt: im Norden kühler und tiefer, im Osten frischer, im Süden goldener, im Westen türkiser. Das hängt nur von der Lage ab, nie vom Klimamodus oder den Ressourcen. Die Farbe des Meeres wandert so sanft über die Karte, dass kein Übergang zu sehen ist. Licht und Kamera sind überall gleich.
+
 **Tag, Nacht und Wetter (DD-117):** Die Tageszeit wandert mit der Spielzeit, ein Tag dauert 40 Minuten bei 1x. Auf den hellen Nachmittag, den bisherigen Look, folgen goldene Stunde, Sonnenuntergang in Rosa, Violett und Orange und eine kurze dunkelblaue Mondnacht mit beleuchteten Fenstern und warmen Lichtinseln. Am Abend sind gut zwei Drittel der Fenster hell, tief in der Nacht nur noch wenige, kurz vor Tagesanbruch wieder ein paar mehr (DD-148). Unabhängig davon gibt es ab und zu Regen mit nassen Flächen, Nebel vor allem am Morgen und selten Sturm mit Blitzen und bewegter See, aber keinen Winter. Alles ist reine Optik ohne Wirkung auf die Regeln, für alle Mitspieler gleich und in den Einstellungen getrennt abschaltbar. Die Karte muss auch nachts und im Nebel lesbar bleiben.
 
 ## 25.2 Architecture
@@ -3961,4 +3963,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.12 | Zufällige Karte ist beim Erstellen eines Matches vorausgewählt (DD-164, §3.6) |
 | 1.13 | Bewohner und Hunde beleben die Wohngebiete (DD-165, §25.4) |
 | 1.14 | Flüsse kommen immer aus See oder Bergquelle, sichtbare Fließrichtung, unregelmäßige Seen (DD-166, §3.4) |
+| 1.15 | Neue Grundstimmung und regionale Farben von Inseln und Meer (DD-167, §25.1) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |
