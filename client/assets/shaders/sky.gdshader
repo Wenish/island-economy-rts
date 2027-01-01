@@ -96,7 +96,7 @@ void fragment() {
 		if (heap > 0.0 && high < 0.78) {
 			vec2 uv = vec2(turn / PI + drift, 1.0 - high / (PI * 0.25));
 			vec2 ragged = vec2(vnoise3(dir * 95.0), vnoise3(dir * 95.0 + 40.0)) - 0.5;
-			uv += ragged * vec2(0.0011, 0.0044);
+			uv += ragged * vec2(0.0005, 0.0020);
 			float lod = max(log2(px * 4096.0 / PI), 0.0);
 			vec4 t = textureLod(heaps, uv, lod);
 			if (t.a > 0.004 && high > 0.0) {
@@ -107,16 +107,16 @@ void fragment() {
 				vec3 local = vec3(dot(lamp, vec3(cos(turn), 0.0, -sin(turn))), lamp.y, -dot(lamp, vec3(sin(turn), 0.0, cos(turn))));
 				local.z = local.z * 0.5 + 0.25;
 				float light = dot(n, normalize(local)) * 0.5 + 0.5;
-				light = light * 0.66 + t.b * 0.36 + (vnoise3(dir * 42.0) - 0.5) * 0.14;
-				vec3 body = mix(c_shade, c_body, smoothstep(0.30, 0.56, light));
-				body = mix(body, c_lit, smoothstep(0.56, 0.78, light));
+				light = light * 0.66 + t.b * 0.36 + (vnoise3(dir * 24.0) - 0.5) * 0.06;
+				vec3 body = mix(c_shade, c_body, smoothstep(0.28, 0.66, light));
+				body = mix(body, c_lit, smoothstep(0.56, 0.88, light));
 				// Edges glow in front of the sun.
 				float against = pow(max(dot(dir, sky_light.xyz), 0.0), 10.0) * sky_glow.a;
 				body = mix(body, sky_glow.rgb, against * mix(0.28, 0.60, 1.0 - t.a));
 				// Low clouds lie in the haze.
 				body = mix(body, sky_horizon, exp(-high * 11.0) * 0.55);
 				body += vec3(0.45, 0.55, 0.9) * air_flash * 0.25;
-				c = mix(c, body, smoothstep(0.25, 0.75, t.a) * heap);
+				c = mix(c, body, smoothstep(0.08, 0.92, t.a) * heap);
 			}
 		}
 
@@ -132,11 +132,11 @@ void fragment() {
 			float broad = soft_noise(p * 0.62 + 31.0) * 0.6 + soft_noise(flat_dir * 3.0 + vec2(high * 5.0, high * 8.0) + 9.0) * 0.4;
 			float side = dot(normalize(sky_light.xz + vec2(0.0001, 0.0)), normalize(vec2(cos(turn), -sin(turn))));
 			float light = slope.y * 0.42 + slope.x * side * 0.22 + (t.b - 0.45) * 0.50 + (broad - 0.5) * mix(1.5, 2.2, wild) + 0.50 + (vnoise3(dir * 30.0) - 0.5) * 0.10;
-			light = mix(0.45 + (broad - 0.5) * 1.6, light, smoothstep(0.78, 0.62, high) * mix(0.62, 1.0, wild));
+			light = mix(0.45 + (broad - 0.5) * 1.6, light, smoothstep(0.78, 0.62, high) * mix(0.62, 1.0, wild) * t.a); // no bank painted: plain ceiling
 			vec3 clouds = mix(c_deck_shade, c_deck_body, smoothstep(0.16, 0.50, light));
 			clouds = mix(clouds, c_deck_lit, smoothstep(0.56, 0.98, light) * mix(0.60, 1.0, wild));
 			// By day a storm leaves gaps where pale light falls through.
-			float gap = smoothstep(0.58, 0.70, broad) * smoothstep(0.35, 0.85, t.b + slope.y * 0.4) * wild * (1.0 - air_night);
+			float gap = smoothstep(0.58, 0.70, broad) * smoothstep(0.35, 0.85, t.b + slope.y * 0.4) * t.a * wild * (1.0 - air_night);
 			clouds = mix(clouds, vec3(0.80, 0.80, 0.66), gap * 0.70);
 			// Lightning lights the clouds from within.
 			float struck = pow(max(dot(normalize(dir + vec3(0.0, -0.15, 0.0)), normalize(bolt_at)), 0.0), 14.0);

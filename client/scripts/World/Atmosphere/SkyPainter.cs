@@ -2,10 +2,11 @@ using Godot;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Paints the heaped clouds of the photo mode (DD-170) out of thousands of round dabs, the way one would with a brush: far dabs first,
-/// every lower one over the base of those above it. The picture holds no light: red and green are the slope of the dab (right and up),
-/// blue the height within the cloud, alpha the shape. So <c>sky.gdshader</c> can light it from any side and in any colour. Half a turn of
-/// the horizon wide and 45 degrees high, it repeats sideways. The deck of rain and storm is painted the same way, row over row down to
+/// <summary>Paints the heaped clouds of the photo mode (DD-170) out of a few large, soft dabs, the way one would with a broad brush: far
+/// heads first, every lower one in front of the base of those above it. Only upper edges stand out, everything else melts into the cloud;
+/// detail as fine as on the houses below would pull the eye to the sky. The picture holds no light: red and green are the slope (right and
+/// up), blue the height within the cloud, alpha the shape. So <c>sky.gdshader</c> can light it from any side and in any colour. Half a turn
+/// of the horizon wide and 45 degrees high, it repeats sideways. The deck of rain and storm is painted the same way, row over row down to
 /// the horizon. <c>--paint-sky=&lt;dir&gt;</c> writes the files for <c>client/assets/sky</c>.</summary>
 public static class SkyPainter
 {
@@ -69,53 +70,107 @@ public static class SkyPainter
             var head = heads.Max(h => h.Size * (1f - Mathf.Pow(Mathf.Min(1f, Mathf.Abs(x - h.At) * 8.5f), 2f) * 0.42f));
             return Mathf.Max(0.05f, body * head);
         }
+        var margin = (int)(high * 0.35f) + 8;
+        var (w, h) = ((int)wide + margin * 2, (int)high + margin * 2);
+        var (x0, y0) = ((int)left - margin, (int)floor - margin);
+        var (sx, sy, a) = (new float[w * h], new float[w * h], new float[w * h]);
+
         var dabs = new List<(float X, float Y, float R, float Order)>();
-        // Broad masses that fill the cloud, heads on them, and small curls along the outline only.
-        void Brush(int count, float inside, float from, float to)
+        void Brush(float perHeight, float inside, float from, float to, float back)
         {
+            // Low banks are long: fewer and larger dabs, or they turn into pearls.
+            var flat = Mathf.SmoothStep(3f, 7f, heap.Wide / heap.High);
+            var count = Math.Max(5, (int)(perHeight * wide / high * Mathf.Lerp(1f, 0.62f, flat)));
             for (var n = 0; n < count; n++)
             {
-                var x = random.Randf();
-                var top = Top(x) * high;
-                var y = top * (1f - inside * Mathf.Pow(random.Randf(), 1.4f));
-                var r = Mathf.Max(random.RandfRange(from, to) * high * Mathf.Lerp(0.30f, 1f, top / high), 3f);
-                dabs.Add((left + x * wide, floor + Mathf.Max(y - r * 0.80f, 0f), r, y + random.RandfRange(-0.06f, 0.06f) * high));
+                var at = (n + random.Randf()) / count;
+                var top = Top(at) * high;
+                var r = Mathf.Max(random.RandfRange(from, to) * Mathf.Lerp(1f, 1.35f, flat) * high * Mathf.Lerp(0.34f, 1f, top / high), 4f);
+                var y = Mathf.Max(top * (1f - inside * random.Randf()) - r * 0.85f, 0f);
+                // The higher, the further in: no end stands upright like a wall.
+                var end = r * 0.8f + Mathf.Min(y * random.RandfRange(0.25f, 0.7f), wide * 0.3f);
+                var x = Mathf.Clamp(at * wide, end, wide - end);
+                dabs.Add((margin + x, margin + y, r, y + back * high + random.RandfRange(-0.08f, 0.08f) * high));
             }
         }
-        var span = heap.Wide / heap.High;
-        Brush((int)(span * 22f), 1f, 0.22f, 0.34f);
-        for (var n = 0; n < dabs.Count; n++) dabs[n] = dabs[n] with { Order = dabs[n].Order + 2f * high }; // behind all others, so no sky shows through
-        Brush((int)(span * 34f), 1f, 0.14f, 0.26f);
-        Brush((int)(span * 52f), 0.75f, 0.06f, 0.13f);
-        Brush((int)(span * 110f), 0.30f, 0.020f, 0.055f);
-        dabs.Sort((a, b) => b.Order.CompareTo(a.Order));
-        var middle = left + wide / 2f;
+        Brush(9f, 1f, 0.24f, 0.38f, 2f); // behind all others, so no sky shows through
+        Brush(11f, 0.9f, 0.18f, 0.31f, 0f);
+        Brush(12f, 0.75f, 0.10f, 0.18f, 0f);
+        dabs.Sort((one, other) => other.Order.CompareTo(one.Order));
         foreach (var (x, y, r, _) in dabs)
         {
-            var (y0, y1) = (Math.Max(0, (int)(y - r)), Math.Min(Height - 1, (int)(y + r) + 1));
-            var tilt = new Vector2((x - middle) / wide * 1.1f, (y - floor) / high * 0.9f - 0.25f);
-            for (var py = y0; py <= y1; py++)
-            for (var px = (int)(x - r); px <= (int)(x + r) + 1; px++)
+            var rim = 1f - Mathf.Max(0.12f, 3f / r);
+            for (var py = Math.Max(0, (int)(y - r)); py <= Math.Min(h - 1, (int)(y + r) + 1); py++)
+            for (var px = Math.Max(0, (int)(x - r)); px <= Math.Min(w - 1, (int)(x + r) + 1); px++)
             {
                 var (dx, dy) = ((px - x) / r, (py - y) / r);
                 var d = Mathf.Sqrt(dx * dx + dy * dy);
-                var cover = Mathf.Clamp((1f - d) * r / 1.6f, 0f, 1f);
-                // Flat base, a little torn.
-                var hem = floor + Mathf.Sin(px * 0.021f + heap.Seed) * 2.5f + Mathf.Sin(px * 0.083f) * 1.3f;
-                cover *= closed ? Mathf.SmoothStep(floor - high * 0.1f, floor + high * 0.35f, py) : Mathf.SmoothStep(hem - 1f, hem + high * 0.05f + 3f, py);
-                if (cover <= 0f) continue;
-                var shape = cover;
-                // Only the upper edge of a dab stands out, its lower half melts into the cloud.
-                cover *= Mathf.SmoothStep(-0.75f, 0.25f, dy);
-                var i = (Height - 1 - py) * Width + Mathf.PosMod(px, Width);
-                var slope = new Vector2(dx, dy) * 0.62f + tilt * 0.62f;
+                if (d >= 1f) continue;
+                var i = py * w + px;
+                var shape = 1f - Mathf.SmoothStep(rim, 1f, d);
+                // A wide soft edge, and the lower half melts away entirely.
+                var cover = (1f - Mathf.SmoothStep(0.70f, 1f, d)) * Mathf.SmoothStep(-0.9f, 0.35f, dy);
+                if (a[i] < 0.5f) cover = Mathf.Max(cover, shape * (1f - a[i]));
+                sx[i] = Mathf.Lerp(sx[i], dx, cover);
+                sy[i] = Mathf.Lerp(sy[i], dy, cover);
+                a[i] += (1f - a[i]) * shape;
+            }
+        }
+        // Once more over everything with a soft brush; weighted with the shape, so nothing bleeds in from the sky.
+        for (var i = 0; i < a.Length; i++) (sx[i], sy[i]) = (sx[i] * a[i], sy[i] * a[i]);
+        var weight = (float[])a.Clone();
+        var soft = Mathf.Max(1, Mathf.RoundToInt(high * 0.017f));
+        Soften(sx, w, h, soft);
+        Soften(sy, w, h, soft);
+        Soften(weight, w, h, soft);
+        Soften(a, w, h, Mathf.Max(1, Mathf.RoundToInt(high * 0.008f)));
+
+        var middle = margin + wide / 2f;
+        for (var y = 0; y < h; y++)
+        {
+            var row = Height - 1 - (y + y0);
+            if (row is < 0 or >= Height) continue;
+            for (var x = 0; x < w; x++)
+            {
+                var n = y * w + x;
+                // Flat base that frays out softly.
+                var along = (x - margin) / high;
+                var hem = margin + (Mathf.Sin(along * 4.3f + heap.Seed) * 0.6f + Mathf.Sin(along * 10.7f + heap.Seed * 2.3f) * 0.4f) * high * 0.022f;
+                var edge = Mathf.SmoothStep(0.15f, 0.85f, a[n]);
+                edge *= closed ? Mathf.SmoothStep(-high * 0.1f, high * 0.35f, y - margin) : Mathf.SmoothStep(-high * 0.02f - 1f, high * 0.11f + 3f, y - hem);
+                if (edge <= 0f) continue;
+                var tilt = new Vector2((x - middle) / wide * 1.1f, (y - margin) / high * 0.9f - 0.3f);
+                var slope = new Vector2(sx[n], sy[n]) / Mathf.Max(weight[n], 0.001f) * 0.72f + tilt * 0.6f;
                 if (slope.LengthSquared() > 0.97f) slope = slope.Normalized() * 0.985f;
-                if (alpha[i] < 0.01f) cover = 1f; // nothing below it yet
+                var i = row * Width + Mathf.PosMod(x + x0, Width);
+                var cover = alpha[i] < 0.01f ? 1f : edge; // nothing below it yet
                 nx[i] = Mathf.Lerp(nx[i], slope.X, cover);
                 ny[i] = Mathf.Lerp(ny[i], slope.Y, cover);
-                up[i] = Mathf.Lerp(up[i], Mathf.Clamp((py - floor) / high, 0f, 1f), cover);
-                alpha[i] += (1f - alpha[i]) * shape;
+                up[i] = Mathf.Lerp(up[i], Mathf.Clamp((y - margin) / high, 0f, 1f), cover);
+                alpha[i] += (1f - alpha[i]) * edge;
             }
+        }
+    }
+
+    /// <summary>Three box blurs, close to a round soft brush.</summary>
+    private static void Soften(float[] z, int w, int h, int radius)
+    {
+        var line = new float[Math.Max(w, h)];
+        void Run(int start, int step, int count)
+        {
+            for (var n = 0; n < count; n++) line[n] = z[start + n * step];
+            var sum = 0f;
+            for (var n = -radius; n <= radius; n++) sum += line[Math.Clamp(n, 0, count - 1)];
+            for (var n = 0; n < count; n++)
+            {
+                z[start + n * step] = sum / (radius * 2 + 1);
+                sum += line[Math.Min(n + radius + 1, count - 1)] - line[Math.Max(n - radius, 0)];
+            }
+        }
+        for (var pass = 0; pass < 3; pass++)
+        {
+            for (var y = 0; y < h; y++) Run(y * w, 1, w);
+            for (var x = 0; x < w; x++) Run(x, w, h);
         }
     }
 }
