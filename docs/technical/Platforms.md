@@ -109,6 +109,8 @@ Frame drops while AIs build (2027-01-01, save with 10 players and 490 buildings 
 | Save, release build, 6,000 ticks: p99 per tick | 11.3 ms | 5.0 ms |
 | `lategame`, release build, 1,200 ticks: p95 per tick | 13.6 ms | 8.5 ms |
 
+Same save with the beginner guide open at "Get bricks": after every change anywhere on the map the guide searched again for a place for a Stonemason and looked for a walk to a quarry from every tile, although the island has no quarry. It now skips places without a free quarry in reach and searches again only after changes in or around the own settlement (at the latest after 30 s). Same answers in all 23 steps. Debug build, `town`: longest guide update 220 / 0.5 ms, hitches 4 / 0, FPS 244 / 312. Measure the guide with `--load-save=<path> --bench --guide=Bricks`, the benchmark leaves it closed otherwise.
+
 **Open:** a run on a laptop with integrated graphics, on macOS and on Linux. The targets for Low are estimated from the speed difference between the cards.
 
 ## Performance

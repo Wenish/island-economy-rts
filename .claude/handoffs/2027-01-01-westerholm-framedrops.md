@@ -35,6 +35,10 @@ Result: rendering is fine (about 500 FPS optimized). `LandNavigation.Recompute` 
 Depends on: WP-1
 Result: `GridIndex.TakeChangedTiles` lists changed tiles, `LandNavigation` updates only those plus gates and breaches, components per changed island. State hashes unchanged (save 6,000 ticks, lategame 1,200 ticks). Numbers in `docs/technical/Platforms.md`. 2,004 tests and the smoke test pass, rendered lategame sections show no regression.
 
+### WP-3 Guide at "Get bricks" [x]
+Agent: inline
+Result: the user saw the drops only with the guide open, WP-1 had measured without it. `GuideSites.HasSite("stonemason")` took about 200 to 290 ms after every layout change on the map. Fixed in `SettlementPlanner` (`HasFreeQuarry`, distance check before the walk) and `GuideSites.CheckSurroundings`. 2,011 tests and the smoke test pass, state hashes of save and lategame unchanged, guide answers equal to the old code in all 23 steps. New: `--guide=<step>`, profiler section "Guide".
+
 ## Decisions
 
 ## Open questions
