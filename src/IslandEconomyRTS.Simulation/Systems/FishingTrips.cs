@@ -29,10 +29,11 @@ public sealed class FishingTrip
     internal double[] Shares { get; init; } = [];
     internal double Leave { get; init; }
     internal double Unload { get; init; }
+    private double? _busy;
 
     public int Places => Shares.Length;
     /// <summary>Everything except the fishing.</summary>
-    internal double Busy => Leave + 2 * FishingTrips.StepSeconds + Unload + Legs.Sum(l => FishingTrips.RowSeconds(l[^1].Way));
+    internal double Busy => _busy ??= Leave + 2 * FishingTrips.StepSeconds + Unload + Legs.Sum(l => FishingTrips.RowSeconds(l[^1].Way));
 }
 
 /// <summary>DD-151: how the fishers of the huts are shown, in a boat or on the landing. Only for showing them: nothing here changes or is
@@ -48,7 +49,7 @@ public static class FishingTrips
     public const double StepSeconds = 0.9;
     /// <summary>Middle of the moored boat, in front of the middle of the hut.</summary>
     public const double Mooring = 0.75;
-    private const double HalfLength = 0.34, HalfBeam = 0.17;
+    internal const double HalfLength = 0.34, HalfBeam = 0.17;
     /// <summary>Radius of the tightest bend, and way between two points of a route.</summary>
     private const double LeastRadius = 0.28, Step = 0.08;
     private const int Attempts = 60;
@@ -111,12 +112,12 @@ public static class FishingTrips
     // ---------------------------------------------------------------- route
 
     /// <summary>Map directions of the front of a hut and of its right side (+X of its model).</summary>
-    private static ((int X, int Y) Front, (int X, int Y) Right) Axes(int facing) => Footprint.NormalizeRotation(facing) switch
+    internal static ((int X, int Y) Front, (int X, int Y) Right) Axes(int facing) => Footprint.NormalizeRotation(facing) switch
     {
         0 => ((0, 1), (1, 0)), 1 => ((-1, 0), (0, 1)), 2 => ((0, -1), (-1, 0)), _ => ((1, 0), (0, -1)),
     };
 
-    private static bool Open(GameSimulation sim, int x, int y)
+    internal static bool Open(GameSimulation sim, int x, int y)
     {
         var tile = new TilePos(x, y);
         return sim.Map.InBounds(tile) && TerrainInfo.IsNavigable(sim.Map.GetTerrain(tile)) && sim.Grid.BuildingAt(tile) == 0 && !sim.Grid.HasRoad(tile);
@@ -207,19 +208,23 @@ public static class FishingTrips
             }
             if (way is null) return null;
             foreach (var p in way)
-                if (!Free(p.X + p.DirX * HalfLength, p.Y + p.DirY * HalfLength) || !Free(p.X - p.DirX * HalfLength, p.Y - p.DirY * HalfLength)
-                    || !Free(p.X - p.DirY * HalfBeam, p.Y + p.DirX * HalfBeam) || !Free(p.X + p.DirY * HalfBeam, p.Y - p.DirX * HalfBeam)) return null;
+                if (!HullFree(sim, b.Origin, front, p.X, p.Y, p.DirX, p.DirY)) return null;
             legs[leg] = way;
         }
         return legs;
+    }
 
-        bool Free(double x, double y)
-        {
-            var (tx, ty) = ((int)Math.Floor(x), (int)Math.Floor(y));
-            // The landing ends a little before the edge of the own tile.
-            if (tx == b.Origin.X && ty == b.Origin.Y) return (x - tx - 0.5) * front.X + (y - ty - 0.5) * front.Y > 0.47;
-            return Open(sim, tx, ty);
-        }
+    /// <summary>Whether the hull of a boat touches neither land nor a building nor the own landing.</summary>
+    internal static bool HullFree(GameSimulation sim, TilePos hut, (int X, int Y) front, double x, double y, double dirX, double dirY) =>
+        Free(sim, hut, front, x + dirX * HalfLength, y + dirY * HalfLength) && Free(sim, hut, front, x - dirX * HalfLength, y - dirY * HalfLength)
+        && Free(sim, hut, front, x - dirY * HalfBeam, y + dirX * HalfBeam) && Free(sim, hut, front, x + dirY * HalfBeam, y - dirX * HalfBeam);
+
+    private static bool Free(GameSimulation sim, TilePos hut, (int X, int Y) front, double x, double y)
+    {
+        var (tx, ty) = ((int)Math.Floor(x), (int)Math.Floor(y));
+        // The landing ends a little before the edge of the own tile.
+        if (tx == hut.X && ty == hut.Y) return (x - tx - 0.5) * front.X + (y - ty - 0.5) * front.Y > 0.47;
+        return Open(sim, tx, ty);
     }
 
     /// <summary>Way of a boat that sets out in a direction and turns towards its goal in a bend of <paramref name="radius"/>. Null if it would
