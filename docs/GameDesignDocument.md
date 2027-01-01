@@ -2498,10 +2498,6 @@ Fährt die Maus auf der großen Karte (M) über eine Insel, zeigt eine Karte neb
 
 Die Kamera arbeitet unabhängig von der Spielsimulation.
 
-## 24.3 Photo Mode
-
-Im Fotomodus (DD-170) fliegt jeder Spieler mit einer freien Kamera mit echter Perspektive durch die Welt und sieht einen gemalten Himmel, der zu Tageszeit und Wetter passt. Tageszeit, Wetter, Sonnenrichtung, Brennweite, Bloom und Tiefenunschärfe wählt er nur für seine eigene Ansicht. Kamerafahrten entstehen aus Wegpunkten, lassen sich speichern und für Trailer als Video exportieren. Im Einzelspiel kann die Partie dabei anhalten, im Mehrspieler läuft sie weiter. Befehle sind im Fotomodus nicht möglich.
-
 ## 24.3 Zoom Levels
 
 Unterschiedliche Zoomstufen ermöglichen:
@@ -2513,6 +2509,10 @@ Unterschiedliche Zoomstufen ermöglichen:
 - Verwaltung von Handelsrouten
 
 Die Lesbarkeit von Gebäuden, Schiffen und wichtigen Informationen muss bei allen relevanten Zoomstufen gewährleistet sein.
+
+## 24.4 Photo Mode
+
+Im Fotomodus (DD-170) fliegt jeder Spieler mit einer freien Kamera mit echter Perspektive durch die Welt und sieht einen gemalten Himmel, der zu Tageszeit und Wetter passt. Tageszeit, Wetter, Sonnenrichtung, Brennweite, Bloom und Tiefenunschärfe wählt er nur für seine eigene Ansicht. Kamerafahrten entstehen aus Wegpunkten, lassen sich speichern und für Trailer als Video exportieren. Im Einzelspiel kann die Partie dabei anhalten, im Mehrspieler läuft sie weiter. Befehle sind im Fotomodus nicht möglich.
 
 ---
 
@@ -2825,7 +2825,7 @@ Vorgesehene Funktionen:
 - Autosave
 - Movable Windows: Spielfenster an der Kopfzeile verschieben, Doppelklick setzt den Platz zurück (DD-102)
 - Hide UI: Oberfläche mit F10 ausblenden (DD-131)
-- Photo Mode: freie Kamera mit gemaltem Himmel, Taste F6 (DD-170, §24.3)
+- Photo Mode: freie Kamera mit gemaltem Himmel, Taste F6 (DD-170, §24.4)
 
 ## 26.12 Accessibility
 
@@ -3971,7 +3971,7 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.13 | Bewohner und Hunde beleben die Wohngebiete (DD-165, §25.4) |
 | 1.14 | Flüsse kommen immer aus See oder Bergquelle, sichtbare Fließrichtung, unregelmäßige Seen (DD-166, §3.4) |
 | 1.19 | Bigfoot im Wald und Ungeheuer im Meer, sehr selten (DD-171, §25.4, §25.5) |
-| 1.18 | Fotomodus mit gemalten Himmeln und Kamerafahrten (DD-170, §24.3) |
+| 1.18 | Fotomodus mit gemalten Himmeln und Kamerafahrten (DD-170, §24.4) |
 | 1.17 | Wasserfälle mit Gischt und Tropfen (DD-169, §25.1) |
 | 1.16 | Kräftigere Farben und stärkere Regionen (DD-168, §25.1) |
 | 1.15 | Neue Grundstimmung und regionale Farben von Inseln und Meer (DD-167, §25.1) |

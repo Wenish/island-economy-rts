@@ -5,7 +5,7 @@ Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
 - [active] 2027-01-01 legends: Very rare Bigfoot in dense woods and a monster in the sea, the same for every client (DD-171)
-- [active] 2027-01-01 photo-mode: Photo mode for all players with painted skies, free camera, camera paths and video export (DD-170)
+- [done] 2027-01-01 photo-mode: Photo mode for all players with painted skies, free camera, camera paths and video export (DD-170)
 - [done] 2027-01-01 waterfalls: Waterfalls from the mountains and into the sea with spray and mist
 - [done] 2027-01-01 regional-palettes: Richer default look and subtle colour regions for islands and sea (DD-167)
 - [done] 2026-12-31 forest-wildlife: Deer and wild boar at the edges of the forests, hunters shoot visible animals (DD-163)

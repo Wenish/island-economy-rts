@@ -29,6 +29,8 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Sun, ambient light, occlusion, shadow range | `client/scripts/World/Art/WorldLight.cs` |
 | Time of day and weather | `client/scripts/World/Atmosphere/`, colours in `client/scripts/World/Art/AirStyle.cs` |
 | Fog and clouds, rain, lightning, ship lanterns | `atmosphere.gdshader`, `rain.gdshader`, `lightning.gdshader`, `lamp_pool.gdshader` |
+| Sky of the photo mode: colours, quad behind everything, cloud painter | `client/scripts/World/Art/SkyStyle.cs`, `client/scripts/World/Atmosphere/SkyDome.cs`, `SkyPainter.cs`, `sky.gdshader`, `sky.gdshaderinc`, `client/assets/sky/` |
+| Photo mode: camera, panel, paths | `client/scripts/Input/PhotoCamera.cs`, `CameraPath.cs`, `client/scripts/Game/PhotoMode.cs`, `client/scripts/UI/PhotoBar.cs` |
 | Test scenes | `client/scripts/Game/ArtLab.cs` |
 
 ## Mesh data
@@ -227,6 +229,26 @@ puts it all on the sun, the environment and the shader globals `air_*`, and hold
   While the camera moves fast the strokes fade to a fifth (`WeatherEffects.FollowCamera`).
 - **Lightning** strikes at most every 8 seconds and fades softly, for people who are sensitive to flashes.
 - Low effects: fewer strokes of rain, plain fog, no cloud shadows, no puddles.
+
+## Photo mode and sky
+
+The photo mode (F6, DD-170) is the only place with perspective, a sky, glow and depth of field. Reference: `42-photo-moods`.
+
+- **The normal view must not change.** Everything for the photo mode sits in branches on `air_eye.w > 0.5`. After work on a shared shader
+  compare frozen pictures of the normal view before and after.
+- **Sky and light share their values.** `SkyStyle` has the sky colours for the same hours and weathers as `AirStyle`. The sea mirrors this
+  sky (`sky_mirror`), far things fade into its horizon. There is no Godot sky: it would change the ambient light of the world. Sun and moon
+  stand lower in the picture than the lamp that lights the world, in the same direction.
+- **Clouds are painted once** by `SkyPainter` and saved as slope, height and shape. The shader lights them for every hour. After a change:
+  `<godot> --headless --path client -- --no-steam --paint-sky=<dir>`, copy `clouds.png` and `deck.png` to `client/assets/sky/`, import.
+- **Keep clouds soft.** Few large dabs, wide soft edges, a soft brush over everything at the end. Many small dabs look like popcorn, a surface
+  with creases looks like crumpled paper, and both pull the eye away from the island.
+- **Depth of field needs depth.** The sea writes none, so an opaque bed lies just below it in the photo mode (`TerrainRenderer.ShowHorizon`).
+- The models are made for the view from above. Heights of 3 to 30 tiles look best, a wall at eye level is plain.
+- Pictures: `--photo=x,z,height,yaw,pitch[,lens[,sun[,blur,sharp at]]][@<atmosphere>];... --screenshot=<dir>`, for example
+  `--art-lab=island --photo="46,49,2.6,40,2,48@sunset;46,49,2.6,40,2,48@14.5,storm"`.
+- Videos: `tools/build/trailer.sh <path.json> <output.avi|.mp4|.png> --scenario chains`. Saved paths are in `user://camera-paths`. `SIZE`
+  and `FPS` set the format. Use `.png` for 4K, an AVI file ends at 4 GB.
 
 ## Movement
 

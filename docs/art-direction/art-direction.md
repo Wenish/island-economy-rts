@@ -26,7 +26,8 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
 
 ## Never
 
-- Bloom, depth of field, vignette, mirror-like reflections, normal maps
+- Bloom, depth of field, vignette, mirror-like reflections, normal maps. Only the photo mode may use a soft glow and depth of field, both can be turned off (DD-170)
+- Small or hard detail in the sky. Clouds are a few large, round heads that melt into each other: no swarms of little balls, no creases. The sky stays calmer than the world below it
 - Fog, wet surfaces, sun and moon on the water outside of the atmosphere system (DD-117). They are painted like everything else
 - Black areas. In daylight the darkest value is about 15 % brightness. The night is deep blue, never black: buildings, roads and coast stay readable
 - Pure white, neon colours, snow as weather

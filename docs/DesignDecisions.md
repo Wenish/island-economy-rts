@@ -38,6 +38,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Status: Gültig
 - Entscheidung: Jeder Spieler kann im Match in einen Fotomodus wechseln. Dort fliegt eine freie Kamera mit echter Perspektive durch die Welt, und man sieht einen gemalten Himmel.
   - **Himmel:** als Shader gemalt, nicht als fertige Bilder. Alle Stimmungen der Referenztafel (Mittag, goldene Stunde, Sonnenuntergang, klare Nacht, Regennacht, Morgennebel, Sonnenuntergang im Nebel, Sturm, Nachtsturm) gehen fliessend ineinander über.
+  - **Wolken:** weich und rund, wenige grosse Ballen, die ineinander verschmelzen. Keine vielen kleinen Kugeln, keine harten Kanten im Innern und keine Falten: Der Himmel darf nicht detaillierter wirken als die Welt darunter (Nutzer 2027-01-01).
   - **Licht:** Himmel und Welt benutzen dieselbe Tageszeit und dasselbe Wetter (DD-117). Das Meer spiegelt den Himmel, Fernes verblasst in seine Farbe.
   - **Kamerafahrten:** Wegpunkte setzen, weich abspielen, speichern. Für Trailer lässt sich eine Fahrt Bild für Bild als Video exportieren.
   - **Bloom und Tiefenunschärfe:** dezent und abschaltbar, nur im Fotomodus.
