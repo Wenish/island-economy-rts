@@ -1020,6 +1020,7 @@ public sealed partial class SmokeTest : Node
                 // Generated maps have other outlines, reefs and springs.
                 foreach (var id in new[] { "proc_isles_g7_rand_ns_2_5_a_tl", "proc_isles_g7_rand_ns_4_77_20_th" }) CheckMountainShapes(TileMap.FromDefinition(ProceduralMaps.TryCreate(id)!));
                 CheckMountainNiches();
+                CheckGroundDetails();
                 CheckNativeVillage();
                 CheckMillWheel();
                 CheckHerds();
@@ -1849,6 +1850,30 @@ public sealed partial class SmokeTest : Node
             // Open only at the foot, and where the bow of an arch runs into its rock.
             if (model.Look != MountainModel.Reef.Arch && edges.Keys.Any(e => e.Item1.Y > sea - 0.3f)) throw new InvalidOperationException($"reef {model.Look}: a rock has a hole above its foot");
         }
+    }
+
+    /// <summary>DD-177: <see cref="TerrainBuilder.GroundAt"/> is the ground that is drawn, and no stone, flower or reed stands above it.</summary>
+    private void CheckGroundDetails()
+    {
+        var heights = new TerrainHeights(Sim.Map);
+        var tested = 0;
+        foreach (var shape in new TerrainBuilder(heights).All())
+            for (var i = 0; i < shape.Indices.Length; i += 3)
+            {
+                var (a, b, c) = (shape.Vertices[shape.Indices[i]], shape.Vertices[shape.Indices[i + 1]], shape.Vertices[shape.Indices[i + 2]]);
+                // Mountains have a ground of their own. Every seventh triangle is enough.
+                var p = a * 0.5f + b * 0.3f + c * 0.2f;
+                if (i % 7 != 0 || heights.SolidRock(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Z))) continue;
+                tested++;
+                var ground = TerrainBuilder.GroundAt(heights, p.X, p.Z);
+                if (Mathf.Abs(ground - p.Y) > 0.002f) throw new InvalidOperationException($"ground at ({p.X:0.00}, {p.Z:0.00}) drawn at {p.Y:0.000}, expected at {ground:0.000}");
+            }
+        using var scatter = new ScatterRenderer();
+        scatter.Initialize(_root.Driver, heights);
+        var (all, floating) = scatter.Grounded();
+        if (tested == 0 || all == 0) throw new InvalidOperationException($"{tested} triangles and {all} details to check");
+        if (floating > 0) throw new InvalidOperationException($"{floating} of {all} small details float above the ground");
+        GD.Print($"SMOKE: {all} small details on the ground, {tested} triangles of the ground checked");
     }
 
     /// <summary>DD-090: mines and quarries stand level with the road in a niche of the rock, on every side of a mountain, and the

@@ -35,6 +35,20 @@ public static class Materials
     /// Instance custom data = tint and rank.</summary>
     public static ShaderMaterial MeadowDetail => _meadowDetail ??= ArtStyle.NewMaterial("painted_detail");
 
+    private static ShaderMaterial? _contactShade;
+
+    /// <summary>Soft dark spot on the ground below the same small things, a second surface of their meshes (DD-177). Drawn before the water, so none lies on it.</summary>
+    public static ShaderMaterial ContactShade
+    {
+        get
+        {
+            if (_contactShade is not null) return _contactShade;
+            _contactShade = ArtStyle.NewMaterial("contact_shade");
+            _contactShade.RenderPriority = SeaPriority - 1;
+            return _contactShade;
+        }
+    }
+
     private static ShaderMaterial? _wake, _seaMark, _smoke, _puff, _impact, _spray, _construction, _flame, _gull;
 
     /// <summary>Like <see cref="Painted"/>, but only up to the height in the instance parameter "built".</summary>

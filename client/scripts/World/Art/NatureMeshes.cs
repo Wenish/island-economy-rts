@@ -11,12 +11,26 @@ public static class NatureMeshes
     private static readonly Paint Leaves = new(Colors.White, Surface.InstanceFoliage);
     private static readonly Dictionary<string, ArrayMesh> Cache = new(StringComparer.Ordinal);
 
-    private static ArrayMesh Get(string key, Action<MeshKit> build, bool detail = false)
+    private static ArrayMesh Get(string key, Action<MeshKit> build, bool detail = false, float shade = 0f)
     {
         if (Cache.TryGetValue(key, out var mesh)) return mesh;
         var k = new MeshKit { Upright = true };
         build(k);
-        return Cache[key] = k.ToMesh(detail ? Materials.MeadowDetail : Materials.Painted);
+        mesh = k.ToMesh(detail ? Materials.MeadowDetail : Materials.Painted);
+        if (shade > 0f) AddShade(mesh, shade);
+        return Cache[key] = mesh;
+    }
+
+    /// <summary>Soft dark spot on the ground (DD-177): two triangles in the same mesh, so it costs no instances and goes wherever the thing goes.</summary>
+    private static void AddShade(ArrayMesh mesh, float radius)
+    {
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = new Vector3[] { new(-radius, 0, -radius), new(radius, 0, -radius), new(radius, 0, radius), new(-radius, 0, radius) };
+        arrays[(int)Mesh.ArrayType.TexUV] = new Vector2[] { new(-1, -1), new(1, -1), new(1, 1), new(-1, 1) };
+        arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 1, 2, 0, 2, 3 };
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Materials.ContactShade);
     }
 
     public enum Tree { Round, Wide, Tall, Conifer }
@@ -113,26 +127,30 @@ public static class NatureMeshes
             var a = Mathf.Tau * (i + 0.5f * TerrainHeights.Hash01(i, 1, 1)) / 6f;
             var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
             var side = new Vector3(-dir.Z, 0, dir.X) * 0.020f;
-            var at = dir * 0.025f;
-            var tip = at + dir * 0.065f + Vector3.Up * (0.11f + 0.05f * TerrainHeights.Hash01(i, 2, 1));
+            var at = dir * 0.025f + Vector3.Down * 0.01f;
+            var tip = at + dir * 0.065f + Vector3.Up * (0.12f + 0.05f * TerrainHeights.Hash01(i, 2, 1));
             var n = (dir * 0.25f + Vector3.Up).Normalized();
             k.TriSmooth(at - side, at + side, tip, n, n, n, Leaves);
             k.TriSmooth(at + side * 0.99f, at - side * 0.99f, tip + dir * 0.001f, -n, -n, -n, Leaves);
         }
-    }, detail: true);
+    }, detail: true, shade: 0.12f);
 
-    /// <summary>A few small blossoms on short stalks; the custom colour tints the leaves only.</summary>
+    /// <summary>A few small blossoms on short stalks in one low cushion of leaves; the custom colour tints the leaves only.</summary>
     public static ArrayMesh Flowers(bool blue) => Get("flowers" + blue, k =>
     {
+        k.Lump(new Vector3(0.01f, 0.004f, 0), new Vector3(0.085f, 0.030f, 0.070f), Leaves.Darkened(0.08f), 0, 0.16f, 9);
         for (var i = 0; i < 5; i++)
         {
-            var a = Mathf.Tau * i / 5f + 0.4f;
-            var r = 0.05f + 0.07f * TerrainHeights.Hash01(i, 5, 1);
+            // Not in a ring: one in the middle, the others around it at different distances.
+            var a = i * 2.4f + 0.9f * TerrainHeights.Hash01(i, 6, 1);
+            var r = i == 0 ? 0.015f : 0.05f + 0.055f * TerrainHeights.Hash01(i, 5, 1);
             var at = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
-            k.Lump(at + new Vector3(0, 0.02f, 0), new Vector3(0.035f, 0.03f, 0.035f), Leaves, 0, 0.1f, i);
-            k.Pyramid(at + new Vector3(0, 0.055f, 0), 0.045f, 0.045f, 0.028f, i % 3 == 0 ? S.Canvas : blue ? S.FlowerBlue : S.Flower);
+            var tall = 0.050f + 0.035f * TerrainHeights.Hash01(i, 7, 1);
+            k.Lump(at + new Vector3(0, 0.008f, 0), new Vector3(0.036f, 0.032f, 0.036f), Leaves, 0, 0.1f, i);
+            k.Cylinder(at, 0.007f, tall + 0.004f, Leaves.Darkened(0.05f), 3);
+            k.Pyramid(at + new Vector3(0, tall, 0), 0.045f, 0.045f, 0.028f, i % 3 == 0 ? S.Canvas : blue ? S.FlowerBlue : S.Flower);
         }
-    }, detail: true);
+    }, detail: true, shade: 0.17f);
 
     public const int BoulderKinds = 3;
 
@@ -160,10 +178,10 @@ public static class NatureMeshes
 
     public static ArrayMesh Pebbles => Get("pebbles", k =>
     {
-        k.Stone(new Vector3(0, 0.02f, 0), new Vector3(0.075f, 0.055f, 0.065f), S.LooseStone.Lightened(0.08f), 2);
-        k.Stone(new Vector3(0.10f, 0.01f, 0.06f), new Vector3(0.045f, 0.035f, 0.045f), S.LooseStone, 4);
-        k.Stone(new Vector3(-0.07f, 0.01f, 0.08f), new Vector3(0.035f, 0.03f, 0.035f), S.LooseStone.Lightened(0.04f), 6);
-    }, detail: true);
+        k.Stone(new Vector3(0, 0.002f, 0), new Vector3(0.080f, 0.055f, 0.065f), S.LooseStone.Lightened(0.08f), 2);
+        k.Stone(new Vector3(0.10f, -0.002f, 0.06f), new Vector3(0.045f, 0.035f, 0.045f), S.LooseStone, 4);
+        k.Stone(new Vector3(-0.07f, -0.002f, 0.08f), new Vector3(0.035f, 0.03f, 0.035f), S.LooseStone.Lightened(0.04f), 6);
+    }, detail: true, shade: 0.17f);
 
     /// <summary>Flat stone in the current, washed smooth. Its foam comes from inland_water.gdshader.</summary>
     public static ArrayMesh RiverStone => Get("riverstone", k =>
@@ -172,18 +190,10 @@ public static class NatureMeshes
         k.Stone(new Vector3(0.10f, -0.01f, 0.09f), new Vector3(0.060f, 0.045f, 0.055f), S.LooseStone.Lightened(0.03f), 57, 0.14f);
     });
 
-    /// <summary>Gravel at the water line: a fan of small round stones.</summary>
+    /// <summary>One round stone of the gravel at the water line, a third of it in the ground. Every stone is an instance of its own: a
+    /// whole patch in one mesh cannot follow the bank and looks the same everywhere (DD-177).</summary>
     public static ArrayMesh Gravel => Get("gravel", k =>
-    {
-        for (var i = 0; i < 13; i++)
-        {
-            var a = i * 2.4f;
-            var r = 0.062f * Mathf.Sqrt(i);
-            var size = 0.050f - 0.0018f * i + 0.016f * TerrainHeights.Hash01(i, 3, 2);
-            var stone = S.LooseStone.Lightened(0.12f * TerrainHeights.Hash01(i, 4, 2));
-            k.Stone(new Vector3(Mathf.Cos(a) * r * 1.5f, 0.004f, Mathf.Sin(a) * r * 0.8f), new Vector3(size, size * 0.62f, size * 0.9f), stone, 60 + i, 0.14f);
-        }
-    }, detail: true);
+        k.Stone(new Vector3(0, 0.002f, 0), new Vector3(0.050f, 0.038f, 0.044f), S.LooseStone.Lightened(0.06f), 61, 0.16f), detail: true, shade: 0.085f);
 
     /// <summary>Clump of reeds: tall leaning blades, in front of them stalks with brown heads.</summary>
     public static ArrayMesh Reeds => Get("reeds", k =>

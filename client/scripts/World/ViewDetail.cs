@@ -38,7 +38,7 @@ public static class ViewDetail
     }
 
     /// <summary>Tufts, flowers and pebbles; the range follows the vegetation setting.</summary>
-    public static readonly Fade Meadow = new(44f, 72f) { Materials = () => [World.Materials.MeadowDetail] };
+    public static readonly Fade Meadow = new(44f, 72f) { Materials = () => [World.Materials.MeadowDetail, World.Materials.ContactShade] };
     public static readonly Fade Animals = new(46f, 70f);
     /// <summary>Residents in the streets (DD-165); the range follows the effects setting.</summary>
     public static readonly Fade Residents = new(34f, 58f);

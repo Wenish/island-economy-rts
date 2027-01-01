@@ -10,6 +10,7 @@ uniform float placed = 1.0;
 #ifdef SHRINKING
 // Progress of shrinking away while zooming out (ViewDetail.cs); INSTANCE_CUSTOM.a = rank of the thing.
 uniform float shrink = -1.0;
+varying float v_foot; // height in the mesh
 #endif
 
 #ifdef UNDER_CONSTRUCTION
@@ -92,6 +93,7 @@ vec2 room_of(ivec2 place, int face) {
 
 void vertex() {
 #ifdef SHRINKING
+	v_foot = VERTEX.y;
 	VERTEX *= kept(shrink, INSTANCE_CUSTOM.a);
 #endif
 	v_kind = int(CUSTOM0.r * 255.0 + 0.5);
@@ -368,6 +370,10 @@ void fragment() {
 			shine *= 1.0 - soot;
 		}
 	}
+#endif
+#ifdef SHRINKING
+	// Darker at the foot, where it grows out of the ground (DD-177). Only close up, like the spot below it (contact_shade.gdshader).
+	c *= 1.0 - 0.20 * smoothstep(0.050, 0.0, v_foot) * resolved(px, 0.08);
 #endif
 	if (air_wet > 0.0) c = soaked(c, air_wet * 0.75 * smoothstep(-0.2, 0.5, v_normal.y));
 #ifdef UNDER_CONSTRUCTION

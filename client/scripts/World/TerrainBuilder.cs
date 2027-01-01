@@ -117,6 +117,42 @@ public sealed class TerrainBuilder
         return wet || (sea > 0 && sea < count) || (sea == 0 && heights.Field.Stepped(x, y)) ? TileClass.Coast : TileClass.Flat;
     }
 
+    /// <summary>Height of the ground as it is drawn, on the triangle at this place. <see cref="TerrainField.Height"/> runs in curves between the
+    /// points of the lattice: whatever is set down on it floats at the edge of a bank.</summary>
+    public static float GroundAt(TerrainHeights heights, float x, float z)
+    {
+        var (tx, tz) = (Math.Clamp(Mathf.FloorToInt(x), 0, heights.Width - 1), Math.Clamp(Mathf.FloorToInt(z), 0, heights.Height - 1));
+        var kind = Classify(heights, tx, tz);
+        if (kind == TileClass.Rock) return heights.SurfaceAt(x, z);
+        var steps = kind == TileClass.Flat ? 1 : Steps;
+        var (u, v) = ((x - tx) * steps, (z - tz) * steps);
+        var (i, j) = (Math.Clamp(Mathf.FloorToInt(u), 0, steps - 1), Math.Clamp(Mathf.FloorToInt(v), 0, steps - 1));
+        (u, v) = (u - i, v - j);
+        float h00 = Point(i, j), h10 = Point(i + 1, j), h01 = Point(i, j + 1), h11 = Point(i + 1, j + 1);
+        // The same diagonals as in ChunkBuilder.Build.
+        if (((i + j) & 1) == 0) return u >= v ? h00 + u * (h10 - h00) + v * (h11 - h10) : h00 + v * (h01 - h00) + u * (h11 - h01);
+        return u + v <= 1f ? h00 + u * (h10 - h00) + v * (h01 - h00) : h11 + (1f - u) * (h01 - h11) + (1f - v) * (h10 - h11);
+
+        // The same points as in ChunkBuilder.FillGrid.
+        float Point(int pi, int pj)
+        {
+            var straight = pi % steps == 0 && pj % steps == 0
+                || pi == 0 && Other(-1, 0) || pi == steps && Other(1, 0) || pj == 0 && Other(0, -1) || pj == steps && Other(0, 1);
+            if (!straight) return heights.Field.Height(tx + pi / (float)steps, tz + pj / (float)steps);
+            var (fu, fv) = (pi / (float)steps, pj / (float)steps);
+            return Mathf.Lerp(Mathf.Lerp(Corner(heights, tx, tz), Corner(heights, tx + 1, tz), fu), Mathf.Lerp(Corner(heights, tx, tz + 1), Corner(heights, tx + 1, tz + 1), fu), fv);
+        }
+
+        bool Other(int dx, int dz) => (heights.Map.InBounds(tx + dx, tz + dz) ? Classify(heights, tx + dx, tz + dz) : TileClass.Flat) != kind;
+    }
+
+    /// <summary>Tile corner as drawn. The game keeps the height without docks for everything that stands there.</summary>
+    private static float Corner(TerrainHeights heights, int cx, int cy) =>
+        heights.Field.AtDock(cx, cy) && !Mountain(heights, cx, cy) ? heights.Field.Height(cx, cy) : heights.Corner(cx, cy);
+
+    private static bool Mountain(TerrainHeights heights, int cx, int cy) =>
+        heights.SolidRock(cx - 1, cy - 1) && heights.SolidRock(cx, cy - 1) && heights.SolidRock(cx - 1, cy) && heights.SolidRock(cx, cy);
+
     /// <summary>One chunk. Heights are sampled on a lattice of <see cref="Steps"/> points per tile, each at most once.</summary>
     private sealed class ChunkBuilder(TerrainHeights heights, TileClass[] classes, int cx0, int cy0)
     {
@@ -264,17 +300,11 @@ public sealed class TerrainBuilder
             return slot - 1;
         }
 
-        /// <summary>Tile corner as drawn. The game keeps the height without docks for everything that stands there.</summary>
-        private float Corner(int cx, int cy) => heights.Field.AtDock(cx, cy) && !Mountain(cx, cy) ? heights.Field.Height(cx, cy) : heights.Corner(cx, cy);
-
-        private bool Mountain(int cx, int cy) =>
-            heights.SolidRock(cx - 1, cy - 1) && heights.SolidRock(cx, cy - 1) && heights.SolidRock(cx - 1, cy) && heights.SolidRock(cx, cy);
-
         /// <summary>Vertex heights of a subdivided tile. An edge shared with a tile of another class is the straight line
         /// between the shared corners, so chunks and classes meet without cracks.</summary>
         private void FillGrid(int x, int y, TileClass kind, int steps)
         {
-            float c00 = Corner(x, y), c10 = Corner(x + 1, y), c01 = Corner(x, y + 1), c11 = Corner(x + 1, y + 1);
+            float c00 = Corner(heights, x, y), c10 = Corner(heights, x + 1, y), c01 = Corner(heights, x, y + 1), c11 = Corner(heights, x + 1, y + 1);
             var split = steps > 1 && kind != TileClass.Rock;
             var straightW = split && ClassAt(x - 1, y) != kind;
             var straightE = split && ClassAt(x + 1, y) != kind;

@@ -139,7 +139,8 @@ public sealed partial class ScatterRenderer : Node3D
     private void Put(Kind kind, int x, int y, float px, float pz, float size, float height, float sink, Color tint, string island = "")
     {
         var basis = new Basis(Vector3.Up, Mathf.Tau * TerrainHeights.Hash01(x, y, 7 + (int)kind)).Scaled(new Vector3(size, height, size));
-        var ground = Sim.Map.GetTerrain(x, y) == TerrainType.Rock ? _heights.SurfaceAt(px, pz) : _heights.Field.Height(px, pz);
+        var ground = Sim.Map.GetTerrain(x, y) == TerrainType.Rock ? _heights.SurfaceAt(px, pz)
+            : kind < Kind.Boulders0 + NatureMeshes.BoulderKinds ? _heights.Field.Height(px, pz) : TerrainBuilder.GroundAt(_heights, px, pz);
         // Rocks in the sea stand out of it: a sunken one would only show as a blob of foam.
         if (kind < Kind.Boulders0 + NatureMeshes.BoulderKinds && ground < TerrainHeights.WaterLevel + 0.04f) ground = Mathf.Max(ground, TerrainHeights.WaterLevel + 0.20f - height * kind switch { Kind.Boulders0 => 0.44f, Kind.Boulders1 => 0.62f, _ => 0.25f });
         var key = (kind, y / Chunk * 1024 + x / Chunk, island);
@@ -197,6 +198,9 @@ public sealed partial class ScatterRenderer : Node3D
         Put(kind, x, y, x + 0.3f + 0.4f * TerrainHeights.Hash01(x, y, 23), y + 0.3f + 0.4f * TerrainHeights.Hash01(x, y, 24), size, size * (water ? 1.25f : 0.9f), 0.03f, Colors.White);
     }
 
+    /// <summary>Radius of a clump of reeds at its foot.</summary>
+    private const float ReedReach = 0.14f;
+
     /// <summary>Reeds and gravel in spots along the banks, long stretches stay free. Flat stones where <see cref="RiverFlow"/> has them,
     /// so their foam fits.</summary>
     private void Bank(TileMap map, int x, int y)
@@ -226,25 +230,70 @@ public sealed partial class ScatterRenderer : Node3D
                     Beside(Kind.Reeds, along * 0.7f, 0.05f + 0.07f * TerrainHeights.Hash01(x, spot, 202 + k), size, ArtStyle.ReedLeaf.Lerp(ArtStyle.MeadowTuft, TerrainHeights.Hash01(x, spot, 206 + k)));
                 }
             }
-            else if (gravel > 0.68f && TerrainHeights.Hash01(x, spot, 214) > 0.3f) Beside(Kind.Gravel, 0.5f * (TerrainHeights.Hash01(x, spot, 210) - 0.5f), 0.07f, 0.9f + 0.4f * TerrainHeights.Hash01(x, spot, 211), Colors.White, s < 2);
+            else if (gravel > 0.68f && TerrainHeights.Hash01(x, spot, 214) > 0.65f) Gravel(x * 4 + s, y);
 
             // From the edge of the tile towards the water.
-            void Beside(Kind kind, float along, float inwards, float size, Color tint, bool turned = false)
+            (float X, float Z) Place(float along, float inwards) => (x + 0.5f + dx * (0.5f - inwards) + dy * along, y + 0.5f + dy * (0.5f - inwards) + dx * along);
+
+            void Beside(Kind kind, float along, float inwards, float size, Color tint)
             {
-                var (px, pz) = (x + 0.5f + dx * (0.5f - inwards) + dy * along, y + 0.5f + dy * (0.5f - inwards) + dx * along);
-                // Gravel lies along the bank, reeds stand turned at random.
-                Lay(kind, px, pz, size, kind == Kind.Gravel ? (turned ? Mathf.Pi / 2f : 0f) : Mathf.Tau * TerrainHeights.Hash01((int)(px * 64f), (int)(pz * 64f), 212), tint);
+                var (px, pz) = Place(along, inwards);
+                Lay(kind, px, pz, size, Mathf.Tau * TerrainHeights.Hash01((int)(px * 64f), (int)(pz * 64f), 212), tint);
             }
+
+            // Three to seven single stones, one or two of them large, each where the bank meets the water (DD-177).
+            void Gravel(int a, int b)
+            {
+                float Roll(int k, int salt) => TerrainHeights.Hash01(a, b * 8 + k, salt);
+                var stones = 3 + (int)(5f * Roll(0, 220));
+                var (middle, spread) = (0.3f * (Roll(0, 221) - 0.5f), 0.06f * stones + 0.14f * Roll(0, 222));
+                for (var k = 0; k < stones; k++)
+                {
+                    // Side by side with uneven gaps, the largest anywhere in the row.
+                    var along = middle + spread * (2f * ((k + (int)(stones * Roll(0, 230))) % stones + 0.1f + 0.8f * Roll(k, 223)) / stones - 1f);
+                    var line = -0.15f;
+                    for (; line < 0.45f; line += 0.03f)
+                    {
+                        var (lx, lz) = Place(along, line);
+                        if (TerrainBuilder.GroundAt(_heights, lx, lz) <= _heights.Field.InlandSurface(lx, lz) + 0.01f) break;
+                    }
+                    if (line >= 0.45f) continue;
+                    var (px, pz) = Place(along, line + 0.01f - 0.10f * Roll(k, 224) * Roll(k, 231));
+                    var large = k == 0 ? 0.6f + 0.4f * Roll(k, 225) : Roll(k, 225) * Roll(k, 226);
+                    Stone(px, pz, 0.75f + 1.15f * large, Mathf.Tau * Roll(k, 227), 0.8f + 0.4f * Roll(k, 228), 0.88f + 0.20f * Roll(k, 229));
+                }
+            }
+        }
+
+        // Lies on the slope of the bank and belongs to the tile below it, which may be built on.
+        void Stone(float px, float pz, float size, float turn, float flat, float shade)
+        {
+            const float d = 0.04f;
+            float Ground(float gx, float gz) => TerrainBuilder.GroundAt(_heights, gx, gz);
+            var up = new Vector3(Ground(px - d, pz) - Ground(px + d, pz), 2f * d, Ground(px, pz - d) - Ground(px, pz + d)).Normalized();
+            // Round stones do not stand on a steep face, they lean against it.
+            up = (up + Vector3.Up * 0.6f).Normalized();
+            var basis = new Basis(new Quaternion(Vector3.Up, up)) * new Basis(Vector3.Up, turn).ScaledLocal(new Vector3(size, size * flat, size * (1.9f - flat)));
+            var ground = Mathf.Max(Ground(px, pz), _heights.Field.InlandSurface(px, pz) + 0.004f);
+            Add(Kind.Gravel, new Transform3D(basis, new Vector3(px, ground, pz)), new Color(shade, shade, shade), map.Index(Mathf.FloorToInt(px), Mathf.FloorToInt(pz)));
         }
 
         void Lay(Kind kind, float px, float pz, float size, float turn, Color tint)
         {
+            var ground = TerrainBuilder.GroundAt(_heights, px, pz);
+            // A clump is wide and the bank steep: it stands on the lowest ground below it, or the blades towards the water would hang in the air.
+            if (kind == Kind.Reeds)
+                for (var i = 0; i < 8; i++) ground = Mathf.Min(ground, TerrainBuilder.GroundAt(_heights, px + ReedReach * size * Mathf.Cos(i * Mathf.Pi / 4f), pz + ReedReach * size * Mathf.Sin(i * Mathf.Pi / 4f)));
             // Never deep below the surface: reeds keep their heads above the bank, stones their tops dry.
-            var surface = _heights.Field.InlandSurface(px, pz);
-            var ground = Mathf.Max(_heights.Field.Height(px, pz), surface + (kind == Kind.Reeds ? -0.02f : 0f));
+            ground = Mathf.Max(ground, _heights.Field.InlandSurface(px, pz) + (kind == Kind.Reeds ? -0.02f : 0f));
+            Add(kind, new Transform3D(new Basis(Vector3.Up, turn).Scaled(Vector3.One * size), new Vector3(px, ground, pz)), tint, tile);
+        }
+
+        void Add(Kind kind, Transform3D at, Color tint, int on)
+        {
             var key = (kind, y / Chunk * 1024 + x / Chunk, "");
             if (!_place.TryGetValue(key, out var list)) _place.Add(key, list = new());
-            list.Add((new Transform3D(new Basis(Vector3.Up, turn).Scaled(Vector3.One * size), new Vector3(px, ground, pz)), tint, tile));
+            list.Add((at, tint, on));
         }
     }
 
@@ -262,6 +311,8 @@ public sealed partial class ScatterRenderer : Node3D
             var roll = TerrainHeights.Hash01(x, y, 32 + k);
             var px = x + 0.12f + 0.76f * TerrainHeights.Hash01(x, y, 34 + k);
             var pz = y + 0.12f + 0.76f * TerrainHeights.Hash01(x, y, 36 + k);
+            // The edge of the meadow already falls towards the river: what would stand there moves onto the level ground.
+            if (roll is < 0.27f or > 0.935f && TerrainBuilder.GroundAt(_heights, px, pz) < TerrainHeights.LandLevel - 0.005f) (px, pz) = ((px + x + 0.5f) / 2f, (pz + y + 0.5f) / 2f);
             var size = 0.8f + 0.5f * TerrainHeights.Hash01(x, y, 38 + k);
             var green = ArtStyle.MeadowTuft.Lerp(ArtStyle.TreeTints[1], TerrainHeights.Hash01(x, y, 40 + k));
             if (forest && roll < 0.16f || roll < 0.010f) Put(Kind.Bush, x, y, px, pz, size, size, 0.01f, green);
@@ -315,6 +366,21 @@ public sealed partial class ScatterRenderer : Node3D
 
     /// <summary>For tests: visible details that float above the rock or are buried in it.</summary>
     internal int Loose() => _onRock.Count(i => !i.Hidden && Mathf.Abs(i.At.Origin.Y - i.Lift - _heights.SurfaceAt(i.At.Origin.X, i.At.Origin.Z)) > 0.01f);
+
+    /// <summary>For tests: how many details stand on a bank or the meadow, and how many of them above the ground that is drawn there. Water carries
+    /// what stands in it.</summary>
+    internal (int All, int Floating) Grounded()
+    {
+        var details = _items.Where(i => i.Mountain < 0 && i.Kind >= Kind.Tuft).ToList();
+        return (details.Count, details.Count(i =>
+        {
+            var at = i.At.Origin;
+            var (x, z) = (Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Z));
+            var ground = TerrainBuilder.GroundAt(_heights, at.X, at.Z);
+            if (i.Kind is Kind.Gravel or Kind.Reeds || Sim.Map.GetTerrain(x, z) is TerrainType.River or TerrainType.Lake) ground = Mathf.Max(ground, _heights.Field.InlandSurface(at.X, at.Z));
+            return at.Y > ground + 0.005f;
+        }));
+    }
 
     private void Refresh()
     {
