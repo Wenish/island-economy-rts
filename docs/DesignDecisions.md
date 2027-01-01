@@ -32,6 +32,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Betrifft: GDD §25.4, `docs/art-direction/technical-art-guide.md`, Feature-Matrix „Wassermühle“ und „Neu im Rework“
 - Ergänzt: DD-057, DD-166
 
+### DD-174 – Felsen im Meer
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Die Felsen im offenen Meer stehen richtig im Wasser, sehen gut aus und sind nicht überall gleich.
+  - **Im Wasser:** Jeder Fels steht auf dem Meeresgrund und kommt durch die Wasserlinie hoch, auch flach von der Seite gesehen schwebt nichts.
+  - **Überall gleich:** Alle Spieler sehen dieselben Felsen. Das Aussehen folgt nur aus der Karte, dafür geht nichts über das Netzwerk.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** sieben Arten (Felstürme, flache Klippen, Felsbogen, Tafelfels mit Gras, Felsplatten, Zwillinge, Felsnadel), die sich auf der Karte abwechseln. Jede Karte beginnt mit einer anderen. Grösse, Platz und Richtung jedes Felsens sind verschieden.
+  - Reine Darstellung: Kacheln, Schiffswege, Regeln und Spielstände bleiben gleich.
+- Betrifft: GDD §25.5, `docs/art-direction/art-direction.md`, Feature-Matrix „Neu im Rework“
+- Ergänzt: DD-097
+
 ### DD-173 – Fischerboote weichen grossen Schiffen aus
 - Datum: 2027-01-01
 - Status: Gültig
@@ -44,17 +55,6 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Begründung: Es soll lebendiger wirken, bisher fuhren die Schiffe mitten durch die Boote.
 - Betrifft: GDD §25.4, `docs/art-direction/ships.md`, Feature-Matrix „Arbeiter bei der Arbeit“
 - Ergänzt: DD-151
-
-### DD-174 – Felsen im Meer
-- Datum: 2027-01-01
-- Status: Gültig
-- Entscheidung: Die Felsen im offenen Meer stehen richtig im Wasser, sehen gut aus und sind nicht überall gleich.
-  - **Im Wasser:** Jeder Fels steht auf dem Meeresgrund und kommt durch die Wasserlinie hoch, auch flach von der Seite gesehen schwebt nichts.
-  - **Überall gleich:** Alle Spieler sehen dieselben Felsen. Das Aussehen folgt nur aus der Karte, dafür geht nichts über das Netzwerk.
-  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** sieben Arten (Felstürme, flache Klippen, Felsbogen, Tafelfels mit Gras, Felsplatten, Zwillinge, Felsnadel), die sich auf der Karte abwechseln. Jede Karte beginnt mit einer anderen. Grösse, Platz und Richtung jedes Felsens sind verschieden.
-  - Reine Darstellung: Kacheln, Schiffswege, Regeln und Spielstände bleiben gleich.
-- Betrifft: GDD §25.5, `docs/art-direction/art-direction.md`, Feature-Matrix „Neu im Rework“
-- Ergänzt: DD-097
 
 ### DD-171 – Bigfoot im Wald und ein Ungeheuer im Meer
 - Datum: 2027-01-01

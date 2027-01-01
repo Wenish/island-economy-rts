@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.21 |
+| Version | 1.22 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -3972,6 +3972,7 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.12 | Zufällige Karte ist beim Erstellen eines Matches vorausgewählt (DD-164, §3.6) |
 | 1.13 | Bewohner und Hunde beleben die Wohngebiete (DD-165, §25.4) |
 | 1.14 | Flüsse kommen immer aus See oder Bergquelle, sichtbare Fließrichtung, unregelmäßige Seen (DD-166, §3.4) |
+| 1.22 | Felsen im Meer stehen im Wasser und haben verschiedene Formen (DD-174, §25.5) |
 | 1.21 | Wasser am Rad der Wassermühle, das sich nur beim Mahlen dreht (DD-175, §25.4) |
 | 1.20 | Fischerboote weichen grossen Schiffen aus (DD-173, §25.4) |
 | 1.19 | Bigfoot im Wald und Ungeheuer im Meer, sehr selten (DD-171, §25.4, §25.5) |
