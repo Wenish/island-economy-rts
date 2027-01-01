@@ -25,9 +25,13 @@ public static class BuildingMeshFactory
     public static int VariantOf(string visualId, BuildingState b)
     {
         if (LabVariants.TryGetValue(b.Id, out var forced)) return forced;
+        if (visualId == BuildingModels.WaterMillId) return Rivers?.RunsLeft(b.Origin, 2, 2, b.Rotation) == true ? 1 : 0;
         var count = BuildingModels.Variants(visualId);
         return count == 1 ? 0 : (int)(TerrainHeights.Hash01(b.Id, b.Origin.X * 4099 + b.Origin.Y, Salt(visualId)) * count);
     }
+
+    /// <summary>Rivers of the current map, for the wheels of water mills (<see cref="BuildingRenderer.Initialize"/>).</summary>
+    public static RiverFlow? Rivers { get; set; }
 
     /// <summary>Art lab only: chosen looks by building id.</summary>
     internal static Dictionary<int, int> LabVariants { get; } = new();

@@ -23,6 +23,8 @@ public static partial class BuildingModels
 
     public static bool Has(string visualId) => Models.ContainsKey(visualId);
 
+    public const string WaterMillId = "building_water_mill";
+
     /// <summary>Number of looks of a model. The renderer picks one by position, so streets do not repeat.</summary>
     public static int Variants(string visualId) => Models.TryGetValue(visualId, out var m) ? m.Variants : 1;
 

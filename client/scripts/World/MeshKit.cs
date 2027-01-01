@@ -244,8 +244,8 @@ public sealed partial class MeshKit
     }
 
     /// <summary>Turning box (spar, paddle) around <paramref name="hub"/>; <paramref name="corners"/> are the 4 front
-    /// corners, extruded back by <paramref name="depth"/> along Z.</summary>
-    public void RotorBar(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float depth, Color color, Vector3 hub)
+    /// corners, extruded back by <paramref name="depth"/> along Z. It turns counter-clockwise as seen from +Z, or <paramref name="clockwise"/>.</summary>
+    public void RotorBar(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float depth, Color color, Vector3 hub, bool clockwise = false)
     {
         var part = Begin();
         var start = _v.Count;
@@ -261,7 +261,7 @@ public sealed partial class MeshKit
         for (var i = start; i < _v.Count; i++)
         {
             _uv2[i] = new Vector2(hub.X, hub.Y);
-            _custom[i * 4 + 1] = 0;
+            _custom[i * 4 + 1] = clockwise ? (byte)255 : (byte)0;
         }
         End(part);
     }

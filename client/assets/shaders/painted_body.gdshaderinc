@@ -98,7 +98,8 @@ void vertex() {
 	// Buildings stand on whole or half tiles.
 	if (v_kind == S_WINDOW) v_room = room_of(placed > 0.5 ? ivec2(round(origin.xz * 2.0)) : ivec2(0), int(CUSTOM0.g * 255.0 + 0.5));
 	if (v_kind == S_ROTOR) {
-		float a = TIME * 0.7 + v_seed * 0.01;
+		// CUSTOM0.g = 1: turns the other way round (MeshKit.RotorBar).
+		float a = TIME * (CUSTOM0.g > 0.5 ? -0.7 : 0.7) + (placed > 0.5 ? v_seed * 0.01 : 0.0);
 		mat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
 		VERTEX.xy = r * (VERTEX.xy - UV2) + UV2;
 		NORMAL.xy = r * NORMAL.xy;

@@ -16,7 +16,7 @@ public static partial class BuildingModels
         Add("building_vineyard", Vineyard);
         Add("building_cotton_plantation", CottonPlantation);
         Add("building_cocoa_plantation", CocoaPlantation);
-        Add("building_water_mill", WaterMill);
+        Add(WaterMillId, WaterMill, 2); // the wheel turns one way or the other (BuildingMeshFactory.VariantOf)
         Add("building_quarry", Quarry);
         Add("building_iron_mine", IronMine);
         Add("building_gold_mine", GoldMine);
@@ -391,7 +391,7 @@ public static partial class BuildingModels
         }
     }
 
-    /// <summary>Mill house on the land half (-Z), wheel over the river half (+Z). The river flows along X.</summary>
+    /// <summary>Mill house on the land half (-Z), wheel over the river half (+Z). The river flows along X, in variant 1 towards -X.</summary>
     private static void WaterMill(BuildingKit b)
     {
         var at = new Vector3(-0.10f, 0, -0.43f);
@@ -415,7 +415,7 @@ public static partial class BuildingModels
         // Wheel with its outer bearing on two posts in the river.
         var hub = new Vector3(0, 0.36f, 0.40f);
         b.M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(hub.X, hub.Y, -0.02f)), () => b.M.Cylinder(Vector3.Zero, 0.045f, 0.70f, S.WoodDark, 8));
-        b.PaddleWheel(hub, 0.60f, 0.40f, 14);
+        b.PaddleWheel(hub, 0.60f, 0.40f, 14, clockwise: b.Variant == 1);
         foreach (var s in new[] { -1f, 1f }) b.Strut(new Vector3(s * 0.34f, -0.60f, 0.66f), new Vector3(s * 0.035f, 0.40f, 0.66f), 0.065f, S.TimberFrame);
         b.M.Box(new Vector3(0, 0.27f, 0.66f), new Vector3(0.20f, 0.06f, 0.085f), S.TimberFrame);
         // Jetty with flour.

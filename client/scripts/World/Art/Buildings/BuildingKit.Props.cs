@@ -388,18 +388,19 @@ public sealed partial class BuildingKit
         At(new Vector3(x, 0, z), yaw + Mathf.Pi / 2f, () => AnimalModels.StandingCow(this, coat, grazing));
 
     /// <summary>Turning paddle wheel with its axle along Z. <paramref name="hub"/> is the middle of the axle. Not inside
-    /// <see cref="At(Vector3, float, Action)"/> or <see cref="On(House, Side, Action)"/>, the shader needs mesh coordinates.</summary>
-    public void PaddleWheel(Vector3 hub, float radius, float width, int paddles = 12)
+    /// <see cref="At(Vector3, float, Action)"/> or <see cref="On(House, Side, Action)"/>, the shader needs mesh coordinates. Its
+    /// lower half moves towards +X, or towards -X if it turns <paramref name="clockwise"/>.</summary>
+    public void PaddleWheel(Vector3 hub, float radius, float width, int paddles = 12, bool clockwise = false)
     {
         Color rim = S.WoodDark.Lightened(0.10f).Color, board = S.WoodLight.Color, spoke = S.Wood.Color;
         Vector3 P(float a, float r, float across, float z) => hub + new Vector3(Mathf.Cos(a) * r - Mathf.Sin(a) * across, Mathf.Sin(a) * r + Mathf.Cos(a) * across, z);
         void Bar(float a, float r0, float r1, float half, float z, float depth, Color color) =>
-            M.RotorBar(P(a, r0, -half, z), P(a, r1, -half, z), P(a, r1, half, z), P(a, r0, half, z), depth, color, hub);
+            M.RotorBar(P(a, r0, -half, z), P(a, r1, -half, z), P(a, r1, half, z), P(a, r0, half, z), depth, color, hub, clockwise);
         for (var i = 0; i < paddles; i++)
         {
             float a0 = Mathf.Tau * i / paddles, a1 = Mathf.Tau * (i + 1) / paddles;
             foreach (var z in new[] { width / 2f, -width / 2f + 0.04f })
-                M.RotorBar(P(a0, radius * 0.76f, 0, z), P(a1, radius * 0.76f, 0, z), P(a1, radius * 0.91f, 0, z), P(a0, radius * 0.91f, 0, z), 0.04f, i % 2 == 0 ? rim : rim.Lightened(0.06f), hub);
+                M.RotorBar(P(a0, radius * 0.76f, 0, z), P(a1, radius * 0.76f, 0, z), P(a1, radius * 0.91f, 0, z), P(a0, radius * 0.91f, 0, z), 0.04f, i % 2 == 0 ? rim : rim.Lightened(0.06f), hub, clockwise);
             Bar(a0, radius * 0.66f, radius, 0.017f, width / 2f + 0.012f, width + 0.024f, i % 2 == 0 ? board : board.Darkened(0.08f));
         }
         for (var i = 0; i < 6; i++)
