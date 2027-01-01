@@ -193,7 +193,7 @@ A `Paint` is a colour plus a `Surface`. The surface decides which brush pattern 
 | `InstanceFoliage`, `InstanceRock` | Like `Foliage` and `Rock`, tinted per instance | Plants and loose stones of the landscape, they take the colours of their region |
 | `Cloth`, `StripedCloth` | Folds, cream stripes | Accent mesh |
 | `Fleece` | Curly locks, soft light | Only living sheep, `S.Wool` is for bales |
-| `Metal`, `Glow`, `Basin`, `Window`, `Lawn`, `Soil`, `Waterfall` | As named | |
+| `Metal`, `Glow`, `Basin`, `Window`, `Lawn`, `Soil` | As named | |
 | `Plain` | Quiet paint | Small parts below 0.1. `S.Stone.On(Surface.Plain)` removes a pattern |
 
 Small parts look noisy with a pattern. Below about 0.1 tiles use `.On(Surface.Plain)`.

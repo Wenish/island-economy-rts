@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-169 – Wasserfälle stäuben und spritzen
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Die Wasserfälle von den Bergen und die an den Mündungen ins Meer werden überarbeitet. Partikeleffekte sind erlaubt, wenn sie zum Artstyle passen (DD-088), und man sieht das Wasser in der Luft (Gischt und Tropfen).
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** Beide Arten haben dasselbe fallende Wasser, das oben klar ist und unten weiss zerreisst. Am Berg kommt ein kurzer Bach zwischen Felsblöcken hervor. Am Meer fällt das Wasser steiler als bisher, darunter laufen Schaumringe nach aussen.
+  - Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+- Betrifft: GDD §25.1, `docs/art-direction/technical-art-guide.md`, Feature-Matrix „Neu im Rework“
+- Ersetzt: Ergänzt DD-017 und DD-089. „Kein Nebel“ in GDD §25.1 meint den Bildeffekt über der ganzen Welt, nicht die Gischt an Wasserfällen.
+
 ### DD-168 – Inseln und Meer leuchten stärker und folgen den Referenzen enger
 - Datum: 2027-01-01
 - Status: Gültig

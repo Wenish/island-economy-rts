@@ -120,7 +120,8 @@ the same world (`references/37-regions.jpg`, `38-region-islands.jpg`).
   face with strata and gullies, a narrow foot of rubble and boulders, a dark wet band, a thin broken foam line. The face takes
   exactly the coast tile, building land is flat up to its last tile. Man-made shore (quay walls, piers on long piles) stands
   halfway between land and sea.
-- **Rivers and lakes:** just below their banks, far above the sea. At the mouth they tumble down in white rapids.
+- **Rivers and lakes:** just below their banks, far above the sea. At the mouth they fall steeply into the sea. Waterfalls there and on the
+  mountains tear into white strands on the way down, with soft mist and a few flying drops at the foot (DD-169).
 - **Water:** four bands from the shore: thin foam, turquoise, blue, deep blue. Sparse light strokes in groups, still areas
   between them. Foam collars around everything that stands in the water.
 - **Ships:** toy-like: short hulls with a coloured strake, big billowing sails, thick masts. Every type has its own outline (DD-126,

@@ -13,7 +13,8 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | All objects | `client/assets/shaders/painted.gdshader` |
 | Ground | `client/assets/shaders/terrain.gdshader` |
 | Sea | `client/assets/shaders/water.gdshader` |
-| Rivers, lakes, rapids | `client/assets/shaders/inland_water.gdshader` |
+| Rivers, lakes | `client/assets/shaders/inland_water.gdshader` |
+| Waterfalls: water and boulders, spray | `client/scripts/World/Art/WaterfallMeshes.cs`, `waterfall.gdshader`, `client/scripts/World/WaterfallMist.cs`, `waterfall_mist.gdshader` |
 | Ships: turning yards and tacking sails | `client/assets/shaders/painted_ship.gdshader`, `client/scripts/World/ShipFigure.cs` |
 | Ship wakes | `client/scripts/World/WakeRenderer.cs`, `wake.gdshader` |
 | Water at the hulls | `client/scripts/World/HullWaterRenderer.cs`, `hull_water.gdshader`, mesh from `ShipHull.Skirt` |
@@ -116,7 +117,7 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 ## Water
 
 Two surfaces. Rivers and lakes are a mesh of their own (`TerrainBuilder.BuildInlandWater`, `inland_water.gdshader`): level inland, falling to
-the sea over the last tile, with rapids painted where it falls. It reaches under the banks, the shader cuts it at the bank line.
+the sea steeply at the edge of the island, where the sheet of a waterfall lies over it. It reaches under the banks, the shader cuts it at the bank line.
 
 **Current** (DD-166). `RiverFlow.cs` works out from the terrain where every river comes from and where it goes, without Godot, so
 `RiverFlowTests` follow it from source to sea. `TerrainMaps` uploads it as `flow_map`, one texel per tile, read without a filter: sides of
@@ -141,6 +142,18 @@ inflow and outflow, tiles since the source, place of a stone, kind and tiles to 
 - The wheel of a water mill turns with the river: `RiverFlow.RunsLeft` picks the model variant, `RotorBar(…, clockwise)` the direction.
 - Check after every change: `tools/build/art-shots.sh <dir> "27,27,44;26,22,14;26,23,6;38,37,8;26,47,7" --art-lab=rivers`, also turned
   (`24,30,16,1`…`3`) and with `--atmosphere=night`, `golden` and `noon,rain`. The same spot with zoom 5 and 5.001 gives two pictures half a second apart.
+
+**Waterfalls** (DD-169). `WaterfallMeshes` finds the springs (`TerrainHeights.SpringSide`) and the mouths (`RiverFlow`) and builds one mesh for all.
+
+- **One sheet for both kinds.** On a mountain it follows the rock to the lip and falls in an arc, at the sea it lies on `TerrainField.InlandSurface`, so the two can
+  never come apart. `UV` is the place in tiles, `UV2.x` the share of the way down.
+- **Strands stretch on their way** because the pattern runs in time, not in distance (`run` grows with the root of the depth). Blue at the lip, white
+  at the foot. The normal points mostly up, or sheets on the shady side turn grey.
+- **The foot belongs to the water below:** churned patches are part of the sheet on rivers, in the sea `river_foam` in `water.gdshader` draws them with the rings.
+- **Spray** is one static MultiMesh per chunk, the shader does all the moving. Mist is torn by noise and wider than high: plain soft lumps look like balls.
+  It fades with the smoke (`ViewDetail.Smoke`), so low effects lose it earlier.
+- Nothing grows where the stream runs (`TerrainHeights.InSpring`).
+- Check: `tools/build/art-shots.sh <dir> "26,17,5;26,48.5,5;48,24,5;38,12,5,2" --art-lab=rivers`, also with `--atmosphere=golden`, `night` and `noon,storm`.
 
 The sea is one plane at `SeaLevel` (`water.gdshader`). Colour by distance to the shore, strokes from drifting noise, foam at the coast line, and a foam collar
 where the depth buffer shows something just below the surface. Ships, piles and rocks get the collar for free.
