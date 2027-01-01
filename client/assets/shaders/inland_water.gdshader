@@ -113,6 +113,33 @@ vec3 current(vec2 q, vec2 place, float since, float stone, float drop, float px)
 	return result;
 }
 
+// Still water: small rings that appear here and there, widen slowly and fade, as if a fish had touched the surface.
+float lake_rings(vec2 p, float px) {
+	float show = resolved(px, 0.34);
+	if (show <= 0.0) return 0.0;
+	const float ROOM = 1.7; // tiles, one ring at a time in each
+	vec2 cell = floor(p / ROOM);
+	float run = TIME / mix(6.5, 10.0, hash12(cell + 3.0)) + hash12(cell + 9.0) * 7.0;
+	float turn = floor(run);
+	float t = run - turn;
+	vec2 h = hash22(cell + turn * 5.0);
+	if (h.x < 0.35) return 0.0;
+	vec2 at = (cell + 0.33 + 0.34 * hash22(cell + turn * 11.0 + 40.0)) * ROOM;
+	// Not at the bank, which would cut it.
+	float open_water = 1.0;
+	for (int k = 0; k < 4; k++) open_water = min(open_water, textureLod(coast_map, (at + 0.55 * side_dir(k)) / map_size, 0.0).b);
+	if (open_water < 0.90) return 0.0;
+	vec2 d = p - at;
+	float far = length(d);
+	float width = 0.013 + px * 0.55;
+	float wide = mix(0.07, mix(0.30, 0.46, h.y), 1.0 - (1.0 - t) * (1.0 - t));
+	float outer = smoothstep(width, width * 0.35, abs(far - wide));
+	float inner = smoothstep(width, width * 0.35, abs(far - wide * 0.52)) * 0.6 * smoothstep(0.1, 0.35, t);
+	// Brushed: each ring is open in places.
+	float broken = smoothstep(0.24, 0.50, vnoise(d / max(far, 0.01) * 1.6 + h * 30.0));
+	return max(outer, inner) * broken * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.45, 1.0, t)) * show;
+}
+
 void fragment() {
 	vec2 p = v_world.xz;
 	float px = max(length(dFdx(p)), length(dFdy(p)));
@@ -149,7 +176,7 @@ void fragment() {
 				// A lake only moves where a river leaves it (distance 0) or comes in.
 				if (lake) {
 					float near = clamp(since < 0.5 ? place.x : 1.0 - place.x, 0.0, 1.0);
-					runs = max(runs, smoothstep(0.0, 1.0, near) * smoothstep(0.80, 0.50, abs(place.y) + (1.0 - near) * 0.5));
+					runs = max(runs, smoothstep(0.45, 1.0, near) * smoothstep(0.80, 0.50, abs(place.y) + (1.0 - near) * 0.5));
 				}
 			}
 		}
@@ -169,13 +196,7 @@ void fragment() {
 	float still = 0.92 + 0.16 * vnoise(p * 1.6 + vec2(TIME * 0.08, TIME * 0.06));
 	c *= mix(still, 0.84 + 0.32 * moves.x, runs);
 	if (runs < 1.0) {
-		// Still water: a few short thin lines that come and go.
-		vec2 r = p;
-		r.y += (vnoise(r * 1.1) - 0.5) * 0.35;
-		float line = abs(fract(r.y * 2.6) - 0.5) / 2.6;
-		float glide = vnoise(vec2(r.x * 1.5 + TIME * 0.06, floor(r.y * 2.6) * 7.7 + TIME * 0.05));
-		float ripple = smoothstep(0.022 + px * 0.6, 0.006, line + (1.0 - smoothstep(0.66, 0.86, glide)) * 0.03) * smoothstep(0.64, 0.74, glide);
-		c = mix(c, c_stroke, ripple * 0.42 * (1.0 - runs) * resolved(px, 0.14));
+		c = mix(c, c_stroke, lake_rings(p, px) * (1.0 - runs) * 0.50);
 	}
 
 	// The bank throws a narrow shadow on the water, beside it runs a light rim.
