@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-171 – Bigfoot im Wald und ein Ungeheuer im Meer
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Ganz selten läuft ein Bigfoot kurz durch sehr dichten Wald und verschwindet wieder. Im Meer taucht ebenso selten ein Ungeheuer wie das von Loch Ness auf.
+  - **Ort:** überall auf der Karte, nicht nur in der Nähe von Siedlungen.
+  - **Häufigkeit:** jedes der beiden im Schnitt etwa einmal pro Spieltag (40 Minuten) irgendwo auf der Karte, nur für kurze Zeit. Die meisten Auftritte sieht niemand.
+  - **Überall gleich:** Alle Spieler sehen dasselbe zur selben Zeit am selben Ort, ohne dass dafür etwas über das Netzwerk geht.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** 15 bis 25 s sichtbar bei normaler Geschwindigkeit, zu jeder Tageszeit und bei jedem Wetter. Keine Meldung, kein Ton, nicht auf der Minimap. Ist der Weg im Wald bebaut oder gerodet, fällt der Auftritt aus. Das Ungeheuer taucht ab, wenn ein Schiff zu nahe kommt.
+  - Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+- Betrifft: GDD §25.4 und §25.5, `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Neu im Rework“
+- Ergänzt: DD-163, DD-165
+
 ### DD-170 – Fotomodus mit gemalten Himmeln und Kamerafahrten
 - Datum: 2027-01-01
 - Status: Gültig
