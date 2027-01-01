@@ -374,7 +374,7 @@ Cats on the fields (DD-178), view with `--art-lab=cats`, a farmer on his way to 
   the only thing that is remembered, who joins later sees the cat sleep on until the slot is over.
 - Ripe grain is higher than a cat, so it sleeps on the border between a field and open land. The raised tail shows where it walks.
 - Cats are a `Species` of `AnimalBatch`. `Animal.Sit` tilts the body around the hind hips, `Animal.Curl` changes to the mesh of the curled up cat.
-  The coat belongs to the farm. In a match the smoke test is `CheckCats`.
+  The coat belongs to the farm. Screenshots (`--camera`) print where cats are on the map. The smoke test is `CheckCats`.
 
 Bigfoot and the monster in the sea (DD-171), view with `--art-lab=legends`, another moment with `--art-lab=legends:<seconds>`:
 

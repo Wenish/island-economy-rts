@@ -26,6 +26,7 @@ public sealed partial class FieldCatRenderer : Node3D
         public required Animal Animal;
         // What the way was looked for with: it is looked for again when one of these changes.
         public long Slot = long.MinValue;
+        public double SlotFrom, SlotTo;
         public int Layout;
         public StreetMood Match, Mood;
         public bool Burns;
@@ -60,12 +61,19 @@ public sealed partial class FieldCatRenderer : Node3D
     /// <summary>Test hook: takes place, sleep and sitting of every cat that is drawn.</summary>
     internal List<(Transform3D At, float Curl, float Sit)>? Drawn { get; set; }
 
+    /// <summary>Tiles with a cat on the whole map, for pictures.</summary>
+    internal string Places => string.Join(" ", _cats.Where(c => c.Out is not null).Select(c => $"{Mathf.FloorToInt(c.Out!.Value.X)},{Mathf.FloorToInt(c.Out.Value.Z)}"));
+
     private GameSimulation Sim => _sim();
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
         _driver = driver;
         Settle(() => driver.Sim, heights);
+        // All ways at once while the match loads, later only a few per frame.
+        FindFarms(driver.LayoutVersion);
+        var plans = int.MaxValue;
+        foreach (var cat in _cats) Plan(cat, driver.Sim.CurrentTick, true, ref plans);
     }
 
     internal void Settle(Func<GameSimulation> sim, TerrainHeights heights)
@@ -80,7 +88,8 @@ public sealed partial class FieldCatRenderer : Node3D
         var t = FrameProfile.Now();
         ViewDetail.Update(this);
         Visible = !ViewDetail.Animals.Gone;
-        if ((_check -= delta) <= 0 || _layout != _driver.LayoutVersion) FindFarms(_driver.LayoutVersion);
+        // Not at once after every change of the map: in a battle there is one every few frames.
+        if ((_check -= delta) <= 0) FindFarms(_driver.LayoutVersion);
         Draw(Ticks ?? Math.Max(0, sim.CurrentTick - 1 + (sim.IsPaused ? 1f : _driver.InterpolationAlpha)));
         FrameProfile.Add("Cats", t);
     }
@@ -118,16 +127,17 @@ public sealed partial class FieldCatRenderer : Node3D
         }
     }
 
-    /// <summary>Looks for the way of a cat if a slot begins, or if something on its way may have changed.</summary>
-    private void Plan(Cat cat, double ticks, ref int plans)
+    /// <summary>Looks for the way of a cat if a slot begins, or if something on its way may have changed. That does not matter before it is
+    /// <paramref name="seen"/>.</summary>
+    private void Plan(Cat cat, double ticks, bool seen, ref int plans)
     {
-        var slot = FieldCats.SlotAt(cat.Farm.Id, ticks);
-        var fresh = slot != cat.Slot;
+        var fresh = cat.Slot == long.MinValue || ticks < cat.SlotFrom || ticks >= cat.SlotTo;
+        var slot = fresh ? FieldCats.SlotAt(cat.Farm.Id, ticks) : cat.Slot;
         var burns = cat.Farm.FireTicks > 0 || cat.Farm.IsRuin;
         // Somebody built or planted: only a way that is not over yet can be in the way of it.
         if (fresh) cat.Match = FieldCats.MoodOf(Sim.State.Match.Seed, cat.Farm.Id, slot);
         var mood = Air?.StreetMood(cat.Match) ?? cat.Match;
-        if (!fresh && cat.Burns == burns && (cat.Layout == _layout || cat.Trip is null) && cat.Mood == mood) return;
+        if (!fresh && cat.Burns == burns && (cat.Layout == _layout || cat.Trip is null || !seen) && cat.Mood == mood) return;
         if (!Everywhere && plans-- <= 0)
         {
             if (fresh) cat.Trip = null;
@@ -135,6 +145,7 @@ public sealed partial class FieldCatRenderer : Node3D
         }
         var anew = fresh || cat.Mood != mood;
         (cat.Slot, cat.Layout, cat.Mood, cat.Burns) = (slot, _layout, mood, burns);
+        (cat.SlotFrom, cat.SlotTo) = (FieldCats.StartOf(cat.Farm.Id, slot), FieldCats.StartOf(cat.Farm.Id, slot + 1));
         var trip = FieldCats.Find(Sim, cat.Farm, slot, mood);
         cat.Workers = null;
         if (trip is not null && trip.Equals(cat.Trip)) return;
@@ -149,7 +160,14 @@ public sealed partial class FieldCatRenderer : Node3D
         var plans = PlansPerFrame;
         foreach (var cat in _cats)
         {
-            Plan(cat, ticks, ref plans);
+            var seen = Everywhere || Visible && ViewDetail.Sees(cat.Centre.X, cat.Centre.Y, Reach);
+            Plan(cat, ticks, seen, ref plans);
+            if (!seen && cat.Trip is not { Woken: null })
+            {
+                // Out of view nothing but the sleep counts.
+                cat.Out = null;
+                continue;
+            }
             var now = cat.Trip is { } trip ? FieldCats.At(trip, ticks) : null;
             if (now is { Sleep: >= 1 } && cat.Trip!.Woken is null)
             {
@@ -158,7 +176,7 @@ public sealed partial class FieldCatRenderer : Node3D
             }
             var before = cat.Out;
             cat.Out = now is { } m ? new Vector3((float)m.X, _heights.HeightAt((float)m.X, (float)m.Y) + 0.03f, (float)m.Y) : null;
-            if (!Everywhere && (!Visible || !ViewDetail.Sees(cat.Centre.X, cat.Centre.Y, Reach))) continue;
+            if (!seen) continue;
             // A cat that is there with a larger presence was only out of view.
             if (before is null && now is { Presence: < 0.7 } || before is not null && now is null) Puffs?.Add((before ?? cat.Out)!.Value, 0.6f);
             if (now is not { } here) continue;

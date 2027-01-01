@@ -1,7 +1,7 @@
 # Field cats
 
-Status: active
-Next step: WP-4 (performance test before/after, finish)
+Status: done
+Next step: none
 
 ## Goal
 Rare little cats stroll and sleep on the fields of crop farms. A farmer who comes close wakes a sleeping cat, it gets up and walks on.
@@ -22,7 +22,14 @@ Presentation only (DD-178).
 - [x] WP-1 DD-178, GDD, feature matrix row
 - [x] WP-2 `World/FieldCats.cs` (no Godot) with `tests/.../World/FieldCatsTests.cs`
 - [x] WP-3 Cat model, `FieldCatRenderer`, `GameRoot`, `--art-lab=cats`, pictures
-- [ ] WP-4 Smoke test, performance test, art guide, matrix to `umgesetzt`
+- [x] WP-4 Smoke test, performance test, art guide, matrix to `umgesetzt`
+
+## Result
+- 2023 tests, client build and smoke test (`CheckCats`) green. Pictures: `--art-lab=cats`, `--scenario lategame`. Screenshots print where cats are.
+- Performance (`lategame`, high, 50 farms with a cat): 0.04 ms per frame, 0.08 ms in the battle. Battle and zoom, median of four alternating
+  runs: 6.33 / 6.46 and 5.30 / 5.39 ms per frame. p99 not worse. The first version took 0.25 ms in the battle, because it looked at all farms
+  after every change of the map.
+- Not checked: a real match between two PCs. That two clients see the same is covered by the unit and smoke tests.
 
 ## Decisions
 - Stops follow from the field tiles, never from the growth: growth changes within a slot, a late client would see another cat.

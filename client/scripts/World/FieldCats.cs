@@ -296,7 +296,11 @@ public static class FieldCats
     /// <summary>First tick of a range at which the worker of a farm is close to a place. Only his present trip counts.</summary>
     internal static long? Passes(GameSimulation sim, BuildingState farm, (double X, double Y) at, long first, long last)
     {
-        if (farm.Status != ProductionStatus.Producing || farm.HarvestPath is not { Count: > 0 }) return null;
+        if (farm.Status != ProductionStatus.Producing || farm.HarvestPath is not { Count: > 0 } path) return null;
+        // Most trips lead elsewhere. He is never further from a tile of his way than a diagonal step.
+        var near = false;
+        foreach (var p in path) near |= Distance((p.X + 0.5, p.Y + 0.5), at) < Shyness + 1.5;
+        if (!near) return null;
         var now = sim.State.Tick;
         for (var tick = Math.Max(first, now - farm.ProductionTicks); tick <= last; tick++)
             if (HarvestRules.GetWorker(sim, farm, now - tick) is { } worker && Distance((worker.X, worker.Y), at) < Shyness) return tick;
