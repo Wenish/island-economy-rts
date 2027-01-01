@@ -24,6 +24,7 @@
     <Compile Include="../../client/scripts/World/Atmosphere/AtmosphereSchedule.cs" Link="AtmosphereSchedule.cs" />
     <!-- People in front of the houses (DD-165). -->
     <Compile Include="../../client/scripts/World/Residents/StreetLife.cs" Link="StreetLife.cs" />
+    <Compile Include="../../client/scripts/World/RiverFlow.cs" Link="RiverFlow.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideProgress.cs" Link="GuideProgress.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideEdge.cs" Link="GuideEdge.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideSites.cs" Link="GuideSites.cs" />
