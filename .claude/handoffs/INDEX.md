@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2027-01-01 fire-look: Fire of round rising flames instead of tentacles (DD-176)
 - [done] 2027-01-01 water-mill-vfx: Water drips, splashes and foams at the wheel of the water mill, which turns only while it grinds (DD-175)
 - [done] 2027-01-01 fishing-give-way: Fishing boats row calmly out of the way of ships, the same for every client (DD-173)
 - [done] 2027-01-01 legends: Very rare Bigfoot in dense woods and a monster in the sea, the same for every client (DD-171)

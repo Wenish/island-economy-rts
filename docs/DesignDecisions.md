@@ -21,6 +21,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-176 – Feuer aus runden Flammen statt Zungen
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Das Feuer sieht nicht mehr nach Tentakeln aus, sondern passt zur gemalten Spielzeugwelt. Runde Flammen entstehen in der Glut, steigen auf, laufen spitz zu und verschwinden. Nichts ist festgewachsen, nichts schlängelt sich.
+  - **Farbe:** gelb im Kern, aussen orange, an den Spitzen rot. Dazu wenige Funken. Der dunkle Rauch bleibt.
+  - **Gilt für:** brennende Gebäude, brennende Schiffe und die Lagerfeuer, an denen Eingeborene sitzen.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** weniger, dafür grössere Brandherde (höchstens 14 pro Gebäude), über das ganze Dach verteilt. Bäume und Schuppen im Hof brennen nicht.
+  - Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+- Betrifft: GDD §19.1, `docs/art-direction/technical-art-guide.md`, Feature-Matrix „Feuer“
+- Ergänzt: DD-049, DD-088, DD-157
+
 ### DD-175 – Das Rad der Wassermühle dreht sich nur beim Mahlen, mit Wasser am Rad
 - Datum: 2027-01-01
 - Status: Gültig

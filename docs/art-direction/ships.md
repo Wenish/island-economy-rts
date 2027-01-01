@@ -74,7 +74,7 @@ mast or owner's colour. A person kneels in the middle, so keep the floor free th
 | `Art/Ships/ShipKit.cs`, `.Rig.cs`, `.Fittings.cs` | Parts: strakes, wales, caps, castles, windows, gun ports, masts, sails, marks on sails, lion, lanterns |
 | `Art/Ships/ShipModels.cs` and one file per group | One method per ship, places for guns, goods and soldiers, weight |
 | `Art/Ships/ShipLoad.cs` | Goods, mounted guns and soldiers as one shared mesh per state |
-| `Art/Ships/ShipDamage.cs` | Holes, broken rails and flames as one shared mesh per state (DD-157) |
+| `Art/Ships/ShipDamage.cs` | Holes, broken rails and fires as one shared mesh per state (DD-157) |
 | `ImpactRenderer.cs`, `assets/shaders/impact_cloud.gdshader` | Impacts of all cannonballs, smoke of damaged ships, spray of sinking ones |
 | `ShipFigure.cs` | One ship as a node: load, damage, colours, flags, lantern, motion, sinking, muzzles. Knows nothing of the match |
 | `ShipRenderer.cs` | Ships of the match: interpolation, berths, picking, sinking |

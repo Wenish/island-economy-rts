@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.22 |
+| Version | 1.23 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1955,6 +1955,8 @@ Andere brennbare Gebäude (Produktion, öffentliche Gebäude wie Feuerwehr und A
 Ein Brand springt nach etwa 30 Sekunden auf benachbarte Gebäude über. Nach etwa 60 Sekunden brennt das Gebäude ab und wird zur Ruine. Bewohner und Waren darin gehen verloren. Die Ruine blockiert ihre Felder, bis der Spieler sie kostenlos abreißt.
 
 Eine Feuerwehr (2×2, Reichweite 15, ab 15 Siedlern) schickt einen Löschkarren zu jedem Brand in ihrer Reichweite, der per Straße erreichbar ist. Das Löschen dauert 5 Sekunden. Solange hält das Feuer an: Es springt nicht über und das Gebäude brennt nicht ab. Danach fährt der Karren direkt zum nächsten Brand und erst heim, wenn keiner mehr offen ist. (DD-049, DD-129)
+
+Das Feuer besteht aus runden, gemalten Flammen, die aus der Glut aufsteigen und oben verschwinden: gelb im Kern, aussen orange, an den Spitzen rot. (DD-176)
 
 ## 19.2 Diseases
 
@@ -3972,6 +3974,7 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.12 | Zufällige Karte ist beim Erstellen eines Matches vorausgewählt (DD-164, §3.6) |
 | 1.13 | Bewohner und Hunde beleben die Wohngebiete (DD-165, §25.4) |
 | 1.14 | Flüsse kommen immer aus See oder Bergquelle, sichtbare Fließrichtung, unregelmäßige Seen (DD-166, §3.4) |
+| 1.23 | Feuer aus runden, aufsteigenden Flammen (DD-176, §19.1) |
 | 1.22 | Felsen im Meer stehen im Wasser und haben verschiedene Formen (DD-174, §25.5) |
 | 1.21 | Wasser am Rad der Wassermühle, das sich nur beim Mahlen dreht (DD-175, §25.4) |
 | 1.20 | Fischerboote weichen grossen Schiffen aus (DD-173, §25.4) |

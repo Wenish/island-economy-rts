@@ -281,7 +281,11 @@ The simulation ticks 20 times a second, pictures come more often. Never place a 
 - **Construction:** `painted_construction.gdshader` is the painted shader plus a cut at the instance parameter `built` (height in
   the model). `BuildingRenderer` sets it from the construction ticks. `ScaffoldMeshes` derives the scaffold from the finished
   model, so new buildings get both without extra work. Shared shader code is in `painted_body.gdshaderinc`.
-- **Fire:** `EffectMeshes.FlamesOn` puts tongues of fire on the roofs of any model, `SmokeRenderer` adds dark smoke at the highest ones.
+- **Fire (DD-176):** `EffectMeshes.FlamesOn` spreads fires over the roof of any model, `SmokeRenderer` adds dark smoke at the highest ones. Ships and
+  camp fires use `EffectMeshes.Blazes`. A fire is a set of round lumps: embers that stay, flames that rise, turn into drops and shrink away, and
+  sparks. `flame.gdshader` moves them and paints by the place in the fire, not per lump: yellow heart, orange around it, red tips. Otherwise it
+  looks like a heap of balls. Never root a flame to the ground and bend it, that looks like a tentacle. Check with `--art-lab=fire` and
+  `sheet:<id>!fire` (`references/44-fire-before-after.jpg`).
 - **Jet of water (DD-129):** fire carts at work add their jet to `SprayRenderer` in every frame, one MultiMesh for all drops. The age of a
   drop comes from the ticks the cart has worked, so it follows speed and pause. Check with `--art-lab=fire`.
 - **Smoke:** `SmokeRenderer` fills one MultiMesh for the whole town, `smoke.gdshader` does the rest. The model names what burns
