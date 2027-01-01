@@ -16,6 +16,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
 /// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124),
 /// "residents" everybody of the streets with all activities (DD-165), "wildlife" deer and wild boar in all poses, in their woods and in front of hunters (DD-163),
+/// "legends" Bigfoot and the monster in the sea at several moments (<c>ArtLab.Legends.cs</c>, DD-171),
 /// "fire" fire carts at work on burning houses (DD-129), "impacts" cannonballs that hit (DD-157), "paving" every road finish as street and square, with marketplaces,
 /// "rivers" lakes, springs, forks and mouths on all sides (<c>ArtLab.Rivers.cs</c>, DD-166).
 /// "regions" the same island in all nine parts of the world (<c>ArtLab.Regions.cs</c>, DD-167).
@@ -98,6 +99,7 @@ public static partial class ArtLab
         var workers = mode == "workers";
         var wildlife = mode == "wildlife" || mode.StartsWith("wildlife:", StringComparison.Ordinal);
         var residents = mode == "residents" || mode.StartsWith("residents:", StringComparison.Ordinal);
+        var legends = mode == "legends" || mode.StartsWith("legends:", StringComparison.Ordinal);
         var fire = mode == "fire";
         var paving = mode == "paving";
         var sheet = residents || wildlife || fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
@@ -113,10 +115,10 @@ public static partial class ArtLab
         var peaks = mode == "peaks";
         var range = mode == "range";
         var regions = mode == "regions";
-        var rows = ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : rivers ? RiversMap() : regions ? RegionsMap() : Island;
+        var rows = legends ? LegendsMap() : ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : rivers ? RiversMap() : regions ? RegionsMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
-        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = regions ? RegionsJson(rows) : MapJson(rows, sheet || peaks || range || mountain || ships, coast, mountain);
+        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = regions ? RegionsJson(rows) : MapJson(rows, legends || sheet || peaks || range || mountain || ships, coast, mountain);
         var content = ContentLoader.LoadFromFiles(files);
         var config = MatchConfigs.QuickPlay();
         config.MapId = "art_lab";
@@ -141,7 +143,7 @@ public static partial class ArtLab
         else if (range) FillRange(sim, player);
         else if (rivers) FillRivers(sim, player);
         else if (regions) FillRegions(sim, player);
-        else if (!peaks && !ships) FillIsland(sim, player);
+        else if (!peaks && !ships && !legends) FillIsland(sim, player);
         if (ships) FillShips(sim, player, ids);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();

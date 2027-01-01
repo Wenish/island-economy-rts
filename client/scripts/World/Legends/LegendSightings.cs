@@ -47,6 +47,9 @@ public sealed class LegendSightings(TileMap map, ulong seed, Func<int, int, int,
     /// <summary>Tiles between the monster and everything that is not open sea.</summary>
     public const int SeaRoom = 2;
     private const int Tries = 600;
+    /// <summary>So many ways that begin close to the first one are compared, he takes the one where he is hidden least. Further away they do
+    /// not count, or he would always be in the same wood.</summary>
+    private const int Ways = 10, WaysReach = 6;
     private const double BigfootSpeed = 0.62, MonsterSpeed = 0.55;
     /// <summary>Length of the monster behind its neck.</summary>
     private const double Body = 3.5;
@@ -55,6 +58,10 @@ public sealed class LegendSightings(TileMap map, ulong seed, Func<int, int, int,
 
     private readonly (long Slot, LegendSighting? Found)[] _last = [(-1, null), (-1, null)];
     private List<int>? _woods;
+    /// <summary>Gaps and dense tiles that were looked at: on maps with small woods many ways are tried on the same ground.</summary>
+    private readonly Dictionary<int, (double X, double Y)> _gaps = [];
+    private readonly Dictionary<(int From, int To), double> _rooms = [];
+    private readonly Dictionary<int, double> _views = [];
 
     /// <summary>Middles of the densest woods, in the order of the map.</summary>
     private List<int> Woods
@@ -116,19 +123,27 @@ public sealed class LegendSightings(TileMap map, ulong seed, Func<int, int, int,
         var seconds = ShortestSeconds + (LongestSeconds - ShortestSeconds) * StreetLife.Unit(dice, 1);
         var speed = who == Legend.Bigfoot ? BigfootSpeed : MonsterSpeed;
         var lead = who == Legend.Bigfoot ? 0 : Body;
-        for (var n = 0; n < Tries; n++)
+        var (best, clearest, ways, after) = ((LegendSighting?)null, -1.0, 0, 0);
+        var woods = who == Legend.Bigfoot ? Woods : [];
+        for (var n = 0; n < Tries && ways < Ways && after < 4 * Ways; n++)
         {
+            if (best is not null) after++;
             var roll = StreetLife.Mix(dice + 1000 + (ulong)n);
             var tiles = new List<TilePos>();
-            var points = who == Legend.Bigfoot ? Walk(roll, seconds * speed, n < Tries / 2 ? DenseWay : DenseLeast, tiles) : Swim(roll, seconds * speed + lead);
+            var points = who == Legend.Bigfoot ? Walk(roll, woods, seconds * speed, n < Tries / 2 ? DenseWay : DenseLeast, tiles) : Swim(roll, seconds * speed + lead);
             if (points is null) continue;
-            return new LegendSighting
+            ways += who == Legend.Bigfoot ? 1 : Ways;
+            if (tiles.Count > 0 && best is null) woods = woods.FindAll(i => Math.Abs(i % map.Width - tiles[0].X) <= WaysReach && Math.Abs(i / map.Width - tiles[0].Y) <= WaysReach);
+            var clear = tiles.Count == 0 ? 0 : tiles.Sum(t => View(t.X, t.Y)) / tiles.Count;
+            if (clear <= clearest) continue;
+            clearest = clear;
+            best = new LegendSighting
             {
                 Who = who, Slot = slot, Seed = dice, Seconds = seconds, Speed = speed, Lead = lead, Points = points, Tiles = [.. tiles],
                 From = slot * SlotTicks + (SlotSeconds - seconds) * StreetLife.Unit(dice, 2) * SimConstants.TicksPerSecond,
             };
         }
-        return null;
+        return best;
     }
 
     private static LegendSighting.Point[] Measured(List<(double X, double Y)> line)
@@ -148,10 +163,10 @@ public sealed class LegendSightings(TileMap map, ulong seed, Func<int, int, int,
     // ---------------------------------------------------------------- woods
 
     /// <summary>Roughly in one direction through the dense wood, where the gaps between the trunks are widest.</summary>
-    private LegendSighting.Point[]? Walk(ulong roll, double length, int dense, List<TilePos> tiles)
+    private LegendSighting.Point[]? Walk(ulong roll, List<int> woods, double length, int dense, List<TilePos> tiles)
     {
-        if (Woods.Count == 0) return null;
-        var start = Woods[(int)(StreetLife.Mix(roll) % (ulong)Woods.Count)];
+        if (woods.Count == 0) return null;
+        var start = woods[(int)(StreetLife.Mix(roll) % (ulong)woods.Count)];
         var (x, y) = (start % map.Width, start / map.Width);
         var ahead = (int)(StreetLife.Mix(roll + 1) % 8);
         var line = new List<(double X, double Y)> { Gap(x, y) };
@@ -164,7 +179,7 @@ public sealed class LegendSightings(TileMap map, ulong seed, Func<int, int, int,
                 var d = Compass[(ahead + turn + 8) % 8];
                 var (nx, ny) = (x + d.X, y + d.Y);
                 if (!map.InBounds(nx, ny) || map.GetTerrain(nx, ny) != TerrainType.Forest || Trees(nx, ny) < dense) continue;
-                var score = Room(line[^1], Gap(nx, ny)) + 0.12 * StreetLife.Unit(roll, 10 + tiles.Count * 3 + turn);
+                var score = Room(x, y, nx, ny) + 0.5 * View(nx, ny) + 0.12 * StreetLife.Unit(roll, 10 + tiles.Count * 3 + turn);
                 if (score > best) (best, step) = (score, d);
             }
             if (best < 0) return null;
@@ -193,21 +208,35 @@ public sealed class LegendSightings(TileMap map, ulong seed, Func<int, int, int,
     /// <summary>Place on a tile with the most room between the trunks.</summary>
     private (double X, double Y) Gap(int x, int y)
     {
+        if (_gaps.TryGetValue(map.Index(x, y), out var known)) return known;
         var (best, room) = ((x + 0.5, y + 0.5), ToTrunk(x + 0.5, y + 0.5));
         for (var i = 0; i < 25; i++)
         {
             var p = (X: x + 0.1 + i % 5 * 0.2, Y: y + 0.1 + i / 5 * 0.2);
             if (ToTrunk(p.X, p.Y) is var free && free > room) (best, room) = (p, free);
         }
-        return best;
+        return _gaps[map.Index(x, y)] = best;
     }
 
-    /// <summary>Smallest distance to a trunk along a line.</summary>
-    private double Room((double X, double Y) from, (double X, double Y) to)
+    /// <summary>How free the ground is in front of the gap of a tile, 0 to 1. In the usual view, which looks towards smaller X and Y, trees
+    /// there hide him. Players who turn the view see him worse or better, but all of them at the same place.</summary>
+    private double View(int x, int y)
     {
-        var room = 1.0;
+        if (_views.TryGetValue(map.Index(x, y), out var view)) return view;
+        var (px, py) = Gap(x, y);
+        view = Math.Min(ToTrunk(px + 0.35, py + 0.35), 0.5) + Math.Min(ToTrunk(px + 0.7, py + 0.7), 0.5);
+        return _views[map.Index(x, y)] = view;
+    }
+
+    /// <summary>Smallest distance to a trunk on the way from the gap of one tile to that of the next.</summary>
+    private double Room(int x, int y, int nx, int ny)
+    {
+        var key = (map.Index(x, y), map.Index(nx, ny));
+        if (_rooms.TryGetValue(key, out var room)) return room;
+        var (from, to) = (Gap(x, y), Gap(nx, ny));
+        room = 1.0;
         for (var i = 1; i <= 6; i++) room = Math.Min(room, ToTrunk(from.X + (to.X - from.X) * i / 6, from.Y + (to.Y - from.Y) * i / 6));
-        return room;
+        return _rooms[key] = room;
     }
 
     // ---------------------------------------------------------------- sea
@@ -262,6 +291,17 @@ public sealed class LegendSightings(TileMap map, ulong seed, Func<int, int, int,
         var (a, b) = (PointAt(sighting.Points, at - Round), PointAt(sighting.Points, at + Round));
         var length = Distance(a, b);
         return new LegendMoment((a.X + b.X) / 2, (a.Y + b.Y) / 2, length < 1e-6 ? 0 : (b.X - a.X) / length, length < 1e-6 ? 1 : (b.Y - a.Y) / length, presence, walked, seconds);
+    }
+
+    /// <summary>The same sighting on a straight way, that is at a place after some seconds (art lab). It comes towards the viewer.</summary>
+    internal static LegendSighting Straight(LegendSighting s, double x, double y, double after)
+    {
+        var (way, side) = (s.Lead + after * s.Speed, Math.Sqrt(0.5));
+        return new LegendSighting
+        {
+            Who = s.Who, Slot = s.Slot, Seed = s.Seed, From = s.From, Seconds = s.Seconds, Speed = s.Speed, Lead = s.Lead, Tiles = [],
+            Points = [new(x - way * side, y - way * side, 0), new(x + (100 - way) * side, y + (100 - way) * side, 100)],
+        };
     }
 
     /// <summary>The line goes straight on beyond both ends.</summary>

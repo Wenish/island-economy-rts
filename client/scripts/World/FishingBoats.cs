@@ -20,6 +20,7 @@ public sealed class FishingBoats
     private readonly record struct Report(int Id, ShipModels.Model Model, Vector2 At, float Heading, float Speed, bool Rests);
 
     private readonly List<Report> _reports = [];
+    private readonly List<(int Id, Vector2 At, float Heading, float Length, float Beam, float Speed)> _foam = [];
     /// <summary>When a boat rowed last.</summary>
     private readonly Dictionary<int, float> _rowed = [];
     private float _clock;
@@ -40,6 +41,12 @@ public sealed class FishingBoats
         if (ViewDetail.Zoom < WaterZoom) _reports.Add(new Report(id, model, at, heading, speed, rests));
     }
 
+    /// <summary>Foam of something that swims and is no boat (DD-171), with a negative id of its own.</summary>
+    internal void Foam(int id, Vector2 at, float heading, float length, float beam, float speed)
+    {
+        if (ViewDetail.Zoom < WakeZoom) _foam.Add((id, at, heading, length, beam, speed));
+    }
+
     /// <summary>Whether a boat may still have foam behind it.</summary>
     internal bool HasWake(int id) => _rowed.ContainsKey(id);
 
@@ -56,6 +63,12 @@ public sealed class FishingBoats
             if (HasWake(r.Id)) wakes.Track(r.Id, r.At, r.Heading, r.Model.Length, r.Model.Beam, r.Speed, 0f);
         }
         _reports.Clear();
+        foreach (var f in _foam)
+        {
+            _rowed[f.Id] = _clock;
+            wakes.Track(f.Id, f.At, f.Heading, f.Length, f.Beam, f.Speed, 0f);
+        }
+        _foam.Clear();
         if (++_frames % 30 != 0) return false;
         var before = _rowed.Count;
         foreach (var (id, last) in _rowed)

@@ -50,7 +50,9 @@ public class LegendSightingsTests(ITestOutputHelper output)
     [Theory, MemberData(nameof(Maps))]
     public void OncePerDayForAShortTime(string id)
     {
-        var sightings = new LegendSightings(MapOf(id), 42);
+        var map = MapOf(id);
+        // The trees of the real game are somewhere else, but as uneven.
+        var sightings = new LegendSightings(map, 42, (x, y, k) => (x + 0.2 + 0.6 * StreetLife.Unit((ulong)map.Index(x, y), k), y + 0.15 + 0.4 * k + 0.3 * StreetLife.Unit((ulong)map.Index(x, y), 5 + k)));
         foreach (var who in Enum.GetValues<Legend>())
         {
             var all = Enumerable.Range(0, 60).Select(slot => sightings.Find(who, slot)).OfType<LegendSighting>().ToList();
@@ -67,7 +69,10 @@ public class LegendSightingsTests(ITestOutputHelper output)
             var gaps = all.Zip(all.Skip(1), (a, b) => (b.From - a.From) / AtmosphereSchedule.TicksPerMinute).ToList();
             Assert.InRange(gaps.Average(), 36, 44);
             Assert.True(gaps.Min() < 20 && gaps.Max() > 60, $"regular: {gaps.Min()} to {gaps.Max()} min");
-            output.WriteLine($"{id} {who}: {gaps.Min():0} to {gaps.Max():0} min apart, {all.Select(s => (Math.Round(LegendSightings.At(s, s.From + 1)!.Value.X / 20), Math.Round(LegendSightings.At(s, s.From + 1)!.Value.Y / 20))).Distinct().Count()} places");
+            // Everywhere on the map, not always in the same wood.
+            var islands = all.Select(s => who == Legend.Bigfoot ? map.GetIslandIndex(map.Index(s.Tiles[0])) : (int)LegendSightings.At(s, s.From + 1)!.Value.X / 20).Distinct().Count();
+            Assert.True(islands >= 3, $"only in {islands} places");
+            output.WriteLine($"{id} {who}: {islands} islands or parts of the sea, {gaps.Min():0} to {gaps.Max():0} min apart, {all.Select(s => (Math.Round(LegendSightings.At(s, s.From + 1)!.Value.X / 20), Math.Round(LegendSightings.At(s, s.From + 1)!.Value.Y / 20))).Distinct().Count()} places");
         }
     }
 

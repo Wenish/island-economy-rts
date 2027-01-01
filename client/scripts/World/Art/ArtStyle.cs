@@ -250,6 +250,12 @@ public static class ArtStyle
     public static readonly Paint Boar = new(new Color(0.335f, 0.262f, 0.215f));
     public static readonly Paint BoarBristle = new(new Color(0.215f, 0.172f, 0.150f));
     public static readonly Paint Piglet = new(new Color(0.660f, 0.460f, 0.290f));
+    /// <summary>Bigfoot and the monster in the sea (DD-171). He is warmer and lighter than the shade of the wood, or nobody would see him.</summary>
+    public static readonly Paint Bigfoot = new(new Color(0.415f, 0.285f, 0.190f));
+    public static readonly Paint BigfootLight = new(new Color(0.520f, 0.355f, 0.235f));
+    public static readonly Paint BigfootFace = new(new Color(0.640f, 0.480f, 0.370f));
+    public static readonly Paint SeaMonster = new(new Color(0.245f, 0.385f, 0.330f));
+    public static readonly Paint SeaMonsterBelly = new(new Color(0.640f, 0.690f, 0.500f));
     public static readonly Paint FireRed = new(new Color(0.780f, 0.215f, 0.150f), Surface.RoofTile);
     public static readonly Paint SignalRed = new(new Color(0.780f, 0.215f, 0.150f));
 

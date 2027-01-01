@@ -29,6 +29,7 @@ public sealed partial class GameRoot : Node3D
     public MarketCartRenderer MarketCarts { get; private set; } = null!;
     public HerdRenderer Herds { get; private set; } = null!;
     public ResidentRenderer Residents { get; private set; } = null!;
+    public LegendRenderer Legends { get; private set; } = null!;
     public FellingRenderer Felling { get; private set; } = null!;
     public UnitRenderer Units { get; private set; } = null!;
     public SelectionTool SelectTool { get; private set; } = null!;
@@ -114,6 +115,10 @@ public sealed partial class GameRoot : Node3D
         AddChild(Residents);
         Residents.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab?.StartsWith("residents", StringComparison.Ordinal) == true) ArtLab.ShowResidents(sim, Residents);
+        Legends = new LegendRenderer { Name = "Legends", Puffs = puffs, Water = buildings.Boats }; // before the ships, which draw the foam
+        AddChild(Legends);
+        Legends.Initialize(Driver, heights);
+        if (LaunchOptions.ArtLab?.StartsWith("legends", StringComparison.Ordinal) == true) ArtLab.ShowLegends(Legends);
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
         territory.Initialize(Driver, heights, local);
