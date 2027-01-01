@@ -263,8 +263,8 @@ public sealed class TerrainField
         return sum / 255f;
     }
 
-    /// <summary>Surface of rivers and lakes for a land curve value: level inland, rapids over the last tile before the sea.</summary>
-    private static float InlandSurface(float shore) => Mathf.Lerp(ArtStyle.SeaLevel - 0.03f, ArtStyle.InlandWaterLevel, Mathf.SmoothStep(0.62f, 0.97f, shore));
+    /// <summary>Surface of rivers and lakes for a land curve value: level inland, a steep drop over the edge of the island (<see cref="WaterfallMeshes"/>).</summary>
+    private static float InlandSurface(float shore) => Mathf.Lerp(ArtStyle.SeaLevel - 0.03f, ArtStyle.InlandWaterLevel, Mathf.SmoothStep(0.62f, 0.84f, shore));
 
     /// <summary>Surface of rivers and lakes at a position in tiles (only meaningful on and beside them).</summary>
     public float InlandSurface(float x, float z) => InlandSurface(Cubic(Land, x, z));

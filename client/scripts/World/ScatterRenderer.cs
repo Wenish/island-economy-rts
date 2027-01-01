@@ -171,6 +171,7 @@ public sealed partial class ScatterRenderer : Node3D
     /// <summary>Level ledge of a mountain, neither its foot nor its peaks.</summary>
     private bool Grows(float x, float z)
     {
+        if (_heights.InSpring(x, z)) return false;
         float Rise(float dx, float dz) => _heights.Mountains.Rise(x + dx, z + dz);
         return Rise(0, 0) is >= 0.5f and <= 2.4f && Mathf.Max(Mathf.Abs(Rise(0.14f, 0) - Rise(-0.14f, 0)), Mathf.Abs(Rise(0, 0.14f) - Rise(0, -0.14f))) <= 0.20f;
     }

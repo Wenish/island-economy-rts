@@ -152,6 +152,23 @@ public static class Materials
         }
     }
 
+    private static ShaderMaterial? _waterfallMist;
+
+    /// <summary>Mist and drops at waterfalls (<see cref="World.WaterfallMist"/>); instance custom data = phase, kind, seed, half width.</summary>
+    public static ShaderMaterial WaterfallMist
+    {
+        get
+        {
+            if (_waterfallMist is not null) return _waterfallMist;
+            _waterfallMist = ArtStyle.NewMaterial("waterfall_mist");
+            _waterfallMist.SetShaderParameter("c_mist", ArtStyle.Foam);
+            _waterfallMist.SetShaderParameter("c_shade", ArtStyle.MistShade);
+            _waterfallMist.SetShaderParameter("c_water", ArtStyle.WaterStroke);
+            _waterfallMist.SetShaderParameter("c_foam", ArtStyle.Foam);
+            return _waterfallMist;
+        }
+    }
+
     /// <summary>Accent surface without an owner (white cloth).</summary>
     public static ShaderMaterial AccentDefault => _accentDefault ??= ArtStyle.NewMaterial("painted");
 

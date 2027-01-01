@@ -602,7 +602,7 @@ public sealed class MountainModel
         _places = _springs;
     }
 
-    /// <summary>Rock behind the waterfall of a spring (<see cref="SpringMeshes"/>). <paramref name="side"/>: 0 N, 1 E, 2 S, 3 W of the river tile.</summary>
+    /// <summary>Rock behind the waterfall of a spring (<see cref="WaterfallMeshes"/>). <paramref name="side"/>: 0 N, 1 E, 2 S, 3 W of the river tile.</summary>
     public void AddSpring(int x, int y, int side)
     {
         var rock = new Vector2(x + 0.5f, y + 0.5f) + side switch { 0 => new(0, -1), 1 => new(1, 0), 2 => new(0, 1), _ => new Vector2(-1, 0) };

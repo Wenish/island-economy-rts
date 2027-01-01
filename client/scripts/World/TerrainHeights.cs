@@ -220,6 +220,20 @@ public sealed class TerrainHeights
         return -1;
     }
 
+    /// <summary>True on the rock where a stream runs to its waterfall (<see cref="WaterfallMeshes"/>): nothing grows there.</summary>
+    public bool InSpring(float x, float z)
+    {
+        var (tx, tz) = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
+        for (var s = 0; s < 4; s++)
+        {
+            var (dx, dz) = Sides[s];
+            if (SpringSide(tx - dx, tz - dz) != s) continue;
+            var (u, v) = (x - tx - 0.5f, z - tz - 0.5f);
+            if (Mathf.Abs(dx == 0 ? u : v) < 0.42f && u * dx + v * dz < 0.35f) return true;
+        }
+        return false;
+    }
+
     public bool SolidRock(int x, int y) => Map.InBounds(x, y) && Map.GetTerrain(x, y) == TerrainType.Rock;
 
     /// <summary>Deterministic hash in [0,1) for presentation jitter.</summary>

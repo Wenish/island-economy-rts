@@ -43,7 +43,7 @@ public static class ViewDetail
     /// <summary>Residents in the streets (DD-165); the range follows the effects setting.</summary>
     public static readonly Fade Residents = new(34f, 58f);
     /// <summary>Smoke of chimneys and fires, dust in front of buildings; the range follows the effects setting.</summary>
-    public static readonly Fade Smoke = new(52f, 84f) { Materials = () => [World.Materials.Smoke, World.Materials.Puff, World.Materials.Spray] };
+    public static readonly Fade Smoke = new(52f, 84f) { Materials = () => [World.Materials.Smoke, World.Materials.Puff, World.Materials.Spray, World.Materials.WaterfallMist] };
     public static readonly Fade Gulls = new(52f, 84f) { Materials = () => [World.Materials.Gull] };
     private static readonly Fade[] Fades = [Meadow, Animals, Residents, Smoke, Gulls];
 

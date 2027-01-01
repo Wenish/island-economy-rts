@@ -29,6 +29,7 @@ public sealed class TerrainMaps
     public ShaderMaterial Mountain { get; }
     public ShaderMaterial Water { get; }
     public ShaderMaterial InlandWater { get; }
+    public ShaderMaterial Waterfall { get; }
 
     public TerrainMaps(SimDriver driver, TerrainField field)
     {
@@ -125,6 +126,14 @@ public sealed class TerrainMaps
         InlandWater.SetShaderParameter("c_shallow_regions", Regions(r => r.WaterShallow));
         InlandWater.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
         InlandWater.SetShaderParameter("c_foam", ArtStyle.Foam);
+
+        Waterfall = ArtStyle.NewMaterial("waterfall");
+        Waterfall.RenderPriority = Materials.SeaPriority + 2;
+        Waterfall.SetShaderParameter("map_size", size);
+        Waterfall.SetShaderParameter("c_river", ArtStyle.River);
+        Waterfall.SetShaderParameter("c_river_regions", Regions(r => r.River));
+        Waterfall.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
+        Waterfall.SetShaderParameter("c_foam", ArtStyle.Foam);
     }
 
     private static Color[] Regions(Func<RegionPalette, Color> pick) => Array.ConvertAll(RegionStyle.Regions, r => pick(r));

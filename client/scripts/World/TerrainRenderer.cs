@@ -68,7 +68,13 @@ public sealed partial class TerrainRenderer : Node3D
         ClientProfile.Add("mountains", started);
         AddChild(TerrainBuilder.BuildWater(map, _maps.Water));
         if (TerrainBuilder.BuildInlandWater(heights, _maps.InlandWater) is { } inland) AddChild(inland);
-        if (SpringMeshes.Build(heights) is { } springs) AddChild(new MeshInstance3D { Name = "Springs", Mesh = springs });
+        var (falling, rocks, falls) = WaterfallMeshes.Build(heights, _maps.Waterfall);
+        if (rocks is not null) AddChild(new MeshInstance3D { Name = "WaterfallRocks", Mesh = rocks });
+        if (falling is null) return;
+        AddChild(new MeshInstance3D { Name = "Waterfalls", Mesh = falling, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var mist = new WaterfallMist { Name = "WaterfallMist" };
+        AddChild(mist);
+        mist.Initialize(heights, falls);
     }
 
     public override void _Process(double delta) { var t = Core.FrameProfile.Now(); FadeGrid((float)delta); ProcessTimed(); Core.FrameProfile.Add("Terrain", t); }

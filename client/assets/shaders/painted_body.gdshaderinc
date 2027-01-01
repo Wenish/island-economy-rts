@@ -62,7 +62,6 @@ const int S_TIMBERED = 18;
 const int S_INSTANCE_FOLIAGE = 19;
 const int S_ROTOR = 20;
 const int S_LAWN = 21;
-const int S_WATERFALL = 22;
 const int S_FLEECE = 23;
 const int S_INSTANCE_PLAIN = 24;
 const int S_FLAGSTONES = 25;
@@ -337,10 +336,6 @@ void fragment() {
 		c *= 0.94;
 	} else if (v_kind == S_LAWN) {
 		c = meadow(v_world.xz, px) * c;
-	} else if (v_kind == S_WATERFALL) {
-		float s = vnoise(vec2(uv.x * 22.0, uv.y * 4.0 + TIME * 3.2));
-		float s2 = vnoise(vec2(uv.x * 9.0 + 4.0, uv.y * 2.0 + TIME * 2.2));
-		c = mix(vec3(0.24, 0.53, 0.68), vec3(0.90, 0.97, 0.98), smoothstep(0.35, 0.7, s * 0.6 + s2 * 0.4));
 	} else {
 		c *= 0.93 + 0.14 * low;
 	}

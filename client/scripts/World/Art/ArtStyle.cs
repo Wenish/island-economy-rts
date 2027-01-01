@@ -44,7 +44,6 @@ public enum Surface : byte
     /// <summary>Short grass (pastures, lawns), same colours as the ground.</summary>
     Lawn = 21,
     /// <summary>Falling water with moving streaks.</summary>
-    Waterfall = 22,
     /// <summary>Curly wool of living sheep: soft locks that shade like a cloud, warm instead of leaf green in the shade.</summary>
     Fleece = 23,
     /// <summary>Plain paint multiplied by INSTANCE_CUSTOM.rgb, leaving unmarked details alone.</summary>
@@ -105,6 +104,8 @@ public static class ArtStyle
     public static readonly Color WaterShallow = new(0.040f, 0.690f, 0.665f);
     public static readonly Color WaterStroke = new(0.500f, 0.800f, 0.850f);
     public static readonly Color Foam = new(0.955f, 0.985f, 0.975f);
+    /// <summary>Underside of the mist at waterfalls.</summary>
+    public static readonly Color MistShade = new(0.740f, 0.880f, 0.920f);
     public static readonly Color River = new(0.060f, 0.500f, 0.600f);
     /// <summary>Middle of a lake.</summary>
     public static readonly Color LakeDeep = new(0.025f, 0.400f, 0.540f);

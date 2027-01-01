@@ -315,7 +315,7 @@ public sealed class TerrainBuilder
             for (var dy = -2; dy <= 2; dy++)
             for (var dx = -2; dx <= 2; dx++)
                 sea |= map.InBounds(x + dx, y + dy) && TerrainInfo.IsWater(map.GetTerrain(x + dx, y + dy));
-            var steps = sea ? 6 : 1;
+            var steps = sea ? 10 : 1; // the drop at a mouth is steep
             for (var j = 0; j < steps; j++)
             for (var i = 0; i < steps; i++)
             {
