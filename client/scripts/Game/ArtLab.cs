@@ -18,6 +18,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// "residents" everybody of the streets with all activities (DD-165), "wildlife" deer and wild boar in all poses, in their woods and in front of hunters (DD-163),
 /// "fire" fire carts at work on burning houses (DD-129), "impacts" cannonballs that hit (DD-157), "paving" every road finish as street and square, with marketplaces,
 /// "rivers" lakes, springs, forks and mouths on all sides (<c>ArtLab.Rivers.cs</c>, DD-166).
+/// "regions" the same island in all nine parts of the world (<c>ArtLab.Regions.cs</c>, DD-167).
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static partial class ArtLab
@@ -111,10 +112,11 @@ public static partial class ArtLab
         var rivers = mode == "rivers";
         var peaks = mode == "peaks";
         var range = mode == "range";
-        var rows = ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : rivers ? RiversMap() : Island;
+        var regions = mode == "regions";
+        var rows = ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : rivers ? RiversMap() : regions ? RegionsMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
-        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || peaks || range || mountain || ships, coast, mountain);
+        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = regions ? RegionsJson(rows) : MapJson(rows, sheet || peaks || range || mountain || ships, coast, mountain);
         var content = ContentLoader.LoadFromFiles(files);
         var config = MatchConfigs.QuickPlay();
         config.MapId = "art_lab";
@@ -138,6 +140,7 @@ public static partial class ArtLab
         else if (mountain) FillMountain(sim, player);
         else if (range) FillRange(sim, player);
         else if (rivers) FillRivers(sim, player);
+        else if (regions) FillRegions(sim, player);
         else if (!peaks && !ships) FillIsland(sim, player);
         if (ships) FillShips(sim, player, ids);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves

@@ -29,6 +29,14 @@ global uniform vec2 air_map_size;
 global uniform vec3 air_lamp_colour;
 global uniform float air_puddles; // 0 on low effects
 
+// Regional colours (DD-167), set by RegionLook.cs: a palette of its own for every island and a gradient over the whole sea. They belong to the
+// material of the landscape. Light, air and camera must never depend on them.
+global uniform float region_on; // 0 = default palette everywhere (menus, comparisons)
+global uniform float region_sea_strength;
+global uniform sampler2D region_rows : filter_nearest, repeat_disable; // island of a place, one texel per ROW_TILES
+global uniform sampler2D region_palette : filter_nearest, repeat_disable; // one row per island, one column per R_*
+global uniform sampler2D region_sea : filter_linear, repeat_disable; // weights of north, east, south, west
+
 uniform vec3 c_grass_sun : source_color = vec3(0.65, 0.70, 0.28);
 uniform vec3 c_grass : source_color = vec3(0.53, 0.62, 0.24);
 uniform vec3 c_grass_shade : source_color = vec3(0.40, 0.53, 0.21);
@@ -159,12 +167,53 @@ vec4 texture_tiles(sampler2D tex, vec2 uv, vec2 size) {
 	return mix(texture_cubic(tex, uv, size), textureLod(tex, tile_uv(uv, size), 0.0), TILE_SHAPE);
 }
 
+// Columns of the palette. Must equal RegionColour in C#.
+const int R_GRASS_SUN = 0;
+const int R_GRASS = 1;
+const int R_GRASS_SHADE = 2;
+const int R_FOREST = 3;
+const int R_DRY = 4;
+const int R_SOIL = 5;
+const int R_DIRT = 6;
+const int R_DIRT_DARK = 7;
+const int R_CLIFF_LIGHT = 8;
+const int R_CLIFF = 9;
+const int R_CLIFF_DARK = 10;
+const int R_SHORE = 11;
+const int R_SHORE_WET = 12;
+const int R_ROCK_LIGHT = 13;
+const int R_ROCK = 14;
+const int R_ROCK_DARK = 15;
+const float ROW_TILES = 2.0; // RegionField.RowTiles
+const float SEA_TEXELS = 128.0; // RegionLook.SeaTexels
+
+// Palette row of the island at p.
+int region_row(vec2 p) {
+	if (region_on <= 0.0) return 0;
+	return int(texelFetch(region_rows, clamp(ivec2(p / ROW_TILES), ivec2(0), textureSize(region_rows, 0) - 1), 0).r * 255.0 + 0.5);
+}
+
+// Colour of the landscape on that island; own = the default palette.
+vec3 regional(int colour, vec3 own, int row) {
+	return region_on > 0.0 ? texelFetch(region_palette, ivec2(colour, row), 0).rgb : own;
+}
+
+// Share of each region in the water at p. Cubic, because a slope this long shows every crease of a plain filter.
+vec4 region_water(vec2 p, vec2 map) {
+	return region_sea_strength > 0.0 ? texture_cubic(region_sea, p / map, vec2(SEA_TEXELS)) * region_sea_strength : vec4(0.0);
+}
+
+vec3 in_region(vec3 own, vec3 regions[4], vec4 share) {
+	return own * (1.0 - dot(share, vec4(1.0))) + regions[0] * share.x + regions[1] * share.y + regions[2] * share.z + regions[3] * share.w;
+}
+
 // Meadow colour at a world position: broad sunlit and shaded areas, brush dabs, small blades when close.
 vec3 meadow(vec2 p, float footprint) {
 	float broad = fbm(p * 0.085 + 3.0);
 	float mid = fbm(p * 0.42);
-	vec3 c = mix(c_grass_shade, c_grass, smoothstep(0.30, 0.52, broad * 0.55 + mid * 0.45));
-	c = mix(c, c_grass_sun, smoothstep(0.50, 0.74, broad * 0.62 + mid * 0.38));
+	int row = region_row(p);
+	vec3 c = mix(regional(R_GRASS_SHADE, c_grass_shade, row), regional(R_GRASS, c_grass, row), smoothstep(0.30, 0.52, broad * 0.55 + mid * 0.45));
+	c = mix(c, regional(R_GRASS_SUN, c_grass_sun, row), smoothstep(0.50, 0.74, broad * 0.62 + mid * 0.38));
 	float dab = vnoise(p * vec2(2.6, 3.4) + vnoise(p * 1.1) * 2.0);
 	c *= 1.0 + (dab - 0.5) * 0.13 * resolved(footprint, 0.4);
 	float near = resolved(footprint, 0.10);
@@ -272,7 +321,8 @@ float light_strokes(vec2 p, float path, float px) {
 // Trodden earth with a few pebbles.
 vec3 bare_earth(vec2 p, float footprint) {
 	float n = fbm(p * 1.3 + 9.0);
-	vec3 c = mix(c_dirt_dark, c_dirt, smoothstep(0.18, 0.55, n));
+	int row = region_row(p);
+	vec3 c = mix(regional(R_DIRT_DARK, c_dirt_dark, row), regional(R_DIRT, c_dirt, row), smoothstep(0.18, 0.55, n));
 	c *= 1.0 + (vnoise(p * 6.0) - 0.5) * 0.12 * resolved(footprint, 0.17);
 	vec2 cell = cells(p * 5.0);
 	float pebble = smoothstep(0.20, 0.13, cell.x) * step(0.80, cell.y) * resolved(footprint, 0.12);

@@ -49,7 +49,7 @@ public sealed partial class DebugPanel : Control
         Button("Audio debug", () => Audio?.Open());
         var atmosphere = new AtmospherePanel();
         body.AddChild(atmosphere);
-        atmosphere.Initialize(game.Atmosphere);
+        atmosphere.Initialize(game.Atmosphere, game.Driver.Sim.Map);
         body.AddChild(new HSeparator());
         Ships = new ShipArtPanel();
         body.AddChild(Ships);

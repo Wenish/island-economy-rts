@@ -33,6 +33,7 @@ public sealed class TerrainMaps
     public TerrainMaps(SimDriver driver, TerrainField field)
     {
         _driver = driver;
+        RegionLook.For(field.Map).Publish();
         _map = field.Map;
         _field = field;
         _ground = new byte[_map.TileCount * 4];
@@ -101,6 +102,9 @@ public sealed class TerrainMaps
         Water.SetShaderParameter("c_deep", ArtStyle.WaterDeep);
         Water.SetShaderParameter("c_mid", ArtStyle.WaterMid);
         Water.SetShaderParameter("c_shallow", ArtStyle.WaterShallow);
+        Water.SetShaderParameter("c_deep_regions", Regions(r => r.WaterDeep));
+        Water.SetShaderParameter("c_mid_regions", Regions(r => r.WaterMid));
+        Water.SetShaderParameter("c_shallow_regions", Regions(r => r.WaterShallow));
         Water.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
         Water.SetShaderParameter("c_foam", ArtStyle.Foam);
         Water.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
@@ -116,9 +120,14 @@ public sealed class TerrainMaps
         InlandWater.SetShaderParameter("c_river", ArtStyle.River);
         InlandWater.SetShaderParameter("c_lake", ArtStyle.LakeDeep);
         InlandWater.SetShaderParameter("c_shallow", ArtStyle.WaterShallow);
+        InlandWater.SetShaderParameter("c_river_regions", Regions(r => r.River));
+        InlandWater.SetShaderParameter("c_lake_regions", Regions(r => r.Lake));
+        InlandWater.SetShaderParameter("c_shallow_regions", Regions(r => r.WaterShallow));
         InlandWater.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
         InlandWater.SetShaderParameter("c_foam", ArtStyle.Foam);
     }
+
+    private static Color[] Regions(Func<RegionPalette, Color> pick) => Array.ConvertAll(RegionStyle.Regions, r => pick(r));
 
     private Image ImageOf(byte[] data) => Image.CreateFromData(_map.Width, _map.Height, false, Image.Format.Rgba8, data);
 

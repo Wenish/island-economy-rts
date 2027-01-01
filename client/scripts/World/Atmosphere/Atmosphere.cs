@@ -230,5 +230,6 @@ public sealed partial class Atmosphere : Node3D
         // Menus and previews show things in the reference light.
         (_rain, _fog, _storm, _wet) = (0, 0, 0, 0);
         Publish(DayPhases.At(AtmosphereSchedule.AfternoonHour));
+        RegionLook.Clear();
     }
 }

@@ -3,7 +3,7 @@ using IslandEconomyRTS.Client.World;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>Part of the F8 panel (DD-117): time of day and weather, each switched on its own, and presets for both. Changes only this
+/// <summary>Part of the F8 panel (DD-117): time of day and weather, each switched on its own, presets for both and the strength of the regional colours. Changes only this
 /// view, never the match, so it also works for guests and while the game is paused.</summary>
 public sealed partial class AtmospherePanel : VBoxContainer
 {
@@ -11,10 +11,11 @@ public sealed partial class AtmospherePanel : VBoxContainer
     private readonly Label _state = UiTheme.Label("", 13);
     private readonly HSlider _hour = new() { MinValue = 0, MaxValue = 24, Step = 0.05, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly HSlider _strength = new() { MinValue = 0, MaxValue = 1, Step = 0.05, Value = 1, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly HSlider _regions = new() { MinValue = 0, MaxValue = 0.5, Step = 0.05, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly OptionButton _speed = new();
     private static readonly float[] Speeds = [0f, 1f, 10f, 60f];
 
-    public void Initialize(Atmosphere air)
+    public void Initialize(Atmosphere air, Simulation.World.TileMap map)
     {
         _air = air;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -41,6 +42,11 @@ public sealed partial class AtmospherePanel : VBoxContainer
 
         AddChild(UiTheme.Label("Presets", 13));
         Row([.. Atmosphere.Presets.Select(p => (p.Name, (Action)(() => { _strength.SetValueNoSignal(1); _air.Show(p); })))]);
+
+        AddChild(UiTheme.Label("Regional colours (DD-167)", 13));
+        AddChild(_regions);
+        _regions.SetValueNoSignal(RegionLook.Strength * RegionStyle.MaxInfluence);
+        _regions.ValueChanged += s => RegionLook.For(map).Show((float)s / RegionStyle.MaxInfluence);
     }
 
     private void Row(params (string Text, Action Run)[] buttons)

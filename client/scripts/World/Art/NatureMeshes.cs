@@ -142,34 +142,34 @@ public static class NatureMeshes
         switch (kind)
         {
             case 0:
-                k.Stone(new Vector3(0, 0.12f, 0), new Vector3(0.36f, 0.34f, 0.30f), S.Boulder, 3);
-                k.Stone(new Vector3(0.30f, 0.06f, 0.16f), new Vector3(0.18f, 0.17f, 0.16f), S.Boulder.Lightened(0.05f), 8);
-                k.Stone(new Vector3(-0.24f, 0.04f, 0.22f), new Vector3(0.12f, 0.10f, 0.12f), S.Boulder.Darkened(0.05f), 12);
+                k.Stone(new Vector3(0, 0.12f, 0), new Vector3(0.36f, 0.34f, 0.30f), S.LooseStone, 3);
+                k.Stone(new Vector3(0.30f, 0.06f, 0.16f), new Vector3(0.18f, 0.17f, 0.16f), S.LooseStone.Lightened(0.05f), 8);
+                k.Stone(new Vector3(-0.24f, 0.04f, 0.22f), new Vector3(0.12f, 0.10f, 0.12f), S.LooseStone.Darkened(0.05f), 12);
                 break;
             case 1:
-                k.Stone(new Vector3(-0.08f, 0.18f, 0), new Vector3(0.26f, 0.48f, 0.25f), S.Boulder, 21, 0.18f);
-                k.Stone(new Vector3(0.18f, 0.12f, 0.12f), new Vector3(0.22f, 0.28f, 0.20f), S.Boulder.Darkened(0.04f), 27);
-                k.Stone(new Vector3(0.02f, 0.05f, 0.30f), new Vector3(0.14f, 0.11f, 0.12f), S.Boulder.Lightened(0.06f), 33);
+                k.Stone(new Vector3(-0.08f, 0.18f, 0), new Vector3(0.26f, 0.48f, 0.25f), S.LooseStone, 21, 0.18f);
+                k.Stone(new Vector3(0.18f, 0.12f, 0.12f), new Vector3(0.22f, 0.28f, 0.20f), S.LooseStone.Darkened(0.04f), 27);
+                k.Stone(new Vector3(0.02f, 0.05f, 0.30f), new Vector3(0.14f, 0.11f, 0.12f), S.LooseStone.Lightened(0.06f), 33);
                 break;
             default:
-                k.Stone(new Vector3(0, 0.06f, 0), new Vector3(0.30f, 0.20f, 0.24f), S.Boulder.Lightened(0.03f), 41);
-                k.Stone(new Vector3(0.26f, 0.03f, -0.10f), new Vector3(0.12f, 0.10f, 0.12f), S.Boulder, 47);
+                k.Stone(new Vector3(0, 0.06f, 0), new Vector3(0.30f, 0.20f, 0.24f), S.LooseStone.Lightened(0.03f), 41);
+                k.Stone(new Vector3(0.26f, 0.03f, -0.10f), new Vector3(0.12f, 0.10f, 0.12f), S.LooseStone, 47);
                 break;
         }
     });
 
     public static ArrayMesh Pebbles => Get("pebbles", k =>
     {
-        k.Stone(new Vector3(0, 0.02f, 0), new Vector3(0.075f, 0.055f, 0.065f), S.Boulder.Lightened(0.08f), 2);
-        k.Stone(new Vector3(0.10f, 0.01f, 0.06f), new Vector3(0.045f, 0.035f, 0.045f), S.Boulder, 4);
-        k.Stone(new Vector3(-0.07f, 0.01f, 0.08f), new Vector3(0.035f, 0.03f, 0.035f), S.Boulder.Lightened(0.04f), 6);
+        k.Stone(new Vector3(0, 0.02f, 0), new Vector3(0.075f, 0.055f, 0.065f), S.LooseStone.Lightened(0.08f), 2);
+        k.Stone(new Vector3(0.10f, 0.01f, 0.06f), new Vector3(0.045f, 0.035f, 0.045f), S.LooseStone, 4);
+        k.Stone(new Vector3(-0.07f, 0.01f, 0.08f), new Vector3(0.035f, 0.03f, 0.035f), S.LooseStone.Lightened(0.04f), 6);
     }, detail: true);
 
     /// <summary>Flat stone in the current, washed smooth. Its foam comes from inland_water.gdshader.</summary>
     public static ArrayMesh RiverStone => Get("riverstone", k =>
     {
-        k.Stone(new Vector3(0, 0, 0), new Vector3(0.125f, 0.075f, 0.105f), S.Boulder.Darkened(0.04f), 52, 0.12f, 1);
-        k.Stone(new Vector3(0.10f, -0.01f, 0.09f), new Vector3(0.060f, 0.045f, 0.055f), S.Boulder.Lightened(0.03f), 57, 0.14f);
+        k.Stone(new Vector3(0, 0, 0), new Vector3(0.125f, 0.075f, 0.105f), S.LooseStone.Darkened(0.04f), 52, 0.12f, 1);
+        k.Stone(new Vector3(0.10f, -0.01f, 0.09f), new Vector3(0.060f, 0.045f, 0.055f), S.LooseStone.Lightened(0.03f), 57, 0.14f);
     });
 
     /// <summary>Gravel at the water line: a fan of small round stones.</summary>
@@ -180,7 +180,7 @@ public static class NatureMeshes
             var a = i * 2.4f;
             var r = 0.062f * Mathf.Sqrt(i);
             var size = 0.050f - 0.0018f * i + 0.016f * TerrainHeights.Hash01(i, 3, 2);
-            var stone = S.Boulder.Lightened(0.12f * TerrainHeights.Hash01(i, 4, 2));
+            var stone = S.LooseStone.Lightened(0.12f * TerrainHeights.Hash01(i, 4, 2));
             k.Stone(new Vector3(Mathf.Cos(a) * r * 1.5f, 0.004f, Mathf.Sin(a) * r * 0.8f), new Vector3(size, size * 0.62f, size * 0.9f), stone, 60 + i, 0.14f);
         }
     }, detail: true);

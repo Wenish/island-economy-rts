@@ -11,6 +11,10 @@ uniform sampler2D flow_map : filter_nearest, repeat_disable, hint_default_black;
 uniform vec3 c_deep : source_color;
 uniform vec3 c_mid : source_color;
 uniform vec3 c_shallow : source_color;
+// The same in the north, east, south and west (RegionStyle.cs).
+uniform vec3 c_deep_regions[4] : source_color;
+uniform vec3 c_mid_regions[4] : source_color;
+uniform vec3 c_shallow_regions[4] : source_color;
 uniform vec3 c_stroke : source_color;
 uniform vec3 c_foam : source_color;
 uniform float sea_level = -0.45;
@@ -115,15 +119,19 @@ void fragment() {
 	float time = air_sea_time;
 	float broad = fbm(p * 0.06 + vec2(time * 0.008, 0.0));
 	float wavy = dist + (broad - 0.5) * 2.6 + (vnoise(p * 0.55) - 0.5) * 0.9;
-	vec3 c = mix(c_mid, c_deep, smoothstep(3.0, 8.5, wavy));
+	vec4 region = region_water(p, map_size);
+	vec3 deep = in_region(c_deep, c_deep_regions, region);
+	vec3 mid = in_region(c_mid, c_mid_regions, region);
+	vec3 shallow = in_region(c_shallow, c_shallow_regions, region);
+	vec3 c = mix(mid, deep, smoothstep(3.0, 8.5, wavy));
 	c *= 0.90 + 0.20 * fbm(p * 0.21 + vec2(-time * 0.015, time * 0.01));
-	c = mix(c_shallow, c, smoothstep(0.3, 3.1, wavy));
+	c = mix(shallow, c, smoothstep(0.3, 3.1, wavy));
 	float caps = 0.0;
 	float open_sea = smoothstep(0.8, 2.4, dist);
 	if (open_sea > 0.0) {
 		if (air_sea > 0.0) {
 			vec3 wave = swell(p, time, px) * air_sea * open_sea;
-			c = mix(c, c_shallow, wave.z * 0.42);
+			c = mix(c, shallow, wave.z * 0.42);
 			c *= 1.0 + wave.x;
 			// Only a really rough sea breaks.
 			caps = wave.y * smoothstep(0.25, 0.8, air_sea) * mix(1.0, 0.5, smoothstep(0.03, 0.10, px));

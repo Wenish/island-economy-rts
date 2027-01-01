@@ -66,6 +66,7 @@ const int S_WATERFALL = 22;
 const int S_FLEECE = 23;
 const int S_INSTANCE_PLAIN = 24;
 const int S_FLAGSTONES = 25;
+const int S_INSTANCE_ROCK = 26;
 
 varying flat int v_kind;
 varying flat float v_seed;
@@ -125,7 +126,7 @@ void vertex() {
 #endif
 	v_local = VERTEX;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (v_kind == S_INSTANCE_FOLIAGE || v_kind == S_INSTANCE_PLAIN) {
+	if (v_kind == S_INSTANCE_FOLIAGE || v_kind == S_INSTANCE_PLAIN || v_kind == S_INSTANCE_ROCK) {
 		v_color *= INSTANCE_CUSTOM.rgb;
 	}
 	if (v_kind == S_INSTANCE_FOLIAGE || v_kind == S_FOLIAGE) {
@@ -250,7 +251,7 @@ void fragment() {
 		c *= 1.0 - joint * 0.34 * show;
 		c *= 0.90 + 0.18 * low;
 		c = mix(c, c * vec3(0.78, 0.80, 0.70), smoothstep(0.22, 0.0, uv.y) * 0.5);
-	} else if (v_kind == S_ROCK) {
+	} else if (v_kind == S_ROCK || v_kind == S_INSTANCE_ROCK) {
 		float bands = vnoise3(v_world * vec3(1.6, 3.6, 1.6));
 		float dabs = vnoise3(v_world * 7.0);
 		c *= 0.86 + 0.26 * bands;

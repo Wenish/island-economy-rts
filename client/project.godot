@@ -242,3 +242,23 @@ air_map_size={
 "type": "vec2",
 "value": Vector2(1, 1)
 }
+region_on={
+"type": "float",
+"value": 0.0
+}
+region_sea_strength={
+"type": "float",
+"value": 0.0
+}
+region_rows={
+"type": "sampler2D",
+"value": ""
+}
+region_palette={
+"type": "sampler2D",
+"value": ""
+}
+region_sea={
+"type": "sampler2D",
+"value": ""
+}

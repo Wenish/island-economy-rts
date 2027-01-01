@@ -416,6 +416,33 @@ public sealed partial class SmokeTest : Node
         GD.Print("SMOKE: atmosphere ok");
     }
 
+    /// <summary>DD-167: regions stay a hint, poor soil stays apart from the meadow everywhere (DD-057), and a match without them looks like the default palette.</summary>
+    private void CheckRegions()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("regions: " + what);
+        }
+        static float Apart(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
+        Check(RegionStyle.MaxInfluence is > 0f and <= 0.30f && RegionStyle.SeaInfluence is > 0f and <= 0.30f, "the default palette keeps the upper hand");
+        Check(RegionStyle.Default.Ground.Length == Enum.GetValues<RegionColour>().Length && RegionStyle.Regions.All(r => r.Ground.Length == RegionStyle.Default.Ground.Length), "every palette is complete");
+        RegionWeights[] places = [new(0, 0, 0, 0), new(1, 0, 0, 0), new(0, 1, 0, 0), new(0, 0, 1, 0), new(0, 0, 0, 1), new(0.5f, 0.5f, 0, 0), new(0, 0.5f, 0.5f, 0), new(0, 0, 0.5f, 0.5f), new(0.5f, 0, 0, 0.5f)];
+        foreach (var w in places)
+        {
+            Color Ground(RegionColour c) => RegionStyle.Mix(p => p.Ground[(int)c], w, RegionStyle.MaxInfluence * RegionStyle.ShareOf(c));
+            foreach (var meadow in new[] { RegionColour.Grass, RegionColour.GrassSun })
+                Check(Apart(Ground(meadow), Ground(RegionColour.DryGrass)) > 0.16f, $"poor soil looks like meadow at {w}");
+            Check(Apart(Ground(RegionColour.Grass), ArtStyle.Grass) < 0.15f, $"too far from the default at {w}");
+        }
+        Check(Apart(RegionStyle.Mix(p => p.WaterDeep, places[0], 1f), ArtStyle.WaterDeep) < 0.001f, "the middle of the map is the default");
+        var (look, strength, version) = (RegionLook.For(_root.Driver.Sim.Map), RegionLook.Strength, RegionLook.Version);
+        look.Show(0f);
+        Check(RegionLook.Version == version + 1 && look.Crown(0, 0) == Colors.White && look.Stone(5, 5) == Colors.White, "off is the default palette");
+        look.Show(strength);
+        Check(ReferenceEquals(look, RegionLook.For(_root.Driver.Sim.Map)), "one look for each map");
+        GD.Print("SMOKE: regional colours ok");
+    }
+
     /// <summary>DD-094: safe start values, settings from before the graphics page, frame limits, and every preset in the running match.</summary>
     private void CheckGraphics()
     {
@@ -897,6 +924,7 @@ public sealed partial class SmokeTest : Node
                 CheckPonyCoats();
                 CheckGraphics();
             CheckAtmosphere();
+            CheckRegions();
             CheckShips();
                 CheckResidenceLooks();
                 foreach (var def in Sim.Content.Buildings)

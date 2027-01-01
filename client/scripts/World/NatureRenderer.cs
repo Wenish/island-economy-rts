@@ -32,7 +32,7 @@ public sealed partial class NatureRenderer : Node3D
     private readonly HashSet<int> _lifted = [];
     /// <summary>Place of the two trees of every tile in the MultiMesh of its chunk and kind, so one tile can change alone.</summary>
     private int[] _slots = [];
-    private int _treeVersion = -1;
+    private int _treeVersion = -1, _regions;
     private long _stageCheckTick = long.MinValue;
     private const int GrowthStages = 10;
     private const long StageCheckTicks = 2 * SimConstants.TicksPerSecond;
@@ -66,7 +66,8 @@ public sealed partial class NatureRenderer : Node3D
     private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
-        if (_driver.GridVersion != _treeVersion || Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
+        if (_regions != RegionLook.Version) UpdateTrees(all: true);
+        else if (_driver.GridVersion != _treeVersion || Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
             UpdateTrees(all: false);
     }
 
@@ -110,6 +111,7 @@ public sealed partial class NatureRenderer : Node3D
     {
         var started = ClientProfile.Now();
         _treeVersion = _driver.GridVersion;
+        _regions = RegionLook.Version;
         _stageCheckTick = _sim.State.Tick;
         ComputeSignatures();
         var rebuilt = 0;
@@ -196,9 +198,13 @@ public sealed partial class NatureRenderer : Node3D
             var autumn = TerrainHeights.Hash01(x, y, 131 + k) < 0.012f;
             tint = autumn ? tints[^1] : tints[(int)(shade * (tints.Length - 1))].Lightened(0.06f * TerrainHeights.Hash01(x, y, 141 + k));
         }
+        // The region colours the grown crown and its young leaves alike.
+        tint = tint.Lerp(ArtStyle.YoungLeaf, young * 0.6f);
+        var look = RegionLook.For(_sim.Map);
+        tint *= kind == NatureMeshes.Tree.Conifer ? look.Fir(x, y) : look.Crown(x, y);
         var s = (0.80f + 0.42f * TerrainHeights.Hash01(x, y, 37 + k)) * size;
         var basis = new Basis(Vector3.Up, Mathf.Tau * TerrainHeights.Hash01(x, y, 51 + k)).Scaled(new Vector3(s, s, s));
-        return (kind, new Transform3D(basis, new Vector3(px, _heights.HeightAt(px, pz) - 0.02f, pz)), tint.Lerp(ArtStyle.YoungLeaf, young * 0.6f));
+        return (kind, new Transform3D(basis, new Vector3(px, _heights.HeightAt(px, pz) - 0.02f, pz)), tint);
     }
 
     /// <summary>Creates the chunk's MultiMesh on first use (chunks without trees get no node).</summary>

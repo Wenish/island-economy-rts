@@ -21,12 +21,13 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--camera=x,y[,zoom[,quarter turns]][;x,y...]</c>: dev screenshots. Starts Quick Play, jumps the camera to each tile,
 /// saves <c>cam_x_y.png</c> into the <c>--screenshot</c> directory and quits (windowed runs).</item>
 /// <item><c>--no-gui</c>: hides the HUD (world screenshots with <c>--camera</c>, <c>--art-lab</c>).</item>
-/// <item><c>--art-lab[=island|coast|rivers|walls|mountain|peaks|range|herds|residents|wildlife|doorstep|workers|residences|sheet|sheet:&lt;id,id&gt;]</c>: art sandbox in the real renderer: a small test island with every
+/// <item><c>--art-lab[=island|coast|rivers|walls|mountain|peaks|range|regions|herds|residents|wildlife|doorstep|workers|residences|sheet|sheet:&lt;id,id&gt;]</c>: art sandbox in the real renderer: a small test island with every
 /// asset category, the waterfront on all four sides, or every building model in rows. With <c>--camera</c> it saves screenshots and quits.</item>
 /// <item><c>--atmosphere=&lt;time&gt;[,&lt;weather&gt;[,&lt;strength&gt;]]</c>: fixed time of day and weather (DD-117), e.g. <c>sunset,fog</c>,
 /// <c>23.5,storm</c>. Times: an hour or dawn, noon, afternoon, golden, sunset, night. Weather: clear, rain, fog, storm;
 /// <c>,strike</c> at the end holds a lightning. Tests and pictures
 /// stay on a clear afternoon without it; <c>auto</c> lets them follow the match.</item>
+/// <item><c>--regions=&lt;off|0.10...&gt;</c>: strength of the regional colours (DD-167) for comparisons, <c>off</c> = default palette everywhere.</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--guide</c>: starts the beginner guide without the question at the start of the match (DD-118).</item>
 /// <item><c>--guide-shots=&lt;dir&gt;</c>: dev screenshots of the beginner guide: question, every step of part 1 with its pointers
@@ -94,6 +95,8 @@ public static class LaunchOptions
     public static string? ArtLab => Value("--art-lab") ?? (Has("--art-lab") ? "island" : null);
     /// <summary>Fixed time of day and weather, see <see cref="World.Atmosphere.TryParse"/>.</summary>
     public static string? Atmosphere => Value("--atmosphere");
+    /// <summary>Influence of the regional palettes instead of <see cref="World.RegionStyle.MaxInfluence"/>, 0 = off.</summary>
+    public static float? Regions => Value("--regions") is not { } text ? null : float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0f;
     public static bool DevFlag => Has("--dev");
     public static bool ProfileLoad => Has("--profile-load") || Value("--profile-load") != null;
     public static double ProfileLoadSeconds =>

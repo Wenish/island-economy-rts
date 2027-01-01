@@ -24,6 +24,9 @@ public sealed partial class ScatterRenderer : Node3D
         public required int Index;
         public required Transform3D At;
         public required int Tile;
+        /// <summary>Colour without the region (DD-167).</summary>
+        public required Color Tint;
+        public required Kind Kind;
         public bool Hidden;
         /// <summary>On a mountain: its number, the shape the item was put on, the height above the rock. -1 elsewhere.</summary>
         public int Mountain = -1, Shape;
@@ -42,7 +45,7 @@ public sealed partial class ScatterRenderer : Node3D
     private readonly Dictionary<(Kind Kind, int Chunk, string Island), List<(Transform3D At, Color Tint, int Tile)>> _place = new();
     private readonly List<Item> _onRock = new();
     private long _version = -1;
-    private int _shape;
+    private int _shape, _regions;
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
@@ -65,10 +68,10 @@ public sealed partial class ScatterRenderer : Node3D
             var node = NatureRenderer.NewMultiMesh($"{kind}_{chunk}{island}", MeshOf(kind));
             // Details are sorted by the moment they shrink away (highest rank last), so the ones that are gone can be left out.
             if (kind >= Kind.Tuft) list.Sort((a, b) => Rank(b.Tile, b.At).CompareTo(Rank(a.Tile, a.At)));
-            NatureRenderer.Fill(node.Multimesh, list.ConvertAll(i => (i.At, kind >= Kind.Tuft ? i.Tint with { A = Rank(i.Tile, i.At) } : i.Tint)));
+            NatureRenderer.Fill(node.Multimesh, list.ConvertAll(i => (i.At, Tinted(kind, i.Tint, i.Tile, i.At))));
             for (var i = 0; i < list.Count; i++)
             {
-                var item = new Item { Mesh = node.Multimesh, Index = i, At = list[i].At, Tile = list[i].Tile };
+                var item = new Item { Mesh = node.Multimesh, Index = i, At = list[i].At, Tile = list[i].Tile, Tint = list[i].Tint, Kind = kind };
                 _items.Add(item);
                 if (map.GetTerrain(item.Tile) != TerrainType.Rock) continue;
                 item.Mountain = _heights.Mountains.ModelAt(item.Tile);
@@ -86,12 +89,26 @@ public sealed partial class ScatterRenderer : Node3D
             AddChild(node);
         }
         _place.Clear();
+        _regions = RegionLook.Version;
         _shape = _heights.Mountains.Version;
         Refresh();
     }
 
     /// <summary>When a detail shrinks away: 0 first, 1 last, at random.</summary>
     private static float Rank(int tile, Transform3D at) => TerrainHeights.Hash01(tile, (int)(at.Origin.X * 97f), 57);
+
+    /// <summary>Colour with the region of the island (DD-167), alpha = <see cref="Rank"/>. Ore keeps its colour everywhere.</summary>
+    private Color Tinted(Kind kind, Color tint, int tile, Transform3D at)
+    {
+        var (look, x, y) = (RegionLook.For(Sim.Map), tile % Sim.Map.Width, tile / Sim.Map.Width);
+        tint *= kind switch
+        {
+            Kind.IronOre or Kind.GoldOre => Colors.White,
+            Kind.Bush or Kind.Tuft or Kind.FlowersRed or Kind.FlowersBlue or Kind.Reeds => look.Herb(x, y),
+            _ => look.Stone(x, y),
+        };
+        return kind >= Kind.Tuft ? tint with { A = Rank(tile, at) } : tint;
+    }
 
     private static ArrayMesh MeshOf(Kind kind) => kind switch
     {
@@ -254,6 +271,11 @@ public sealed partial class ScatterRenderer : Node3D
         var t = FrameProfile.Now();
         if (_shape != _heights.Mountains.Version) Settle();
         if (_version != _driver.LayoutVersion) Refresh();
+        if (_regions != RegionLook.Version)
+        {
+            _regions = RegionLook.Version;
+            foreach (var item in _items) item.Mesh.SetInstanceCustomData(item.Index, Tinted(item.Kind, item.Tint, item.Tile, item.At));
+        }
         foreach (var (island, veins) in _veins) veins.Visible = _driver.IsExplored(island);
         ViewDetail.Update(this);
         foreach (var (node, x, y, count) in _details)

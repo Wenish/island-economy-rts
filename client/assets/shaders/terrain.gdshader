@@ -53,6 +53,7 @@ void fragment() {
 		ALBEDO = c_seafloor;
 		ROUGHNESS = 1.0;
 	} else {
+	int row = region_row(p);
 	// Ragged edges: large bends plus small brush breaks.
 	vec2 ragged = vec2(vnoise(p * 1.7), vnoise(p * 1.7 + 31.0)) - 0.5;
 	float fray = vnoise(p * 7.5) - 0.5;
@@ -105,36 +106,44 @@ void fragment() {
 	if (max(max(field, trodden), max(paved, plaza)) < 1.0) {
 		c = meadow(p, px);
 		float dry = smoothstep(0.35, 0.65, g.a + fray * 0.25);
-		if (dry > 0.0) c = mix(c, mix(c_dry * (0.86 + 0.28 * fbm(p * 0.6 + 4.0)), c, 0.22), dry * 0.88);
+		if (dry > 0.0) c = mix(c, mix(regional(R_DRY, c_dry, row) * (0.86 + 0.28 * fbm(p * 0.6 + 4.0)), c, 0.22), dry * 0.88);
 		float forest = smoothstep(0.30, 0.70, g.r + fray * 0.3);
-		if (forest > 0.0) c = mix(c, c_forest * (0.82 + 0.36 * fbm(p * 1.1)), forest * 0.80);
+		if (forest > 0.0) c = mix(c, regional(R_FOREST, c_forest, row) * (0.82 + 0.36 * fbm(p * 1.1)), forest * 0.80);
 		if (shore > 0.0) {
+			vec3 cliff_light = regional(R_CLIFF_LIGHT, c_cliff_light, row);
+			vec3 cliff_dark = regional(R_CLIFF_DARK, c_cliff_dark, row);
+			vec3 cliff = regional(R_CLIFF, c_cliff, row);
+			vec3 shore_wet = regional(R_SHORE_WET, c_shore_wet, row);
+			vec3 shore_stone = regional(R_SHORE, c_shore, row);
 			float strata = vnoise3(v_world * vec3(1.4, 9.0, 1.4) + 3.0);
 			float cracks = vnoise3(v_world * vec3(6.0, 1.3, 6.0));
 			float fine = resolved(px, 0.16);
-			vec3 face = mix(c_cliff_dark, c_cliff, smoothstep(0.22, 0.52, mix(0.5, cracks * 0.65 + strata * 0.35, 0.35 + 0.65 * fine)));
-			face = mix(face, c_cliff_light, smoothstep(0.54, 0.78, strata * 0.55 + cracks * 0.45) * 0.80);
-			face = mix(face, c_cliff_light, (1.0 - steep) * 0.35);
+			vec3 face = mix(cliff_dark, cliff, smoothstep(0.22, 0.52, mix(0.5, cracks * 0.65 + strata * 0.35, 0.35 + 0.65 * fine)));
+			face = mix(face, cliff_light, smoothstep(0.54, 0.78, strata * 0.55 + cracks * 0.45) * 0.80);
+			face = mix(face, cliff_light, (1.0 - steep) * 0.35);
 			// Shade right below the overhanging turf.
-			face = mix(face, c_cliff_dark, smoothstep(0.66, 0.86, level) * steep * 0.55);
+			face = mix(face, cliff_dark, smoothstep(0.66, 0.86, level) * steep * 0.55);
 			// Rubble at the foot: single stones of different size in dark earth.
 			float foot = smoothstep(0.40, 0.22, level + fray * 0.14);
 			if (foot > 0.0) {
-				face = mix(face, mix(c_cliff_dark, c_cliff, 0.25 + 0.35 * cracks), foot * 0.8);
+				face = mix(face, mix(cliff_dark, cliff, 0.25 + 0.35 * cracks), foot * 0.8);
 				vec2 cell = cells(p * 3.4 + vec2(vnoise(p * 3.0), vnoise(p * 3.0 + 9.0)) * 0.7);
 				float stone = smoothstep(0.44, 0.34, cell.x + (0.75 - cell.y) * 0.25) * step(0.74, cell.y);
-				face = mix(face, c_shore * (0.82 + 0.30 * cell.y + 0.25 * (v_normal.y - 0.7)), stone * foot * mix(0.4, 0.9, fine));
+				face = mix(face, shore_stone * (0.82 + 0.30 * cell.y + 0.25 * (v_normal.y - 0.7)), stone * foot * mix(0.4, 0.9, fine));
 			}
 			// Reefs and mountains at the sea stand on stone, not on earth.
 			float stony = g.b > 0.05 ? smoothstep(0.12, 0.34, g.b + fray * 0.20) : 0.0;
-			if (stony > 0.0) face = mix(face, c_shore * (0.72 + 1.5 * dot(face, vec3(0.30, 0.59, 0.11))), stony);
-			face = mix(face, c_shore_wet, smoothstep(0.090, 0.030, over_sea + fray * 0.05) * 0.85);
+			if (stony > 0.0) face = mix(face, shore_stone * (0.72 + 1.5 * dot(face, vec3(0.30, 0.59, 0.11))), stony);
+			face = mix(face, shore_wet, smoothstep(0.090, 0.030, over_sea + fray * 0.05) * 0.85);
 			c = mix(c, face, shore);
 		}
 		if (coast.b > 0.25) {
+			vec3 dirt_dark = regional(R_DIRT_DARK, c_dirt_dark, row);
+			vec3 cliff_dark = regional(R_CLIFF_DARK, c_cliff_dark, row);
+			vec3 shore_wet = regional(R_SHORE_WET, c_shore_wet, row);
 			float bank = smoothstep(0.30, 0.52, coast.b + wobble(p) * 0.05);
-			c = mix(c, mix(c_dirt_dark, c_cliff_dark, 0.35), bank * 0.85);
-			c = mix(c, c_shore_wet, smoothstep(0.045, 0.005, v_world.y + fray * 0.03) * bank * 0.6);
+			c = mix(c, mix(dirt_dark, cliff_dark, 0.35), bank * 0.85);
+			c = mix(c, shore_wet, smoothstep(0.045, 0.005, v_world.y + fray * 0.03) * bank * 0.6);
 		}
 	}
 
@@ -144,7 +153,7 @@ void fragment() {
 	c = mix(c, earth, yard * 0.62);
 	if (field > 0.0) {
 		float furrow = sin(p.x * 6.2832 * 3.0 + sin(p.y * 1.7) * 0.5);
-		c = mix(c, c_soil * (0.86 + 0.30 * fbm(p * 2.0)) * (1.0 + furrow * 0.17 * resolved(px, 0.33)), field);
+		c = mix(c, regional(R_SOIL, c_soil, row) * (0.86 + 0.30 * fbm(p * 2.0)) * (1.0 + furrow * 0.17 * resolved(px, 0.33)), field);
 	}
 	c = mix(c, c * 0.80, smoothstep(0.42, 0.56, road) * 0.6);
 	c = mix(c, earth, trodden);

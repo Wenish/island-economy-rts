@@ -51,6 +51,8 @@ public enum Surface : byte
     InstancePlain = 24,
     /// <summary>Large flags of mixed size on flat ground, the same as on Plaza II (<c>paving.gdshaderinc</c>).</summary>
     Flagstones = 25,
+    /// <summary><see cref="Rock"/> multiplied by INSTANCE_CUSTOM.rgb: loose stones take the colour of their region (DD-167).</summary>
+    InstanceRock = 26,
 }
 
 /// <summary>A colour plus the surface it is painted on. Converts from <see cref="Color"/> as plain paint.</summary>
@@ -156,6 +158,8 @@ public static class ArtStyle
     public static readonly Paint Lawn = new(Colors.White, Surface.Lawn);
     public static readonly Paint Cobble = new(new Color(0.720f, 0.670f, 0.590f), Surface.Cobble);
     public static readonly Paint Boulder = new(new Color(0.640f, 0.605f, 0.565f), Surface.Rock);
+    /// <summary>Loose stones of the landscape, tinted per instance.</summary>
+    public static readonly Paint LooseStone = Boulder.On(Surface.InstanceRock);
     public static readonly Paint OreIron = new(new Color(0.690f, 0.405f, 0.270f), Surface.Rock);
     public static readonly Paint Coal = new(new Color(0.170f, 0.160f, 0.165f), Surface.Rock);
     public static readonly Paint Char = new(new Color(0.165f, 0.140f, 0.130f), Surface.Wood);

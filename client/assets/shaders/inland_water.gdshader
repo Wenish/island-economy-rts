@@ -14,6 +14,9 @@ uniform float surface_level = 0.0;
 uniform vec3 c_river : source_color;
 uniform vec3 c_lake : source_color;
 uniform vec3 c_shallow : source_color;
+uniform vec3 c_river_regions[4] : source_color;
+uniform vec3 c_lake_regions[4] : source_color;
+uniform vec3 c_shallow_regions[4] : source_color;
 uniform vec3 c_stroke : source_color;
 uniform vec3 c_foam : source_color;
 
@@ -287,8 +290,9 @@ void fragment() {
 	float deep = shape;
 	deep += (vnoise(p * 1.3 + 4.0) - 0.5) * 0.09;
 
-	vec3 c = mix(c_river, c_lake, smoothstep(0.57, 0.92, deep));
-	c = mix(c, c_shallow, (1.0 - smoothstep(0.46, 0.72, deep)) * (1.0 - runs) * 0.34);
+	vec4 region = region_water(p, map_size); // like the sea, so a mouth has no seam
+	vec3 c = mix(in_region(c_river, c_river_regions, region), in_region(c_lake, c_lake_regions, region), smoothstep(0.57, 0.92, deep));
+	c = mix(c, in_region(c_shallow, c_shallow_regions, region), (1.0 - smoothstep(0.46, 0.72, deep)) * (1.0 - runs) * 0.34);
 	float still = 0.92 + 0.16 * vnoise(p * 1.6 + vec2(TIME * 0.08, TIME * 0.06));
 	c *= mix(still, 0.84 + 0.32 * moves.x, runs);
 	// Everything that moves on a lake grows weaker towards the bank and dissolves in front of it, in patches. Rivers keep their strokes.
