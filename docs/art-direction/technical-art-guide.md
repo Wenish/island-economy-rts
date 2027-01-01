@@ -20,6 +20,7 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Selection rings and order markers at sea | `sea_mark.gdshader`, `client/scripts/World/SelectionRenderer.cs` |
 | Smoke | `smoke.gdshader` |
 | Noise, meadow, coast functions for all shaders | `painterly.gdshaderinc` |
+| Regional colours: where, which, how they get to the shaders | `client/scripts/World/Art/RegionField.cs`, `RegionStyle.cs`, `RegionLook.cs` |
 | Smooth coast and rivers | `client/scripts/World/Art/TerrainField.cs` |
 | Mountains: hand-written peaks, one mountain, all mountains of a map, paint | `client/scripts/World/Art/MountainShapes.cs`, `MountainModel.cs`, `MountainField.cs`, `mountain.gdshader` |
 | Ground textures from the map and the game state | `client/scripts/World/Art/TerrainMaps.cs` |
@@ -144,6 +145,28 @@ inflow and outflow, tiles since the source, place of a stone, kind and tiles to 
 The sea is one plane at `SeaLevel` (`water.gdshader`). Colour by distance to the shore, strokes from drifting noise, foam at the coast line, and a foam collar
 where the depth buffer shows something just below the surface. Ships, piles and rocks get the collar for free.
 
+## Regional colours
+
+DD-167, rules in [art-direction](art-direction.md#default-look-and-regions).
+
+- **Tune in `RegionStyle.cs` only.** Five palettes, written at full strength, `MaxInfluence` (land), `SeaInfluence`, a share for each kind of material,
+  `ToneVariation`. To make one region stronger, move its palette further away from the default instead of raising the influence of all. Colours are
+  mixed as linear light.
+- **`RegionField.cs`** knows the map size and the tiles of the islands, nothing else, and has tests. Land: no region up to 0.10 of the way from the middle
+  to the edge, full at 0.85. Sea: one `smootherstep` from the middle to the edge, flat at both ends.
+- **`RegionLook.cs`** turns both into shader globals when `TerrainMaps` starts, and clears them when the match ends, so menus and previews show the default palette:
+  - `region_rows`: number of the island, one texel for 2 x 2 tiles. Islands spread over the water to their neighbours.
+  - `region_palette`: one row per island, one column per `RegionColour` (the same order as `R_*` in `painterly.gdshaderinc`).
+  - `region_sea`: weights of the four regions, 128 x 128 half floats over the whole map, read with `texture_cubic`. Plain filtering shows creases on a slope this long.
+- **In a shader** take a ground colour with `regional(R_GRASS, c_grass, row)`, `row = region_row(p)`, and water with `in_region(own, regions, region_water(p, map_size))`.
+  A colour that stays the same everywhere is used directly. Do not name the local after something that exists: a local `shore` once hid the weight of
+  the coast and turned all cliffs green.
+- **Plants and loose stones** get a factor on their instance tint (`RegionLook.Crown`, `Fir`, `Herb`, `Stone`). `Surface.InstanceRock` is rock with such a tint.
+- **No cost worth mentioning:** no extra material, draw call or pass, about 0.05 ms GPU at 1080p (RTX 4070 Ti), the same load time.
+- **Compare** with `--regions=off` or a number, or with the slider in the F8 panel while the match runs. `off` must look exactly like the default palette:
+  compare pictures with `--freeze` pixel by pixel after every shader change. Then `--art-lab=regions` with
+  `"60,60,115;20,20,26;60,20,26;100,20,26;20,60,26;60,60,26;100,60,26;20,100,26;60,100,26;100,100,26"`. `--regions=1` shows hidden seams in the sea.
+
 ## Light and shadows
 
 One directional light with an orthogonal shadow map. `CameraRig` keeps the camera close to the ground and calls
@@ -245,6 +268,8 @@ Check a change with a series of pictures in steps of 2 % zoom. The difference fr
 | `--art-lab=peaks` | The six members of the mountain family side by side |
 | `--art-lab=range` | One island with lone, grouped and large mountains, in the forest, beside a town and a lake |
 | `--art-lab=rivers` | One island with lakes, springs, forks, bends, mills, bridges and mouths on all sides |
+| `--art-lab=regions` | The same island nine times: middle, four sides, four corners of the map (DD-167) |
+| `--regions=off\|0.10` | Strength of the regional colours for comparisons |
 | `--art-lab=mountain` | Three mountains with mines and quarries on several sides |
 | `--place=<building id>` | With `--camera`: placement preview at the camera position, for example a mine in the rock |
 | `--art-lab=figures` | Units in four directions, wagons with goods, market carts |

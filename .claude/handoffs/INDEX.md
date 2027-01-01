@@ -4,7 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
-- [active] 2027-01-01 regional-palettes: Richer default look and subtle colour regions for islands and sea (DD-167)
+- [done] 2027-01-01 regional-palettes: Richer default look and subtle colour regions for islands and sea (DD-167)
 - [done] 2026-12-31 forest-wildlife: Deer and wild boar at the edges of the forests, hunters shoot visible animals (DD-163)
 - [done] 2026-12-31 animal-coats: Black sheep and black and white cows, the same for every client
 - [done] 2026-12-31 gates-over-roads: Gates stand on roads, townspeople pass them, city gate 3×2 (DD-161)

@@ -32,6 +32,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
   - **Meer:** Die Farbe wandert sehr sanft über die ganze Karte. Man merkt nach langer Fahrt, dass man in anderen Gewässern ist, aber es gibt keine Stelle, an der man den Übergang sieht.
   - **Ein Licht:** Sonne, Umgebungslicht, Belichtung und Nachbearbeitung sind überall gleich. Die Regionen stecken nur in den Materialien.
   - **Bleibt gleich:** Gebäude, Schiffe, Einheiten, Feldfrüchte, Erz und Spielerfarben. Brauner Boden (DD-057) bleibt überall klar erkennbar.
+  - **Endgültige Stärke** nach dem Vergleich von 10, 15, 20, 25 und 30 %: 22 % an Land, 25 % im Meer (`RegionStyle.cs`).
   - Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
 - Begründung: Nutzer 2027-01-01: Die Welt soll wärmer, reicher und gemütlicher wirken, mit vier Referenzbildern als Richtung.
 - Betrifft: GDD §25.1, `docs/art-direction/`, Feature-Matrix „Neu im Rework“

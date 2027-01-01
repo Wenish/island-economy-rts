@@ -1,7 +1,8 @@
 # Reference pictures
 
 The approved look, rendered by the game itself. Compare new assets and shader changes with these pictures. Render them again
-after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <arguments>`).
+after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <arguments>`). Pictures 28 to 32 and 36 show subjects from before
+DD-167: judge ships and effects by them, not the colour of sea and meadow.
 
 | Picture | Camera | Arguments |
 |---|---|---|
@@ -41,3 +42,7 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 34-harbour-front | `20,32,13` | `--art-lab=harbour` |
 | 35-rivers | `26,24,13` | `--art-lab=rivers` |
 | 36-rivers-before-after | `29,49,10`, `26,54,8` and `45,45,34` | `--scenario economy`, before (left) and after DD-166 (right) |
+| 37-regions | `60,60,115` | `--art-lab=regions --freeze` |
+| 38-region-islands | `20,20,26` to `100,100,26` | `--art-lab=regions --freeze`, nine pictures arranged like the map, north on top |
+| 39-default-look-before-after | `26,20,30` and `60,60,60` | `--art-lab=island` and `--map proc_isles_g7_rand_ns_4_1234_a_tl`, before (left) and after DD-167 (right), both with `--regions=off` |
+| 40-sea-across-the-map | `150,150,140` to `850,850,140` | `--map proc_isles_g7_rand_ns_10_1_80_lh --freeze`, nine places arranged like the map |

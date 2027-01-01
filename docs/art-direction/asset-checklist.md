@@ -14,6 +14,7 @@ Go through it with a fresh picture at zoom 10 and 26 on screen.
 - [ ] No plate under the building, nothing floats, nothing sinks in
 - [ ] No black areas, no pure white, no glossy spots
 - [ ] No flicker when zooming from 7 to 85
+- [ ] Landscape only: looks right in every region (`--art-lab=regions`), and `--regions=off` shows the default palette
 
 ## Mountains
 

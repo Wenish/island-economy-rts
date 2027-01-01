@@ -72,12 +72,39 @@ Values are in `client/scripts/World/Art/ArtStyle.cs`. Hue families and their use
 | Green | `Leaf`, `LeafSun`, `LeafDark`, `Conifer`, `TreeTints` | Yellow-green in the sun, blue-green in the shade |
 | Mountain | `MountainLight`, `MountainRock`, `MountainDark`, `Snow` | Only mountains and reefs. Warm grey, a little lighter than `Boulder` |
 | Coast | `CliffLight`, `Cliff`, `CliffDark`, `ShoreStone`, `ShoreWet` | Steep shore only. Warm ochre, so it differs from the grey mountains |
-| Sea | `WaterDeep`, `WaterMid`, `WaterShallow`, `Foam` | Only water |
+| Sea | `WaterDeep`, `WaterMid`, `WaterShallow`, `Foam` | Only water. Teal, not navy |
 | Owner | white in the accent mesh | Flags, awnings, banners, sail bands |
 
 Rules of thumb: about 60 % landscape tones, 30 % cream and timber, 10 % roof and accent colours. Strong small accents
 (flowers, shutters, goods) cover less than 3 % of a building. Every building shows its owner's colour at least once: a flag,
 an awning or a banner. Homes may go without, except the richest two tiers.
+
+## Default look and regions
+
+The default look (DD-167) is rich and cosy: lively green with sunlit yellow patches, deep forests, a teal sea with a wide turquoise shelf, warm earth and
+coast. `references/39-default-look-before-after.jpg` shows the step from the look before it.
+
+Islands and sea lean towards the part of the map they lie in. The player should feel the difference before seeing it, and every island must still belong to
+the same world (`references/37-regions.jpg`, `38-region-islands.jpg`).
+
+| Region | Meadow and trees | Earth, coast, rock | Water |
+|---|---|---|---|
+| Middle | Default palette | Default palette | Teal |
+| North (top of the map, −Y) | Deeper, cooler green | Greyer. Violet and blue only in the dark tones | Darker blue |
+| East | Fresh, lively green | Almost the default | Clear, strong blue |
+| South | Golden and olive | Warm, poor soil turns brown | Bright blue |
+| West | Cool, lush green | Sandy, light | Strongest turquoise |
+
+- **Amount:** 22 % region on land, 25 % in the sea, the rest is the default palette. More than 30 % is not allowed. Between two directions both are mixed
+  and share this amount.
+- **Each material on its own:** meadow follows fully, leaves and coast 90 %, earth 80 %, rock 70 %. Never one filter over everything.
+- **One palette per island,** from the middle of its tiles, with a tiny deviation of its own. No change inside an island.
+- **The sea has no border.** It changes over the whole map, so slowly that there is no place where you could say it happens
+  (`references/40-sea-across-the-map.jpg`).
+- **Only the position counts,** never climate mode, fertilities or ore.
+- **One light.** A region never touches sun, ambient light, shadows, exposure, environment, camera or a screen effect.
+- **Never regional:** buildings and their gardens, ships, figures, animals, crops, ore, paving, owner colours, minimap.
+- **Poor soil (DD-057) stays clearly apart from the meadow** in every region. The smoke test measures it.
 
 ## Shape language
 

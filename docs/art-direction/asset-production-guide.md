@@ -190,6 +190,7 @@ A `Paint` is a colour plus a `Surface`. The surface decides which brush pattern 
 | `Wood` | Boards along the longer side | Faces narrower than 0.17 read as one beam |
 | `Masonry`, `Brick`, `Cobble` | Blocks | `Cobble` only on flat ground |
 | `Foliage`, `Rock` | Leaf dabs, facets with light tops | For `Lump` and `Stone` |
+| `InstanceFoliage`, `InstanceRock` | Like `Foliage` and `Rock`, tinted per instance | Plants and loose stones of the landscape, they take the colours of their region |
 | `Cloth`, `StripedCloth` | Folds, cream stripes | Accent mesh |
 | `Fleece` | Curly locks, soft light | Only living sheep, `S.Wool` is for bales |
 | `Metal`, `Glow`, `Basin`, `Window`, `Lawn`, `Soil`, `Waterfall` | As named | |
@@ -229,6 +230,9 @@ and the rules that put them together.
 that nothing reaches over the rock tiles, that there are no holes and that every summit can be clicked.
 
 ## Plants
+
+Everything that grows or lies in the landscape leans towards the region of its island (DD-167): give the renderer `RegionLook.Crown`, `Fir`, `Herb` or `Stone`
+as a factor on the tint. Buildings, their gardens, props, crops and ore never do, so their stones stay `S.Boulder`, not `S.LooseStone`.
 
 Leaves of MultiMesh plants use `Surface.InstanceFoliage` in white. The renderer passes the tint, so one mesh gives many
 trees. Give all lumps of a crown the same `core` point, otherwise every lump shades like a separate ball. Trees need a
