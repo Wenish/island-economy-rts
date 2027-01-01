@@ -173,13 +173,13 @@ float lake_shape(vec2 p) {
 		+ texture_cubic(coast_map, uv + vec2(wide.x, -wide.y), map_size).b + texture_cubic(coast_map, uv + vec2(-wide.x, wide.y), map_size).b);
 }
 
-// Gentle waves that follow the shape of the lake and lap at its banks: dense and clear along the shore, fading towards the middle.
+// Gentle waves that follow the shape of the lake and run towards its banks. They fade towards the middle, and the caller lets them
+// dissolve at the bank.
 // x = lines on the crests, y = soft light and shade of the swell between them.
-vec2 shore_waves(vec2 p, float shape, float px) {
+vec2 shore_waves(vec2 p, float bank, float shape, float px) {
 	// Close to the bank its own line counts, farther out the rounder shape of the whole lake.
-	float bank = texture_cubic(coast_map, p / map_size, map_size).b;
 	shape = mix(bank, shape, 0.35);
-	float near = 1.0 - smoothstep(0.72, 0.93, shape);
+	float near = 1.0 - smoothstep(0.80, 0.97, shape);
 	if (near <= 0.0) return vec2(0.0);
 	// Per tile, to keep the lines equally thick. Derivatives on the screen are too coarse, the lines would fray.
 	float slope = max(length(vec2(texture_cubic(coast_map, (p + vec2(0.2, 0.0)) / map_size, map_size).b,
@@ -291,11 +291,16 @@ void fragment() {
 	c = mix(c, c_shallow, (1.0 - smoothstep(0.46, 0.72, deep)) * (1.0 - runs) * 0.34);
 	float still = 0.92 + 0.16 * vnoise(p * 1.6 + vec2(TIME * 0.08, TIME * 0.06));
 	c *= mix(still, 0.84 + 0.32 * moves.x, runs);
+	// Everything that moves on a lake grows weaker towards the bank and dissolves in front of it, in patches. Rivers keep their strokes.
+	float fade = 1.0;
 	if (runs < 1.0) {
-		float ring = lake_rings(p, shape, px) * (1.0 - runs);
+		float bank = texture_cubic(coast_map, p / map_size, map_size).b;
+		float free = smoothstep(0.66, 0.93, bank + (vnoise(p * 3.1 + TIME * 0.08) - 0.5) * 0.10);
+		fade = mix(free, 1.0, smoothstep(0.84, 0.99, runs));
+		float ring = lake_rings(p, shape, px) * (1.0 - runs) * free;
 		c = mix(c, c_stroke, max(ring, 0.0) * 0.36);
 		c *= 1.0 + min(ring, 0.0) * 0.35;
-		vec2 waves = shore_waves(p, shape, px) * (1.0 - smoothstep(0.0, 0.14, runs)); // they would cross the current
+		vec2 waves = shore_waves(p, bank, shape, px) * (1.0 - smoothstep(0.0, 0.14, runs)) * free; // they would cross the current
 		c *= 1.0 + waves.y * 0.045;
 		c = mix(c, c_stroke, waves.x * 0.58);
 	}
@@ -315,7 +320,7 @@ void fragment() {
 	c = mix(c, c_stroke, rim * 0.60);
 
 	float white = moves.z * mix(runs, 1.0, step(0.01, drop));
-	c = mix(c, c_stroke, moves.y * sqrt(runs) * 0.62);
+	c = mix(c, c_stroke, moves.y * sqrt(runs) * fade * 0.62);
 	if (air_rain > 0.0) c = mix(c, c_stroke, rain_rings(p, px) * 0.55);
 	c = mix(c, c_foam, white * 0.88);
 
