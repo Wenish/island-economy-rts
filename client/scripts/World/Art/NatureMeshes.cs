@@ -165,6 +165,56 @@ public static class NatureMeshes
         k.Stone(new Vector3(-0.07f, 0.01f, 0.08f), new Vector3(0.035f, 0.03f, 0.035f), S.Boulder.Lightened(0.04f), 6);
     }, detail: true);
 
+    /// <summary>Flat stone in the current, washed smooth. Its foam comes from inland_water.gdshader.</summary>
+    public static ArrayMesh RiverStone => Get("riverstone", k =>
+    {
+        k.Stone(new Vector3(0, 0, 0), new Vector3(0.125f, 0.075f, 0.105f), S.Boulder.Darkened(0.04f), 52, 0.12f, 1);
+        k.Stone(new Vector3(0.10f, -0.01f, 0.09f), new Vector3(0.060f, 0.045f, 0.055f), S.Boulder.Lightened(0.03f), 57, 0.14f);
+    });
+
+    /// <summary>Gravel at the water line: a fan of small round stones.</summary>
+    public static ArrayMesh Gravel => Get("gravel", k =>
+    {
+        for (var i = 0; i < 13; i++)
+        {
+            var a = i * 2.4f;
+            var r = 0.062f * Mathf.Sqrt(i);
+            var size = 0.050f - 0.0018f * i + 0.016f * TerrainHeights.Hash01(i, 3, 2);
+            var stone = S.Boulder.Lightened(0.12f * TerrainHeights.Hash01(i, 4, 2));
+            k.Stone(new Vector3(Mathf.Cos(a) * r * 1.5f, 0.004f, Mathf.Sin(a) * r * 0.8f), new Vector3(size, size * 0.62f, size * 0.9f), stone, 60 + i, 0.14f);
+        }
+    }, detail: true);
+
+    /// <summary>Clump of reeds: tall leaning blades, in front of them stalks with brown heads.</summary>
+    public static ArrayMesh Reeds => Get("reeds", k =>
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            var a = i * 2.4f;
+            var r = 0.034f * Mathf.Sqrt(i);
+            var at = new Vector3(Mathf.Cos(a) * r * 1.3f, 0, Mathf.Sin(a) * r * 0.8f);
+            var lean = new Vector3(Mathf.Cos(a + 0.5f), 0, Mathf.Sin(a + 0.5f)) * (0.045f + 0.055f * TerrainHeights.Hash01(i, 1, 3));
+            var tall = 0.40f + 0.22f * TerrainHeights.Hash01(i, 2, 3);
+            var side = new Vector3(Mathf.Cos(a * 1.7f), 0, Mathf.Sin(a * 1.7f)) * 0.022f;
+            var knee = at + lean * 0.35f + Vector3.Up * tall * 0.62f;
+            var tip = at + lean * 1.25f + Vector3.Up * tall;
+            var n = (lean * 3f + Vector3.Up).Normalized();
+            var green = Leaves.Darkened(0.10f * (i % 3));
+            k.TriSmooth(at - side, at + side, knee + side, n, n, n, green);
+            k.TriSmooth(at - side, knee + side, knee - side, n, n, n, green);
+            k.TriSmooth(knee - side, knee + side, tip, n, n, n, green);
+            k.TriSmooth(at + side, at - side, knee - side, n, n, n, green);
+            k.TriSmooth(at + side, knee - side, knee + side, n, n, n, green);
+            k.TriSmooth(knee + side, knee - side, tip, n, n, n, green);
+        }
+        foreach (var (x, z, h) in new[] { (0.045f, 0.030f, 0.52f), (-0.040f, -0.030f, 0.60f) })
+        {
+            k.Cylinder(new Vector3(x, 0, z), 0.007f, h, Leaves.Darkened(0.05f), 4);
+            k.Cylinder(new Vector3(x, h - 0.02f, z), 0.021f, 0.105f, S.Cattail, 6, 0.018f);
+            k.Cylinder(new Vector3(x, h + 0.08f, z), 0.005f, 0.045f, S.Cattail.Lightened(0.2f), 4, 0.002f);
+        }
+    }, detail: true);
+
     /// <summary>Ore outcrop: a few small pieces that stick out of the rock.</summary>
     public static ArrayMesh OreVein(bool gold) => Get("ore" + gold, k =>
     {

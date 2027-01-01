@@ -9,14 +9,14 @@ using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Things that lie around and mean nothing for the rules: boulders on coasts, small ore outcrops on
-/// mountains (visible on explored islands), tufts, flowers, pebbles and bushes. All positions follow from the map, placed once
+/// mountains (visible on explored islands), tufts, flowers, pebbles and bushes, reeds, gravel and flat stones in rivers and lakes (DD-166). All positions follow from the map, placed once
 /// at start in MultiMeshes per <see cref="Chunk"/>² tiles. An item disappears while its tile is used by a building,
 /// road or plant. Meadow details shrink away while zooming out (<see cref="ViewDetail.Meadow"/>).</summary>
 public sealed partial class ScatterRenderer : Node3D
 {
     private const int Chunk = 32;
 
-    private enum Kind { Boulders0, Boulders1, Boulders2, IronOre, GoldOre, Bush, Tuft, FlowersRed, FlowersBlue, Pebbles }
+    private enum Kind { Boulders0, Boulders1, Boulders2, IronOre, GoldOre, RiverStone, Bush, Tuft, FlowersRed, FlowersBlue, Pebbles, Gravel, Reeds }
 
     private sealed class Item
     {
@@ -57,6 +57,7 @@ public sealed partial class ScatterRenderer : Node3D
                 case TerrainType.Rock: Mountain(map, x, y); break;
                 case TerrainType.Beach or TerrainType.ShallowWater: Coast(map, x, y); break;
                 case TerrainType.Grass: Meadow(map, x, y); break;
+                case TerrainType.River or TerrainType.Lake: Bank(map, x, y); break;
             }
         }
         foreach (var ((kind, chunk, island), list) in _place)
@@ -101,6 +102,9 @@ public sealed partial class ScatterRenderer : Node3D
         Kind.FlowersRed => NatureMeshes.Flowers(false),
         Kind.FlowersBlue => NatureMeshes.Flowers(true),
         Kind.Pebbles => NatureMeshes.Pebbles,
+        Kind.RiverStone => NatureMeshes.RiverStone,
+        Kind.Gravel => NatureMeshes.Gravel,
+        Kind.Reeds => NatureMeshes.Reeds,
         _ => NatureMeshes.Boulders((int)kind),
     };
 
@@ -168,6 +172,57 @@ public sealed partial class ScatterRenderer : Node3D
         var size = (water ? 0.80f : 0.55f) + 0.45f * TerrainHeights.Hash01(x, y, 21);
         var kind = (Kind)(int)(TerrainHeights.Hash01(x, y, 22) * NatureMeshes.BoulderKinds);
         Put(kind, x, y, x + 0.3f + 0.4f * TerrainHeights.Hash01(x, y, 23), y + 0.3f + 0.4f * TerrainHeights.Hash01(x, y, 24), size, size * (water ? 1.25f : 0.9f), 0.03f, Colors.White);
+    }
+
+    /// <summary>Reeds and gravel in spots along the banks, long stretches stay free. Flat stones where <see cref="RiverFlow"/> has them,
+    /// so their foam fits.</summary>
+    private void Bank(TileMap map, int x, int y)
+    {
+        var (flow, tile) = (RiverFlow.For(map), map.Index(x, y));
+        if (flow.StoneAt(tile) is var (sx, sz))
+        {
+            var size = 0.85f + 0.3f * TerrainHeights.Hash01(x, y, 190);
+            Lay(Kind.RiverStone, sx, sz, size, 0f, Colors.White);
+        }
+        var lake = flow.KindAt(tile) == RiverFlow.Kind.Lake;
+        // Nothing grows beside the spring and the rapids.
+        if (!lake && (flow.ToMouth(tile) < 3 || flow.Distance(tile) < 2)) return;
+        var (reeds, gravel) = (Patch(x, y, 3.5f, 191), Patch(x, y, 3f, 192));
+        for (var s = 0; s < 4; s++)
+        {
+            var (dx, dy) = RiverFlow.Sides[s];
+            if (!map.InBounds(x + dx, y + dy) || map.GetTerrain(x + dx, y + dy) is not (TerrainType.Grass or TerrainType.Forest)) continue;
+            var spot = y * 4 + s;
+            if (reeds > (lake ? 0.56f : 0.69f) && TerrainHeights.Hash01(x, spot, 213) > 0.3f)
+            {
+                var clumps = 1 + (int)(2.2f * TerrainHeights.Hash01(x, spot, 193));
+                for (var k = 0; k < clumps; k++)
+                {
+                    var along = (k + 0.5f) / clumps - 0.5f + 0.22f * (TerrainHeights.Hash01(x, spot, 194 + k) - 0.5f);
+                    var size = 0.8f + 0.45f * TerrainHeights.Hash01(x, spot, 198 + k);
+                    Beside(Kind.Reeds, along * 0.7f, 0.05f + 0.07f * TerrainHeights.Hash01(x, spot, 202 + k), size, ArtStyle.ReedLeaf.Lerp(ArtStyle.MeadowTuft, TerrainHeights.Hash01(x, spot, 206 + k)));
+                }
+            }
+            else if (gravel > 0.68f && TerrainHeights.Hash01(x, spot, 214) > 0.3f) Beside(Kind.Gravel, 0.5f * (TerrainHeights.Hash01(x, spot, 210) - 0.5f), 0.07f, 0.9f + 0.4f * TerrainHeights.Hash01(x, spot, 211), Colors.White, s < 2);
+
+            // From the edge of the tile towards the water.
+            void Beside(Kind kind, float along, float inwards, float size, Color tint, bool turned = false)
+            {
+                var (px, pz) = (x + 0.5f + dx * (0.5f - inwards) + dy * along, y + 0.5f + dy * (0.5f - inwards) + dx * along);
+                // Gravel lies along the bank, reeds stand turned at random.
+                Lay(kind, px, pz, size, kind == Kind.Gravel ? (turned ? Mathf.Pi / 2f : 0f) : Mathf.Tau * TerrainHeights.Hash01((int)(px * 64f), (int)(pz * 64f), 212), tint);
+            }
+        }
+
+        void Lay(Kind kind, float px, float pz, float size, float turn, Color tint)
+        {
+            // Never deep below the surface: reeds keep their heads above the bank, stones their tops dry.
+            var surface = _heights.Field.InlandSurface(px, pz);
+            var ground = Mathf.Max(_heights.Field.Height(px, pz), surface + (kind == Kind.Reeds ? -0.02f : 0f));
+            var key = (kind, y / Chunk * 1024 + x / Chunk, "");
+            if (!_place.TryGetValue(key, out var list)) _place.Add(key, list = new());
+            list.Add((new Transform3D(new Basis(Vector3.Up, turn).Scaled(Vector3.One * size), new Vector3(px, ground, pz)), tint, tile));
+        }
     }
 
     private void Meadow(TileMap map, int x, int y)
