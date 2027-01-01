@@ -133,6 +133,8 @@ inflow and outflow, tiles since the source, place of a stone, kind and tiles to 
 - **Where a river meets a lake** (`opening`) the strokes spread to all sides or gather from all sides, as water does at a real opening (hyperbolas
   around its two corners): straight ahead in the middle, bent beside it, along the shore at the edge. They get thinner and slower and are gone after
   about two tiles. Where a bank runs on beside the opening they only bend once the lake opens there. Shore waves and rings keep out of it.
+- **Everything that moves on a lake dissolves in front of the bank** (`free`, `fade` in `fragment`), only the rim stays. Rivers keep their strokes up to
+  the bank, the change lies in the opening.
 - **Stones** lie where `RiverFlow.StoneAt` says. Shader (wake) and `ScatterRenderer` (stone) use the same place. Below bridges and mills there are none.
 - **The rim** at the bank comes from the depth buffer like the collar of the sea, the dark strip beside it from the coast map, shifted towards the light.
 - The wheel of a water mill turns with the river: `RiverFlow.RunsLeft` picks the model variant, `RotorBar(…, clockwise)` the direction.
