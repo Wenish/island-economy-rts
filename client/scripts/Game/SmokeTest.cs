@@ -1798,6 +1798,7 @@ public sealed partial class SmokeTest : Node
                 if (v.Y > TerrainHeights.LandLevel + 0.02f && !Rock(v.X, v.Z) && !Rock(v.X - 0.01f, v.Z - 0.01f) && !Rock(v.X + 0.01f, v.Z + 0.01f))
                     throw new InvalidOperationException($"{model.Kind} mountain reaches over its tiles at {v}");
             }
+            if (model.InSea) CheckReef(model, Rock);
             if (model.Kind == MountainKind.Reef) continue;
             if (summit.Y < TerrainHeights.LandLevel + 1.5f) throw new InvalidOperationException($"{model.Kind} mountain without a summit: {summit}");
             // Just below the tip, along a steep look from above.
@@ -1811,11 +1812,43 @@ public sealed partial class SmokeTest : Node
             var (x, y) = (i % map.Width, i / map.Width);
             if (heights.Mountains.Rise(x + 0.5f, y + 0.5f) < 0.25f) throw new InvalidOperationException($"hole in the mountain at {x},{y}");
         }
+        // Every client builds the same reefs, and neighbours on the map do not look alike (DD-174).
+        var (reefs, again) = (heights.Mountains.Models.Where(m => m.InSea).ToList(), new TerrainHeights(map).Mountains.Models.Where(m => m.InSea).ToList());
+        for (var i = 0; i < reefs.Count; i++)
+        {
+            if (!reefs[i].Build().Vertices.AsSpan().SequenceEqual(again[i].Build().Vertices)) throw new InvalidOperationException($"reef {i} looks different when built again");
+            if (i > 0 && reefs[i].Look == reefs[i - 1].Look) throw new InvalidOperationException($"reefs {i - 1} and {i} look alike: {reefs[i].Look}");
+        }
+        GD.Print($"SMOKE: reefs {string.Join(", ", reefs.Select(r => r.Look))}, {(reefs.Count == 0 ? 0 : reefs.Max(r => r.Bodies.Sum(b => b.Faces.Length)))} faces at most");
         GD.Print("SMOKE: mountains " + string.Join(", ", heights.Mountains.Models.GroupBy(m => m.Kind).OrderBy(g => g.Key).Select(g =>
         {
             var highest = g.MaxBy(m => m.Rise)!.Build().Vertices.MaxBy(v => v.Y);
             return $"{g.Key} {g.Count()} (highest {(int)highest.X},{(int)highest.Z})";
         })));
+    }
+
+    /// <summary>DD-174: every rock of a reef stands with its foot deep in the water, comes up through the surface and leaves the water around its tiles free.</summary>
+    private static void CheckReef(MountainModel model, Func<float, float, bool> rock)
+    {
+        const float sea = TerrainHeights.WaterLevel - TerrainHeights.LandLevel;
+        if (model.Bodies.Count < 2) throw new InvalidOperationException($"reef {model.Look} has only {model.Bodies.Count} rocks");
+        foreach (var body in model.Bodies)
+        {
+            var edges = new Dictionary<(Vector3, Vector3), int>();
+            var (low, high) = (float.MaxValue, float.MinValue);
+            foreach (var f in body.Faces)
+            {
+                foreach (var (a, b) in new[] { (f.A.At, f.B.At), (f.B.At, f.C.At), (f.C.At, f.A.At) })
+                {
+                    (low, high) = (Mathf.Min(low, a.Y), Mathf.Max(high, a.Y));
+                    if (a.Y > sea && !rock(a.X, a.Z) && !rock(a.X - 0.01f, a.Z - 0.01f) && !rock(a.X + 0.01f, a.Z + 0.01f)) throw new InvalidOperationException($"reef {model.Look} reaches over its tiles at {a}");
+                    if (!edges.Remove((b, a))) edges[(a, b)] = 1;
+                }
+            }
+            if (low > sea - 0.5f || high < sea + 0.05f) throw new InvalidOperationException($"reef {model.Look}: a rock from {low - sea:0.00} to {high - sea:0.00} above the water");
+            // Open only at the foot, and where the bow of an arch runs into its rock.
+            if (model.Look != MountainModel.Reef.Arch && edges.Keys.Any(e => e.Item1.Y > sea - 0.3f)) throw new InvalidOperationException($"reef {model.Look}: a rock has a hole above its foot");
+        }
     }
 
     /// <summary>DD-090: mines and quarries stand level with the road in a niche of the rock, on every side of a mountain, and the

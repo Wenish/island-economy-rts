@@ -185,6 +185,8 @@ void fragment() {
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
 	float below = sea_level - (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y;
 	float collar = smoothstep(0.13 + ragged * 0.5 + air_sea * (0.14 + ragged), 0.05, below) * step(0.0, below) * smoothstep(0.55, 0.40, t);
+	// Seen flat the collar would stand there like a rim of ice: thinner, torn and moving.
+	if (flat_view) collar *= smoothstep(0.10, 0.03, below + ragged * 0.3) * smoothstep(0.34, 0.66, vnoise(p * 5.0 + vec2(time * 0.22, -time * 0.15)) + 0.10 * sin(time * 0.9));
 	c = mix(c, c_foam, collar * 0.75);
 
 	// Sky and light of the hour lie on the water like glaze. In the clear afternoon there is none.

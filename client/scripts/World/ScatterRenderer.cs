@@ -57,7 +57,7 @@ public sealed partial class ScatterRenderer : Node3D
         {
             switch (map.GetTerrain(x, y))
             {
-                case TerrainType.Rock: Mountain(map, x, y); break;
+                case TerrainType.Rock: if (!_heights.Field.IsReef(map.Index(x, y))) Mountain(map, x, y); break;
                 case TerrainType.Beach or TerrainType.ShallowWater: Coast(map, x, y); break;
                 case TerrainType.Grass: Meadow(map, x, y); break;
                 case TerrainType.River or TerrainType.Lake: Bank(map, x, y); break;
@@ -184,7 +184,12 @@ public sealed partial class ScatterRenderer : Node3D
         var land = 0;
         for (var dy = -1; dy <= 1; dy++)
         for (var dx = -1; dx <= 1; dx++)
-            if (map.InBounds(x + dx, y + dy) && TerrainInfo.IsLand(map.GetTerrain(x + dx, y + dy))) land++;
+            if (map.InBounds(x + dx, y + dy) && TerrainInfo.IsLand(map.GetTerrain(x + dx, y + dy)))
+            {
+                // Reefs have rocks of their own.
+                if (_heights.Field.IsReef(map.Index(x + dx, y + dy))) return;
+                land++;
+            }
         // Only at the waterline: not in the fairway and not all over the bank.
         if (water ? land < 3 : land > 7) return;
         var size = (water ? 0.80f : 0.55f) + 0.45f * TerrainHeights.Hash01(x, y, 21);

@@ -19,6 +19,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// "legends" Bigfoot and the monster in the sea at several moments (<c>ArtLab.Legends.cs</c>, DD-171),
 /// "fire" fire carts at work on burning houses (DD-129), "impacts" cannonballs that hit (DD-157), "paving" every road finish as street and square, with marketplaces,
 /// "rivers" lakes, springs, forks and mouths on all sides (<c>ArtLab.Rivers.cs</c>, DD-166).
+/// "reefs" the rocks in the open sea, every kind on every outline (DD-174).
 /// "regions" the same island in all nine parts of the world (<c>ArtLab.Regions.cs</c>, DD-167).
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
@@ -115,7 +116,8 @@ public static partial class ArtLab
         var peaks = mode == "peaks";
         var range = mode == "range";
         var regions = mode == "regions";
-        var rows = legends ? LegendsMap() : ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : rivers ? RiversMap() : regions ? RegionsMap() : Island;
+        var reefs = mode == "reefs";
+        var rows = reefs ? ReefsMap() : legends ? LegendsMap() : ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : wildlife ? WildMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : rivers ? RiversMap() : regions ? RegionsMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
         files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = regions ? RegionsJson(rows) : MapJson(rows, legends || sheet || peaks || range || mountain || ships, coast, mountain);
@@ -125,7 +127,8 @@ public static partial class ArtLab
         foreach (var slot in config.Slots.Skip(1)) slot.Kind = SlotKind.Closed;
         var sim = GameSimulation.CreateNew(content, config);
         var player = sim.State.Players.Keys.First();
-        if (figures) FillFigures(sim, player);
+        if (reefs) foreach (var ship in sim.State.Ships.Values) (ship.X, ship.Y) = (1.5, 9.5);
+        else if (figures) FillFigures(sim, player);
         else if (herds) FillHerds(sim, player);
         else if (doorstep) FillDoorstep(sim, player);
         else if (workers) FillWorkers(sim, player);
@@ -478,6 +481,29 @@ public static partial class ArtLab
                 if (rows[y][x] == 'g') rows[y][x] = 'f';
         }
         World.MountainField.LabKind = first => starts.TryGetValue(first, out var kind) ? kind : null;
+        return rows.Select(r => new string(r)).ToArray();
+    }
+
+    /// <summary>Outlines of reefs on the maps: the one of generated maps in its four directions, and smaller ones of the fixed map.</summary>
+    private static readonly string[][] ReefOutlines = [["rrr", " rr"], [" r", "rr", "rr"], ["rr", "rrr"], ["rr", "rr", "r"], ["rr", "rr"], ["rr"]];
+
+    private static string[] ReefsMap()
+    {
+        var rows = SeaMap().Select(r => r.ToCharArray()).ToArray();
+        for (var row = 0; row < 4; row++)
+        for (var column = 0; column < 7; column++)
+        {
+            var tiles = ReefOutlines[(row * 7 + column) % ReefOutlines.Length];
+            var (right, down) = (6.5f * (column - 3), 7.5f * (row - 1.5f));
+            var (x0, y0) = (SheetSize / 2 + (int)((right + down) * 0.707f), SheetSize / 2 + (int)((down - right) * 0.707f));
+            for (var y = -2; y < tiles.Length + 2; y++)
+            for (var x = -2; x < 5; x++)
+                if (rows[y0 + y][x0 + x] == '~') rows[y0 + y][x0 + x] = ':';
+            for (var y = 0; y < tiles.Length; y++)
+            for (var x = 0; x < tiles[y].Length; x++)
+                if (tiles[y][x] == 'r') rows[y0 + y][x0 + x] = 'r';
+        }
+        rows[30][30] = '~';
         return rows.Select(r => new string(r)).ToArray();
     }
 

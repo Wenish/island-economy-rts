@@ -11,7 +11,8 @@ public sealed class MountainField
 {
     /// <summary>Height of the largest massifs above the land, and of the smallest reefs in the sea.</summary>
     public const float MaxRise = 6.6f, ReefRise = 1.5f;
-    private const int ReefTiles = 6;
+    /// <summary>Groups up to this size are reefs.</summary>
+    public const int ReefTiles = 6;
 
     private readonly TileMap _map;
     private readonly int _w, _h;
@@ -27,7 +28,8 @@ public sealed class MountainField
     /// <summary>Upper bound of <see cref="Rise"/> on this map.</summary>
     public float Highest { get; }
 
-    public MountainField(TileMap map)
+    /// <param name="reefs">Rock tiles in the open sea (<see cref="TerrainField.IsReef"/>).</param>
+    public MountainField(TileMap map, Func<int, bool> reefs)
     {
         _map = map;
         (_w, _h) = (map.Width, map.Height);
@@ -58,7 +60,15 @@ public sealed class MountainField
         }
         // On all cores, the order stays.
         var models = new MountainModel[groups.Count];
-        Parallel.For(0, groups.Count, i => models[i] = Model(groups[i]));
+        // Numbers of the reefs: the looks take turns, and every map begins with another one.
+        var (reef, number) = (-1, new int[groups.Count]);
+        for (var i = 0; i < number.Length; i++)
+        {
+            var first = groups[i][0];
+            if (!reefs(first)) number[i] = -1;
+            else number[i] = reef = reef < 0 ? (int)(TerrainHeights.Hash01(first % _w, first / _w, 229) * 1000f) : reef + 1;
+        }
+        Parallel.For(0, groups.Count, i => models[i] = Model(groups[i], number[i]));
         Models.AddRange(models);
         Highest = Models.Count == 0 ? 0f : Models.Max(m => m.Rise) + 0.5f;
 
@@ -80,7 +90,7 @@ public sealed class MountainField
 
     private bool Rock(int x, int y) => _map.InBounds(x, y) && _map.GetTerrain(x, y) == TerrainType.Rock;
 
-    private MountainModel Model(List<int> tiles)
+    private MountainModel Model(List<int> tiles, int seaRocks)
     {
         tiles.Sort();
         var spots = new List<(float X, float Z, float Edge)>();
@@ -93,11 +103,7 @@ public sealed class MountainField
         var first = new Vector2I(tiles[0] % _w, tiles[0] / _w);
         // The wider the mountain, the higher.
         var rise = tiles.Count <= ReefTiles ? ReefRise : Mathf.Min(2.0f + 1.1f * spots.Max(s => s.Edge) + 0.018f * tiles.Count, MaxRise);
-        // A small group at the water is a reef in the sea.
-        var sea = false;
-        for (var k = 0; k < 9 && tiles.Count <= ReefTiles; k++)
-            if (first + new Vector2I(k % 3 - 1, k / 3 - 1) is var n && _map.InBounds(n.X, n.Y)) sea |= TerrainInfo.IsWater(_map.GetTerrain(n.X, n.Y));
-        return new MountainModel(tiles.ConvertAll(i => new Vector2I(i % _w, i / _w)), spots, tiles[0], rise, Rock, LabKind?.Invoke(first), sea);
+        return new MountainModel(tiles.ConvertAll(i => new Vector2I(i % _w, i / _w)), spots, tiles[0], rise, Rock, LabKind?.Invoke(first), seaRocks);
     }
 
     /// <summary>Ground under the mountain: grass that runs up a little to the rock, 0 on the outline.</summary>
@@ -181,10 +187,12 @@ public sealed class MountainField
         return Mathf.Abs(at.X) < 0.8f && at.Y is > -0.1f and < 0.35f;
     }
 
-    /// <summary>Height above the building land at a position in tiles, 0 off the rock.</summary>
+    /// <summary>Height above the building land at a position in tiles, 0 off the rock. Between the rocks of a reef it is far below.</summary>
     public float Rise(float x, float z)
     {
         var (tx, tz) = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
-        return Rock(tx, tz) ? Mathf.Max(Foot(x, z), Models[_massif[tz * _w + tx] - 1].Height(x, z)) : 0f;
+        if (!Rock(tx, tz)) return 0f;
+        var model = Models[_massif[tz * _w + tx] - 1];
+        return model.InSea ? model.Height(x, z) : Mathf.Max(Foot(x, z), model.Height(x, z));
     }
 }

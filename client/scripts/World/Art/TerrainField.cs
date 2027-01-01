@@ -30,6 +30,12 @@ public sealed class TerrainField
     /// <summary>255 = plateau (all land except beach), levelled ground of harbour buildings, quays and mills, and that of
     /// mills alone (<see cref="SetDocks"/>); per tile.</summary>
     private readonly byte[] _high, _pad, _mill;
+    /// <summary>Land mask on the tiles of a reef: a shoal that stays under water. The rocks stand on it, and the swell runs out on it in rings.</summary>
+    private const byte Shoal = 102;
+    private readonly HashSet<int> _reefs = new();
+
+    /// <summary>Rock tile of a small group with nothing but sea around it: no ground above the water, only rocks that stand in it.</summary>
+    public bool IsReef(int tile) => _reefs.Contains(tile);
 
     public TerrainField(TileMap map)
     {
@@ -50,10 +56,35 @@ public sealed class TerrainField
             var (x, y) = (i % _w, i / _w);
             Mouth(x + 1, y); Mouth(x - 1, y); Mouth(x, y + 1); Mouth(x, y - 1);
         }
+        CollectReefs();
+        foreach (var i in _reefs) (Land[i], _high[i]) = (Shoal, 0);
 
         void Mouth(int x, int y)
         {
             if (map.InBounds(x, y) && TerrainInfo.IsWater(map.GetTerrain(x, y))) Wet[map.Index(x, y)] = 255;
+        }
+    }
+
+    private void CollectReefs()
+    {
+        var seen = new HashSet<int>();
+        for (var start = 0; start < Map.TileCount; start++)
+        {
+            if (Map.GetTerrain(start) != TerrainType.Rock || !seen.Add(start)) continue;
+            var (group, alone) = (new List<int> { start }, true);
+            for (var k = 0; k < group.Count; k++)
+            {
+                var (x, y) = (group[k] % _w, group[k] / _w);
+                for (var d = 0; d < 9; d++)
+                {
+                    var (nx, ny) = (x + d % 3 - 1, y + d / 3 - 1);
+                    if (!Map.InBounds(nx, ny)) continue;
+                    var t = Map.GetTerrain(nx, ny);
+                    if (t == TerrainType.Rock && d % 2 == 1) { if (seen.Add(ny * _w + nx)) group.Add(ny * _w + nx); }
+                    else if (t != TerrainType.Rock && !TerrainInfo.IsWater(t)) alone = false;
+                }
+            }
+            if (alone && group.Count <= MountainField.ReefTiles) _reefs.UnionWith(group);
         }
     }
 

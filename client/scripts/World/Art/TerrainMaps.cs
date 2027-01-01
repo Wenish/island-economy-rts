@@ -27,6 +27,7 @@ public sealed class TerrainMaps
 
     public ShaderMaterial Terrain { get; }
     public ShaderMaterial Mountain { get; }
+    public ShaderMaterial SeaRock { get; }
     public ShaderMaterial Water { get; }
     public ShaderMaterial InlandWater { get; }
     public ShaderMaterial Waterfall { get; }
@@ -82,17 +83,10 @@ public sealed class TerrainMaps
         Terrain.SetShaderParameter("c_shore_wet", ArtStyle.ShoreWet);
         Terrain.SetShaderParameter("c_seafloor", ArtStyle.SeaFloor);
 
-        Mountain = ArtStyle.NewMaterial("mountain");
-        Mountain.SetShaderParameter("map_size", size);
-        Mountain.SetShaderParameter("coast_map", _coastTexture);
-        Mountain.SetShaderParameter("land_level", ArtStyle.LandLevel);
-        Mountain.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
-        Mountain.SetShaderParameter("c_rock_light", ArtStyle.MountainLight);
-        Mountain.SetShaderParameter("c_rock", ArtStyle.MountainRock);
-        Mountain.SetShaderParameter("c_rock_dark", ArtStyle.MountainDark);
-        Mountain.SetShaderParameter("c_snow", ArtStyle.Snow);
-        Mountain.SetShaderParameter("c_iron", ArtStyle.OreIron.Color);
-        Mountain.SetShaderParameter("c_gold", ArtStyle.Gold.Color);
+        Mountain = Rock("mountain");
+        SeaRock = Rock("sea_rock");
+        SeaRock.SetShaderParameter("c_weed", ArtStyle.Seaweed);
+        SeaRock.SetShaderParameter("c_lime", ArtStyle.BirdLime);
 
         // Transparent surfaces are sorted by their centre: without a priority the sea is painted over everything that floats on it.
         Water = ArtStyle.NewMaterial("water");
@@ -134,6 +128,22 @@ public sealed class TerrainMaps
         Waterfall.SetShaderParameter("c_river_regions", Regions(r => r.River));
         Waterfall.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
         Waterfall.SetShaderParameter("c_foam", ArtStyle.Foam);
+
+        ShaderMaterial Rock(string shader)
+        {
+            var rock = ArtStyle.NewMaterial(shader);
+            rock.SetShaderParameter("map_size", size);
+            rock.SetShaderParameter("coast_map", _coastTexture);
+            rock.SetShaderParameter("land_level", ArtStyle.LandLevel);
+            rock.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
+            rock.SetShaderParameter("c_rock_light", ArtStyle.MountainLight);
+            rock.SetShaderParameter("c_rock", ArtStyle.MountainRock);
+            rock.SetShaderParameter("c_rock_dark", ArtStyle.MountainDark);
+            rock.SetShaderParameter("c_snow", ArtStyle.Snow);
+            rock.SetShaderParameter("c_iron", ArtStyle.OreIron.Color);
+            rock.SetShaderParameter("c_gold", ArtStyle.Gold.Color);
+            return rock;
+        }
     }
 
     private static Color[] Regions(Func<RegionPalette, Color> pick) => Array.ConvertAll(RegionStyle.Regions, r => pick(r));

@@ -28,7 +28,7 @@ public sealed class TerrainHeights
     {
         Map = map;
         Field = new TerrainField(map);
-        Mountains = new MountainField(map);
+        Mountains = new MountainField(map, Field.IsReef);
         for (var i = 0; i < map.TileCount; i++)
         {
             if (map.GetTerrain(i) != TerrainType.River || SpringSide(i % map.Width, i / map.Width) is not (>= 0 and var side)) continue;
@@ -46,7 +46,10 @@ public sealed class TerrainHeights
 
     /// <summary>All four tiles around the corner are rock. Other corners stay on level ground, so entrances and roads beside
     /// a mountain do too.</summary>
-    private bool InsideRock(int cx, int cy) => SolidRock(cx - 1, cy - 1) && SolidRock(cx, cy - 1) && SolidRock(cx - 1, cy) && SolidRock(cx, cy);
+    private bool InsideRock(int cx, int cy) => SolidRock(cx - 1, cy - 1) && SolidRock(cx, cy - 1) && SolidRock(cx - 1, cy) && SolidRock(cx, cy)
+        && !IsReef(cx, cy);
+
+    private bool IsReef(int x, int y) => Map.InBounds(x, y) && Field.IsReef(Map.Index(x, y));
 
     /// <summary>Ground on a rock tile, below the mountain (<see cref="MountainField.Foot"/>).</summary>
     public float RockHeight(int x, int y, float fx, float fz)
@@ -118,7 +121,7 @@ public sealed class TerrainHeights
     private float ClampedTop(int x, int y)
     {
         (x, y) = (Math.Clamp(x, 0, Map.Width - 1), Math.Clamp(y, 0, Map.Height - 1));
-        if (SolidRock(x, y)) return LandLevel;
+        if (SolidRock(x, y)) return IsReef(x, y) ? WaterLevel : LandLevel;
         // Quays and harbour ground lie level with the island (DD-095).
         if (Field.IsHarbour(x, y)) return ArtStyle.HarbourBase;
         // The coast drops: its highest corner would let people float.
@@ -149,7 +152,7 @@ public sealed class TerrainHeights
         var z0 = Mathf.FloorToInt(z);
         var tx = x - x0;
         var tz = z - z0;
-        if (SolidRock(x0, z0)) return RockTop(x0, z0, tx, tz);
+        if (SolidRock(x0, z0)) return IsReef(x0, z0) ? Mathf.Max(RockTop(x0, z0, tx, tz), WaterLevel) : RockTop(x0, z0, tx, tz);
         if (Map.InBounds(x0, z0) && Field.IsBridge(x0, z0)) return LandLevel;
         var top = Mathf.Lerp(Corner(x0, z0), Corner(x0 + 1, z0), tx);
         var bottom = Mathf.Lerp(Corner(x0, z0 + 1), Corner(x0 + 1, z0 + 1), tx);

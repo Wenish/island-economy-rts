@@ -5,7 +5,7 @@ namespace IslandEconomyRTS.Client.World;
 /// <summary>One mountain (DD-097): peaks of <see cref="MountainShapes"/> put together on a connected group of rock tiles. Every peak is
 /// a solid body of flat faces. Bodies run into each other, the highest one counts. The mesh and <see cref="Height"/> use the same
 /// triangles, so whatever stands on the rock fits the picture. All heights are above the building land.</summary>
-public sealed class MountainModel
+public sealed partial class MountainModel
 {
     /// <summary>Feet end this far below the land, so a face always meets the ground.</summary>
     private const float Sunk = -0.20f;
@@ -20,6 +20,8 @@ public sealed class MountainModel
         public required Face[] Faces { get; init; }
         public required float Grass { get; init; }
         public required float Rise { get; init; }
+        /// <summary>Closed body whose faces are wound outwards, also below an overhang. Otherwise every face looks up.</summary>
+        public bool Solid { get; init; }
         public Rect2 Bounds { get; private set; }
 
         private const float Cell = 0.5f;
@@ -84,11 +86,12 @@ public sealed class MountainModel
 
     /// <summary>Rounds a body made of flat faces like a carved toy: the middle of the faces stays calm, edges, ridges and the summit get
     /// soft. The rim of the body keeps its place, so it still fits the outline and other bodies.</summary>
-    private Face[] Soften(List<Face> faces)
+    private Face[] Soften(List<Face> faces, bool solid = false, int splits = 2)
     {
-        const int splits = 2, rounds = 2;
+        // Rocks in the sea are broken by the waves: harder edges.
+        var rounds = solid ? 1 : 2;
         // Share of the flat face in the shading: like the tree crowns, round outside with planes that can still be read.
-        const float plane = 0.50f;
+        var plane = solid ? 0.62f : 0.50f;
         var points = new List<Vector3>();
         var paint = new List<(float Crest, float Share, float Tone, int Count)>();
         var known = new Dictionary<Vector3I, int>();
@@ -163,7 +166,8 @@ public sealed class MountainModel
         Corner At(int i, Vector3 flat) => new(points[i], paint[i].Crest, paint[i].Share, paint[i].Tone, normals[i].Normalized().Lerp(flat, plane).Normalized());
         return triangles.ConvertAll(t => new Face(At(t.A, t.Plane), At(t.B, t.Plane), At(t.C, t.Plane), 0.5f)).ToArray();
 
-        static Vector3 Up(Vector3 n) => n.Y < 0 ? -n : n;
+        // The cross product of a face that is drawn clockwise looks into the body.
+        Vector3 Up(Vector3 n) => solid || n.Y < 0 ? -n : n;
     }
 
     private readonly Func<int, int, bool> _rock;
@@ -200,23 +204,23 @@ public sealed class MountainModel
     }
 
     private readonly int _seed;
-    private readonly float _base;
 
     private float Luck(int k, int salt) => TerrainHeights.Hash01(_seed, k, salt);
 
     /// <param name="tiles">Tiles of the mountain, in order.</param>
     /// <param name="spots">Possible places of peaks with their distance to the outline.</param>
-    public MountainModel(List<Vector2I> tiles, List<(float X, float Z, float Edge)> spots, int seed, float rise, Func<int, int, bool> rock, MountainKind? forced, bool sea)
+    /// <param name="seaRocks">Number of the group among all rocks in the open sea (<see cref="ComposeSea"/>), -1 on land.</param>
+    public MountainModel(List<Vector2I> tiles, List<(float X, float Z, float Edge)> spots, int seed, float rise, Func<int, int, bool> rock, MountainKind? forced, int seaRocks = -1)
     {
-        // Reefs rise from the slopes of their small island, down to the water.
-        if (sea) _base = 0.6f * (ArtStyle.SeaLevel - ArtStyle.LandLevel);
         _rock = rock;
         _seed = seed;
         (_tiles, _spots) = (tiles, spots);
         Kind = forced ?? Choose(tiles, rise);
         Rise = Kind == MountainKind.Forest ? rise * 0.78f : rise;
         if (Kind == MountainKind.Snowy) SnowFrom = Rise * 0.70f;
-        Compose(tiles, spots);
+        InSea = seaRocks >= 0;
+        if (InSea) ComposeSea(seaRocks);
+        else Compose(tiles, spots);
         Bodies = [.. _whole];
     }
 
@@ -674,9 +678,9 @@ public sealed class MountainModel
             var line = lines[i];
             var bend = ring switch { 0 => line.Upper, 1 => line.Middle, 2 => line.Lower, _ => new MountainShapes.Bend(1f, 0f, 0f) };
             var p = centre + Vector2.FromAngle(angle[i] + Mathf.DegToRad(mirror ? -bend.Aside : bend.Aside)) * (foot[i] * bend.R);
-            return new Corner(new Vector3(p.X, _base + (ring == 3 ? Sunk : rise * bend.H), p.Y), line.Crest ? 1f : 0f, bend.H);
+            return new Corner(new Vector3(p.X, ring == 3 ? Sunk : rise * bend.H, p.Y), line.Crest ? 1f : 0f, bend.H);
         }
-        var top = new Corner(new Vector3(centre.X, _base + rise, centre.Y), 1f, 1f);
+        var top = new Corner(new Vector3(centre.X, rise, centre.Y), 1f, 1f);
         var faces = new List<Face>(n * 5);
         void Face3(Corner a, Corner b, Corner c) => faces.Add(new Face(a, b, c, TerrainHeights.Hash01(faces.Count, _seed + k * 31, 209)));
         for (var i = 0; i < n; i++)
@@ -733,7 +737,7 @@ public sealed class MountainModel
             var (a, b, c) = (f.A, f.B, f.C);
             var normal = (c.At - a.At).Cross(b.At - a.At).Normalized();
             // Godot draws clockwise faces: the visible side is up.
-            if (normal.Y < 0) { (b, c) = (c, b); normal = -normal; }
+            if (normal.Y < 0 && !body.Solid) { (b, c) = (c, b); normal = -normal; }
             foreach (var corner in (ReadOnlySpan<Corner>)[a, b, c])
             {
                 shape.Vertices[at] = corner.At + new Vector3(0, ArtStyle.LandLevel, 0);

@@ -91,6 +91,8 @@ public static class ArtStyle
     public static readonly Color MountainRock = new(0.615f, 0.573f, 0.530f);
     public static readonly Color MountainDark = new(0.460f, 0.425f, 0.425f);
     public static readonly Color Snow = new(0.890f, 0.890f, 0.875f);
+    /// <summary>Rocks in the sea (DD-174): weed at the water line, white of the birds on top.</summary>
+    public static readonly Color Seaweed = new(0.245f, 0.300f, 0.190f), BirdLime = new(0.850f, 0.835f, 0.790f);
     /// <summary>Paving: grey cobbles, light border stones and flags, ochre and dark setts, brick. Muted, so houses and goods stand out.</summary>
     public static readonly Color PavedStone = new(0.660f, 0.630f, 0.580f);
     public static readonly Color PavingLight = new(0.800f, 0.750f, 0.660f);

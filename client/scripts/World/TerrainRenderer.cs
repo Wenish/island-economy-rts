@@ -59,9 +59,9 @@ public sealed partial class TerrainRenderer : Node3D
         var models = heights.Mountains.Models;
         var mountains = new MountainModel.Shape[models.Count];
         Parallel.For(0, models.Count, i => mountains[i] = models[i].Build());
-        foreach (var shape in mountains)
+        for (var i = 0; i < mountains.Length; i++)
         {
-            var node = new MeshInstance3D { Name = $"Mountain_{_mountains.Count}", Mesh = MountainModel.ToMesh(shape, _maps.Mountain) };
+            var node = new MeshInstance3D { Name = $"Mountain_{_mountains.Count}", Mesh = MountainModel.ToMesh(mountains[i], models[i].InSea ? _maps.SeaRock : _maps.Mountain) };
             _mountains.Add(node);
             AddChild(node);
         }
