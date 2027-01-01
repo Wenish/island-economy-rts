@@ -16,3 +16,6 @@ export.cfg
 *.log
 
 .DS_Store
+
+# Written by tools/build/trailer.sh while it records
+client/override.cfg

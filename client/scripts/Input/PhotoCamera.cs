@@ -50,6 +50,25 @@ public sealed partial class PhotoCamera : Camera3D
 
     public float Roll { get => _target.Roll; set => _target = _target with { Roll = value }; }
 
+    private readonly CameraAttributesPractical _lensEffects = new();
+
+    /// <summary>Distance that stays sharp, in tiles.</summary>
+    public float FocusDistance { get; private set; } = 30f;
+    /// <summary>Strength of the depth of field, 0 = everything is sharp.</summary>
+    public float Blur { get; private set; }
+
+    /// <summary>Depth of field (DD-170), only ever on this camera. The sharp range grows with the distance.</summary>
+    public void Focused(float distance, float blur)
+    {
+        (FocusDistance, Blur) = (Mathf.Clamp(distance, 1f, 400f), Mathf.Clamp(blur, 0f, 1f));
+        var on = Blur > 0.01f;
+        Attributes = on ? _lensEffects : null;
+        if (!on) return;
+        (_lensEffects.DofBlurFarEnabled, _lensEffects.DofBlurNearEnabled, _lensEffects.DofBlurAmount) = (true, true, 0.16f * Blur);
+        (_lensEffects.DofBlurFarDistance, _lensEffects.DofBlurFarTransition) = (FocusDistance * 1.25f, FocusDistance * 1.6f);
+        (_lensEffects.DofBlurNearDistance, _lensEffects.DofBlurNearTransition) = (FocusDistance * 0.72f, FocusDistance * 0.5f);
+    }
+
     /// <summary>A first view from the place the player was looking at: low over the land, with a strip of sky.</summary>
     public static CameraPose FirstView(Vector3 focus, float yawRadians, float zoom)
     {

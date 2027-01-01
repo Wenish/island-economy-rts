@@ -70,6 +70,21 @@ public static class WorldLight
         if (toned) _environment.AdjustmentSaturation = air.Saturation;
     }
 
+    /// <summary>Soft glow around sun, lamps and lightning. Only the photo mode may ask for it (DD-170), 0 = off as everywhere else.</summary>
+    public static void SetGlow(float strength)
+    {
+        if (_environment is null) return;
+        _environment.GlowEnabled = strength > 0.01f;
+        if (!_environment.GlowEnabled) return;
+        _environment.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen;
+        _environment.GlowIntensity = 0.55f * strength;
+        _environment.GlowStrength = 1f;
+        _environment.GlowBloom = 0.02f * strength;
+        // Only what is brighter than sunlit plaster.
+        _environment.GlowHdrThreshold = 0.92f;
+        _environment.GlowHdrScale = 1.6f;
+    }
+
     private static void ApplyQuality()
     {
         var o = Core.GraphicsSettings.Options;

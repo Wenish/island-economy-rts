@@ -214,9 +214,10 @@ public sealed partial class CameraRig : Node3D
     public Vector3? TerrainPoint(Vector2 screen)
     {
         if (_camera is null) return null;
+        var camera = (Camera3D?)_photo ?? _camera;
         if (Heights is not { } h) return GroundPoint(screen);
-        var from = _camera.ProjectRayOrigin(screen);
-        var dir = _camera.ProjectRayNormal(screen);
+        var from = camera.ProjectRayOrigin(screen);
+        var dir = camera.ProjectRayNormal(screen);
         if (dir.Y > -1e-4f) return GroundPoint(screen, World.TerrainHeights.WaterLevel);
         var top = h.MaxHeight + 0.1f;
         var t0 = Mathf.Max(0, (top - from.Y) / dir.Y);
@@ -245,8 +246,9 @@ public sealed partial class CameraRig : Node3D
     public Vector3? GroundPoint(Vector2 screen, float planeY = World.TerrainHeights.LandLevel)
     {
         if (_camera is null) return null;
-        var from = _camera.ProjectRayOrigin(screen);
-        var dir = _camera.ProjectRayNormal(screen);
+        var camera = (Camera3D?)_photo ?? _camera;
+        var from = camera.ProjectRayOrigin(screen);
+        var dir = camera.ProjectRayNormal(screen);
         if (Mathf.Abs(dir.Y) < 1e-5f) return null;
         var t = (planeY - from.Y) / dir.Y;
         return t < 0 ? null : from + dir * t;

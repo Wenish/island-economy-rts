@@ -1268,7 +1268,10 @@ public sealed partial class SmokeTest : Node
             case 25: // F10 hides the UI (DD-131)
                 CheckHiddenUi();
                 break;
-            case 26: // optional screenshots, then exit
+            case 26: // F6 opens the photo mode (DD-170)
+                CheckPhotoMode();
+                break;
+            case 27: // optional screenshots, then exit
                 if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
                 {
                     if (_shot == 0)
@@ -1341,7 +1344,8 @@ public sealed partial class SmokeTest : Node
         }
     }
 
-    private int _hidePhase;
+    private int _hidePhase, _photoPhase;
+    private (Vector3 Focus, float Zoom, Atmosphere.Choice Air, float Sun) _before;
 
     private static void CheckUpgradeTooltip(KitButton button)
     {
@@ -1405,6 +1409,47 @@ public sealed partial class SmokeTest : Node
                 Expect(!hidden.Active, "F10 hides the match menu");
                 controls.PreviewClear();
                 Next("F10 hides the UI, only camera and speed work, F10 and Esc bring it back");
+                break;
+        }
+    }
+
+    private void CheckPhotoMode()
+    {
+        var photo = _root.PhotoMode ?? throw new InvalidOperationException("no photo mode");
+        var rig = _root.CameraRig;
+        var air = _root.Atmosphere;
+        void Press(Key key) => GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
+        void Expect(bool ok, string problem)
+        {
+            if (!ok) throw new InvalidOperationException("photo mode: " + problem);
+        }
+        switch (_photoPhase)
+        {
+            case 0:
+                _before = (rig.Focus, rig.Zoom, air.Chosen, air.SunTurn);
+                Press(Key.F6);
+                Expect(photo.Active && photo.Camera!.Current && !Hud.IsVisibleInTree(), "F6 does not open it");
+                air.SetTime(19.4f);
+                air.SetWeather(Weather.Storm, 1f);
+                air.SunTurn = 40f;
+                Press(Key.G);
+                Expect(!Hud.Economy.Visible, "G opened a window");
+                photo.ClearPath();
+                photo.Path.Stops.Add(photo.StopHere(1f));
+                photo.Camera.Show(photo.Camera.Pose with { Yaw = photo.Camera.Pose.Yaw + 30f, Y = photo.Camera.Pose.Y + 4f });
+                photo.Path.Stops.Add(photo.StopHere(0.5f));
+                photo.Start();
+                _photoPhase = 1;
+                break;
+            case 1:
+                if (photo.Playing) return; // within the step timeout
+                Expect(Mathf.Abs(photo.Camera!.Pose.Y - photo.Path.Stops[1].Pose.Y) < 0.1f, "the path does not end at its last stop");
+                photo.ClearPath();
+                Press(Key.F6);
+                Expect(!photo.Active && Hud.IsVisibleInTree() && rig.Photo is null, "F6 does not close it");
+                Expect(rig.Focus.IsEqualApprox(_before.Focus) && Mathf.IsEqualApprox(rig.Zoom, _before.Zoom), "the camera of the match moved");
+                Expect(air.Chosen == _before.Air && air.SunTurn == _before.Sun, "time, weather or sun stay changed");
+                Next("F6 opens the photo mode, a camera path plays to its end, and everything is back afterwards");
                 break;
         }
     }

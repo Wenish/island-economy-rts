@@ -30,6 +30,10 @@ window/stretch/scale_mode="fractional"
 
 AppServices="*res://scripts/Core/AppServices.cs"
 
+[editor]
+
+movie_writer/video_quality=0.95
+
 [gui]
 
 timers/tooltip_delay_sec=0.4
