@@ -39,3 +39,5 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 32-impacts | `38,38,9` | `--art-lab=impacts`, 0.05 to 1 second after the hit |
 | 33-shore-walls | `20,31,16` | `--art-lab=walls` |
 | 34-harbour-front | `20,32,13` | `--art-lab=harbour` |
+| 35-rivers | `26,24,13` | `--art-lab=rivers` |
+| 36-rivers-before-after | `29,49,10`, `26,54,8` and `45,45,34` | `--scenario economy`, before (left) and after DD-166 (right) |

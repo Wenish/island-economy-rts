@@ -241,6 +241,13 @@ Everything about ships is in [ships.md](ships.md): the seven designs, the parts 
 ship has its own hand-written hull and its own sails, never a scaled copy. Lengths: small trader 1.8, transport 2.2, small warship 2.3,
 large trader 2.7, large warship 3.1.
 
+Banks of rivers and lakes (DD-166), view with `--art-lab=rivers` at `38,37,8`:
+
+- `ScatterRenderer.Bank` puts reeds (`NatureMeshes.Reeds`), gravel and flat river stones along the water. Only in spots: long stretches of
+  every bank stay free, and nothing stands beside springs and rapids. They disappear below buildings, roads and bridges.
+- Reeds are full clumps of leaves with one or two brown heads. Many heads in a row look like a fence.
+- A stone in the river belongs to the foam behind it, see [technical-art-guide.md](technical-art-guide.md#water). Never put one elsewhere.
+
 Foam and marks on the water:
 
 - The sea is transparent and as large as the map. Everything transparent that lies on it needs a higher render priority

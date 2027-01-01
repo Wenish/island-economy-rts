@@ -62,7 +62,7 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
   `TILE_SHAPE` (0 = curves, 1 = tiles) with `TILE_EDGE` for the sharpness. C# uses the masks for heights, the shaders for colours.
   **`TerrainField.Tiles`, `Cubic`, `Wobble`, `TileShape` and `TileEdge` must stay equal to `texture_tiles`, `texture_cubic`, `wobble`,
   `TILE_SHAPE` and `TILE_EDGE` in `painterly.gdshaderinc`**, otherwise wet stones and foam leave the coast line.
-- `TerrainMaps` writes three textures with one texel per tile: coast (land, distance to land, inland water), ground
+- `TerrainMaps` writes three textures with one texel per tile (and `flow_map`, see Water): coast (land, distance to land, inland water), ground
   (forest, beach, rock, dry soil) and usage (road coverage including approaches, paving weight, field, building yard). Roads, fields and yards
   are painted by the terrain shader from these. Changing the state updates texels, not meshes.
 - **Paving belongs to the ground** (DD-149, `paving.gdshaderinc`). Paved roads end stone by stone: every cobble asks the usage map at its own middle
@@ -116,6 +116,22 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 
 Two surfaces. Rivers and lakes are a mesh of their own (`TerrainBuilder.BuildInlandWater`, `inland_water.gdshader`): level inland, falling to
 the sea over the last tile, with rapids painted where it falls. It reaches under the banks, the shader cuts it at the bank line.
+
+**Current** (DD-166). `RiverFlow.cs` works out from the terrain where every river comes from and where it goes, without Godot, so
+`RiverFlowTests` follow it from source to sea. `TerrainMaps` uploads it as `flow_map`, one texel per tile, read without a filter: sides of
+inflow and outflow, tiles since the source, place of a stone, kind and tiles to the mouth. The shader turns a place in the tile into
+*along* and *across* the river (bends are quarter circles), so strokes run around corners without a seam. At a fork both ways are blended.
+
+- **Strokes are comets:** round head downstream, long thin tail. So a still picture also shows the direction. Close up they are many and fine
+  (`comets(…, 0.155, 1.6, 0.026)`: distance of the lanes, length of a cell, thickness), from afar few and bold. Speed: `pace`.
+- **Never point a drifting pattern along a direction that changes from place to place** (slope of a mask, angle to the light). Far from the corner
+  of the map it tears into hairs. `river_foam` in `water.gdshader` reads the side of the mouth from `flow_map` instead.
+- **Lakes** are nearly still: light shore, deep middle (`LakeDeep`), a few thin lines. Only where a river leaves or comes in does the water move.
+- **Stones** lie where `RiverFlow.StoneAt` says. Shader (wake) and `ScatterRenderer` (stone) use the same place. Below bridges and mills there are none.
+- **The rim** at the bank comes from the depth buffer like the collar of the sea, the dark strip beside it from the coast map, shifted towards the light.
+- The wheel of a water mill turns with the river: `RiverFlow.RunsLeft` picks the model variant, `RotorBar(…, clockwise)` the direction.
+- Check after every change: `tools/build/art-shots.sh <dir> "27,27,44;26,22,14;26,23,6;38,37,8;26,47,7" --art-lab=rivers`, also turned
+  (`24,30,16,1`…`3`) and with `--atmosphere=night`, `golden` and `noon,rain`. The same spot with zoom 5 and 5.001 gives two pictures half a second apart.
 
 The sea is one plane at `SeaLevel` (`water.gdshader`). Colour by distance to the shore, strokes from drifting noise, foam at the coast line, and a foam collar
 where the depth buffer shows something just below the surface. Ships, piles and rocks get the collar for free.
@@ -216,6 +232,7 @@ Check a change with a series of pictures in steps of 2 % zoom. The difference fr
 | `sheet:id@2`, `sheet:id!40`, `id!fire`, `id!plague`, `id!closed` | Turned by two quarters, 40 % built, burning, infected, closed gate |
 | `--art-lab=peaks` | The six members of the mountain family side by side |
 | `--art-lab=range` | One island with lone, grouped and large mountains, in the forest, beside a town and a lake |
+| `--art-lab=rivers` | One island with lakes, springs, forks, bends, mills, bridges and mouths on all sides |
 | `--art-lab=mountain` | Three mountains with mines and quarries on several sides |
 | `--place=<building id>` | With `--camera`: placement preview at the camera position, for example a mine in the rock |
 | `--art-lab=figures` | Units in four directions, wagons with goods, market carts |

@@ -1,8 +1,8 @@
 # Rivers: visible current, always from a lake or a mountain spring
 
-Status: active
+Status: done
 Created: 2027-01-01 · Updated: 2027-01-01
-Next step: WP-3, `RiverFlow.cs`
+Next step: none
 
 ## Goal
 
@@ -17,9 +17,9 @@ and the water shows where it flows. Lakes get natural shapes. Rules: DD-166. Sty
 - [x] At least 90 % of the islands from Small up have a river, Tiny 35 to 45 %
 - [x] Lakes: at least 12 tiles, no full rectangle, not nearly round, nowhere one tile wide, fit to mountain and coast
 - [x] Generation does not fail more often and is not noticeably slower
-- [ ] Direction readable in a still picture and in motion, around bends and at forks, no flicker from far away
-- [ ] No bench section more than 10 % slower
-- [ ] Tests, client build, smoke test, chains scenario and network smoke green
+- [x] Direction readable in a still picture and in motion, around bends and at forks, no flicker from far away
+- [x] No bench section more than 10 % slower
+- [x] Tests, client build, smoke test, chains scenario and network smoke green
 
 ## Constraints
 
@@ -48,13 +48,25 @@ three outflows occur. `LakeOutline.cs` draws the lakes. Generation as fast as be
 Four Isles: rivers and lakes are fixed data in MapGen. Cane Key (lake at the gold mountain) and Timberfall were searched by script so that
 mines, colonies (`chains`) and the battle scenario keep their room. All 1,956 tests, smoke test and chains scenario green.
 
-### WP-3 `client/scripts/World/RiverFlow.cs` (no Godot, linked into the tests) [ ]
+### WP-3 `client/scripts/World/RiverFlow.cs` (no Godot, linked into the tests) [x]
 
-### WP-4 `flow_map` and water shader [ ]
+Result: every joint runs from the side with the source to the side with the mouth, checked on Four Isles and four generated maps.
 
-### WP-5 Reeds, gravel, stones, mill wheel, `--art-lab=rivers` [ ]
+### WP-4 `flow_map` and water shader [x]
 
-### WP-6 Docs, feature matrix, bench, pictures [ ]
+Result: comet strokes along the river, still lakes with a deep middle, rapids and foam that drifts out at the mouth. Lesson: a drifting
+pattern along a direction that changes from place to place tears into hairs on big maps, so the foam takes its direction from `flow_map`.
+
+### WP-5 Reeds, gravel, stones, mill wheel, `--art-lab=rivers` [x]
+
+Result: springs, bridges at forks and the minimap needed no change. The wheel has two model variants, one per direction.
+
+### WP-6 Docs, feature matrix, bench, pictures [x]
+
+Result: bench on `--art-lab=rivers` (RTX 4070 Ti, two runs each, before > after): GPU 0.96 > 0.99 ms close, 0.99 > 1.02 middle, 0.82 > 0.84 far,
+whole frame at most 6 % slower. Loading the 1000x1000 map: terrain and water 2.65 > 2.60 s, nature 0.76 > 0.78 s. Pictures by day, golden
+hour, night, rain and storm, from four sides, near and far. All 1,968 tests, smoke, chains, network smoke (reconnect, spectator) green.
+Not checked: native Steam, macOS and Linux, weak graphics cards.
 
 ## Decisions
 
