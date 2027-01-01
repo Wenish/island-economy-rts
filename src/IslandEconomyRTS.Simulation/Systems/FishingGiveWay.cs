@@ -34,6 +34,9 @@ public sealed class FishingGiveWay
     private const int Cell = 30;
     /// <summary>Ticks between two looks at the map after something was built somewhere.</summary>
     private const int LookTicks = 20;
+    /// <summary>Routes that are chosen in one tick at most. A hut that has to wait loses nothing: at the start of a cycle the fisher is ashore
+    /// for two seconds or more.</summary>
+    private const int LooksPerTick = 3;
     private const double Dt = SimConstants.FixedDeltaSeconds;
 
     private sealed class Boat
@@ -57,6 +60,7 @@ public sealed class FishingGiveWay
     private int[] _next = [], _cells = [];
     private int _columns, _rows;
     private long _tick = long.MinValue;
+    private int _looks;
 
     /// <summary>Boats that are beside their route.</summary>
     public int Busy { get; private set; }
@@ -102,7 +106,7 @@ public sealed class FishingGiveWay
         if (tick == _tick) return;
         var jumped = _tick == long.MinValue || Math.Abs(tick - _tick) > SimConstants.TicksPerSecond;
         _tick = tick;
-        Busy = 0;
+        (Busy, _looks) = (0, LooksPerTick);
         if (_boats.Count == 0) return;
         Index(sim);
         foreach (var boat in _boats.Values)
@@ -113,6 +117,13 @@ public sealed class FishingGiveWay
             else Step(sim, boat);
             if (boat.Now != default) Busy++;
         }
+    }
+
+    /// <summary>Whether the route of this cycle is known or may be chosen in this tick.</summary>
+    private bool Look(GameSimulation sim, BuildingState b, Boat boat)
+    {
+        if (boat.Found is { } found && found.Grid == sim.Grid && found.Seed == FishingTrips.Seed(sim, b)) return true;
+        return _looks-- > 0;
     }
 
     // ---------------------------------------------------------------- ships
@@ -174,7 +185,7 @@ public sealed class FishingGiveWay
 
     private void Step(GameSimulation sim, Boat boat)
     {
-        if (!sim.State.Buildings.TryGetValue(boat.Id, out var b) || b.Status != ProductionStatus.Producing
+        if (!sim.State.Buildings.TryGetValue(boat.Id, out var b) || b.Status != ProductionStatus.Producing || !Look(sim, b, boat)
             || Plan(sim, b, boat, false) is not { Trip: { } trip, Home: { } home })
         {
             // He is at the landing.
