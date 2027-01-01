@@ -38,10 +38,10 @@ public readonly record struct IslesMapSpec(
 
 public static partial class ProceduralMaps
 {
-    /// <summary>Generator version 6 (DD-019 Anno classes, 1–10 players, world size by island count; DD-039 climate
-    /// mode; DD-090 massifs with straight work faces). Bump (g7) whenever the algorithm or its constants change: old ids then
+    /// <summary>Generator version 7 (DD-019 Anno classes, 1–10 players, world size by island count; DD-039 climate
+    /// mode; DD-090 massifs with straight work faces; DD-166 rivers from lakes and springs). Bump (g8) whenever the algorithm or its constants change: old ids then
     /// resolve to "unknown map" instead of a different map, so their saves no longer load.</summary>
-    public const string IslesPrefix = "proc_isles_g6_";
+    public const string IslesPrefix = "proc_isles_g7_";
     public const int IslesMinPlayers = 1;
     public const int IslesMaxPlayers = 10;
     public const int IslesMinSeed = 1;
@@ -122,9 +122,9 @@ public static partial class ProceduralMaps
         return reason is null;
     }
 
-    /// <summary>Self-describing map id <c>proc_isles_g6_&lt;fair|rand&gt;_&lt;ns|rc|fc&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;islands&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
+    /// <summary>Self-describing map id <c>proc_isles_g7_&lt;fair|rand&gt;_&lt;ns|rc|fc&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;islands&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
     /// (climate <c>ns</c> north/south, <c>rc</c> random, <c>fc</c> fair (DD-039), islands <c>a</c> = auto or 6–80,
-    /// class letters t/s/m/l/h, <c>j</c> = shared start on huge mainlands), e.g. <c>proc_isles_g6_fair_ns_4_1234_a_tl</c>, for
+    /// class letters t/s/m/l/h, <c>j</c> = shared start on huge mainlands), e.g. <c>proc_isles_g7_fair_ns_4_1234_a_tl</c>, for
     /// <see cref="Content.ContentDatabase.FindMap"/>. Saves and multiplayer guests regenerate the map from it.
     /// Throws for specs that are not <see cref="IsValidIsles"/>.</summary>
     public static string IslesMapId(in IslesMapSpec spec)

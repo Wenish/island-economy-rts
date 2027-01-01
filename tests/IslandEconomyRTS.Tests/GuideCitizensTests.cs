@@ -103,13 +103,13 @@ public class GuideCitizensTests(ITestOutputHelper output)
     /// the mason, crops on two islands, farms behind a river, a small home island.</summary>
     [Theory]
     [InlineData("")]
-    [InlineData("proc_isles_g6_fair_ns_2_11_a_shj")]
-    [InlineData("proc_isles_g6_rand_ns_4_7_a_lh")]
-    [InlineData("proc_isles_g6_fair_rc_2_914_a_th")]
-    [InlineData("proc_isles_g6_fair_rc_2_470_a_sm")]
-    [InlineData("proc_isles_g6_fair_fc_2_2838_a_tl")]
-    [InlineData("proc_isles_g6_fair_ns_2_2542_a_ts")]
-    [InlineData("proc_isles_g6_rand_rc_2_137_a_tl")]
+    [InlineData("proc_isles_g7_fair_ns_2_11_a_shj")]
+    [InlineData("proc_isles_g7_rand_ns_4_7_a_lh")]
+    [InlineData("proc_isles_g7_fair_rc_2_914_a_th")]
+    [InlineData("proc_isles_g7_fair_rc_2_470_a_sm")]
+    [InlineData("proc_isles_g7_fair_fc_2_2838_a_tl")]
+    [InlineData("proc_isles_g7_fair_ns_2_2542_a_ts")]
+    [InlineData("proc_isles_g7_rand_rc_2_137_a_tl")]
     public void FollowingTheGuideLeadsToTheFirstCitizens(string map) => ReachesTheEnd(new Follower(map));
 
     /// <summary>With rivals, fires, pirates and natives.</summary>
@@ -188,7 +188,7 @@ public class GuideCitizensTests(ITestOutputHelper output)
     [Fact]
     public void WithoutAMountainEdgeTheBricksAreBought()
     {
-        var player = new Follower("proc_isles_g6_fair_ns_2_11_a_shj");
+        var player = new Follower("proc_isles_g7_fair_ns_2_11_a_shj");
         player.Play(60, until: GuideStep.Bricks);
         Assert.Equal(GuideStep.Bricks, player.Guide.Current);
         Assert.Equal((GuideTargetKind.BuyOffer, "bricks"), (player.Guide.Describe().Target.Kind, player.Guide.Describe().Target.DefId));
@@ -216,7 +216,7 @@ public class GuideCitizensTests(ITestOutputHelper output)
     [Fact]
     public void AWorkshopOutOfReachGetsItsGoodsInTheEnd()
     {
-        var player = new Follower("proc_isles_g6_fair_rc_2_914_a_th");
+        var player = new Follower("proc_isles_g7_fair_rc_2_914_a_th");
         player.Play(60, wanted: "weaver");
         var sim = player.Sim;
         var home = sim.State.Settlements.Values.First(s => s.OwnerId == Player);

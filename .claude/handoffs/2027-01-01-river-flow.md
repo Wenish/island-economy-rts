@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2027-01-01 · Updated: 2027-01-01
-Next step: WP-2, carver with arms, inflow and lake shapes
+Next step: WP-3, `RiverFlow.cs`
 
 ## Goal
 
@@ -11,12 +11,12 @@ and the water shows where it flows. Lakes get natural shapes. Rules: DD-166. Sty
 
 ## Acceptance criteria
 
-- [ ] No river without a lake or plain mountain as source, on generated maps and Four Isles. The validator rejects it
-- [ ] Forks, lakes with 1 and more outflows and mountain > lake > sea occur (the last only on Large and Huge)
-- [ ] Mean share of river and lake tiles at most: Tiny 2.5 %, Small 4.0, Medium 3.8, Large 3.2, Huge 3.4 (before: 1.5, 3.1, 3.4, 2.9, 3.1)
-- [ ] At least 90 % of the islands from Small up have a river, Tiny 35 to 45 %
-- [ ] Lakes: at least 12 tiles, no full rectangle, not nearly round, nowhere one tile wide, fit to mountain and coast
-- [ ] Generation does not fail more often and is not noticeably slower
+- [x] No river without a lake or plain mountain as source, on generated maps and Four Isles. The validator rejects it
+- [x] Forks, lakes with 1 and more outflows and mountain > lake > sea occur (the last only on Large and Huge)
+- [x] Mean share of river and lake tiles at most: Tiny 2.5 %, Small 4.0, Medium 3.8, Large 3.2, Huge 3.4 (before: 1.5, 3.1, 3.4, 2.9, 3.1)
+- [x] At least 90 % of the islands from Small up have a river, Tiny 35 to 45 %
+- [x] Lakes: at least 12 tiles, no full rectangle, not nearly round, nowhere one tile wide, fit to mountain and coast
+- [x] Generation does not fail more often and is not noticeably slower
 - [ ] Direction readable in a still picture and in motion, around bends and at forks, no flicker from far away
 - [ ] No bench section more than 10 % slower
 - [ ] Tests, client build, smoke test, chains scenario and network smoke green
@@ -40,7 +40,13 @@ and the water shows where it flows. Lakes get natural shapes. Rules: DD-166. Sty
 
 ### WP-1 Decision and docs [x]
 
-### WP-2 Map generator, validator, Four Isles, g7, tests [ ]
+### WP-2 Map generator, validator, Four Isles, g7, tests [x]
+
+Result: measured on 4,800 islands of 120 maps (share, islands with a river): Tiny 1.3 %, 37 %; Small 2.9 %, 96 %; Medium 3.2 %, 99 %;
+Large 2.8 %, 100 %; Huge 2.8 %, 100 %. No river without a source, 20 to 28 % of the lakes have more than one outflow, forks, inflows and
+three outflows occur. `LakeOutline.cs` draws the lakes. Generation as fast as before (median 56 ms, was 58), no failures.
+Four Isles: rivers and lakes are fixed data in MapGen. Cane Key (lake at the gold mountain) and Timberfall were searched by script so that
+mines, colonies (`chains`) and the battle scenario keep their room. All 1,956 tests, smoke test and chains scenario green.
 
 ### WP-3 `client/scripts/World/RiverFlow.cs` (no Godot, linked into the tests) [ ]
 

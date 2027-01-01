@@ -937,13 +937,17 @@ public static class ContentValidator
         return map;
     }
 
-    /// <summary>DD-016/DD-017 river shape rules: one tile wide (no 2×2 block), off the map border, never next to an
-    /// iron mountain (mine entrances), every river reaches the sea, every river end (river tile with at most one
-    /// orthogonal river neighbour) touches the sea, a plain mountain or a lake, every lake feeds a river and has at
-    /// least <paramref name="minLake"/> tiles.</summary>
+    /// <summary>DD-016/DD-166 river shape rules: one tile wide (no 2×2 block), off the map border, never next to an iron mountain
+    /// (mine entrances). Every river end (river tile with at most one orthogonal river neighbour) touches the sea, a plain mountain
+    /// or a lake, and at least one end is a source: a lake or a plain mountain. Every river reaches the sea, or it runs into a lake
+    /// that another river drains to the sea. Every lake feeds a river and has at least <paramref name="minLake"/> tiles.</summary>
     private static void ValidateRivers(TileMap map, string ctx, List<string> e, int minLake)
     {
-        var seen = new bool[map.TileCount];
+        // Number of the river or lake of a tile, from 1.
+        var body = new int[map.TileCount];
+        var bodies = 0;
+        var rivers = new List<(TilePos At, bool ReachesSea, HashSet<TilePos> LakeTiles)>();
+        var drained = new HashSet<int>();
         var stack = new Stack<TilePos>();
         for (var i = 0; i < map.TileCount; i++)
         {
@@ -959,51 +963,66 @@ public static class ContentValidator
                 if (map.HasIron(p.Offset(d.X, d.Y))) e.Add($"{ctx}: {(terrain == TerrainType.Lake ? "lake" : "river")} tile {p} touches an iron mountain.");
             if (terrain == TerrainType.Lake)
             {
-                if (!seen[i]) ValidateLake(map, ctx, e, p, seen, stack, minLake);
+                if (body[i] == 0) ValidateLake(map, ctx, e, p, body, ++bodies, stack, minLake);
                 continue;
             }
             if (IsRiver(map, p.Offset(1, 0)) && IsRiver(map, p.Offset(0, 1)) && IsRiver(map, p.Offset(1, 1)))
                 e.Add($"{ctx}: river wider than one tile at {p}.");
+            if (body[i] == 0) rivers.Add(ValidateRiver(map, ctx, e, p, body, ++bodies, stack));
+        }
+
+        foreach (var river in rivers.Where(r => r.ReachesSea))
+            foreach (var t in river.LakeTiles) drained.Add(body[map.Index(t)]);
+        foreach (var river in rivers)
+            if (!river.ReachesSea && !river.LakeTiles.Any(t => drained.Contains(body[map.Index(t)])))
+                e.Add($"{ctx}: river at {river.At} does not reach the sea.");
+    }
+
+    /// <summary>Checks the ends of one river (4-connected) and gives the lake tiles at its ends.</summary>
+    private static (TilePos At, bool ReachesSea, HashSet<TilePos> LakeTiles) ValidateRiver(TileMap map, string ctx, List<string> e, TilePos start,
+        int[] body, int number, Stack<TilePos> stack)
+    {
+        var reachesSea = false;
+        var spring = false;
+        var lakeTiles = new HashSet<TilePos>();
+        body[map.Index(start)] = number;
+        stack.Push(start);
+        while (stack.TryPop(out var t))
+        {
             var riverNeighbours = 0;
-            var source = false;
+            bool sea = false, mountain = false;
+            TilePos? lake = null;
             foreach (var d in TilePos.Orthogonal)
             {
-                var n = p.Offset(d.X, d.Y);
-                if (IsRiver(map, n)) riverNeighbours++;
-                else if (map.IsWater(n) || IsTerrain(map, n, TerrainType.Lake) || IsTerrain(map, n, TerrainType.Rock) && !map.HasIron(n)) source = true;
+                var n = t.Offset(d.X, d.Y);
+                if (map.IsWater(n)) sea = true;
+                else if (IsTerrain(map, n, TerrainType.Lake)) lake = n;
+                else if (IsTerrain(map, n, TerrainType.Rock) && !map.HasIron(n)) mountain = true;
+                if (!IsRiver(map, n)) continue;
+                riverNeighbours++;
+                if (body[map.Index(n)] != 0) continue;
+                body[map.Index(n)] = number;
+                stack.Push(n);
             }
-            if (riverNeighbours <= 1 && !source) e.Add($"{ctx}: river ends at {p} without sea, mountain or lake.");
-            if (seen[i]) continue;
-
-            // New river component: it must touch water somewhere.
-            var reachesSea = false;
-            seen[i] = true;
-            stack.Push(p);
-            while (stack.TryPop(out var t))
-            {
-                foreach (var d in TilePos.Orthogonal)
-                {
-                    var n = t.Offset(d.X, d.Y);
-                    if (map.IsWater(n)) reachesSea = true;
-                    if (!IsRiver(map, n) || seen[map.Index(n)]) continue;
-                    seen[map.Index(n)] = true;
-                    stack.Push(n);
-                }
-            }
-            if (!reachesSea) e.Add($"{ctx}: river at {p} does not reach the sea.");
+            reachesSea |= sea;
+            if (riverNeighbours > 1) continue;
+            if (lake is { } l) lakeTiles.Add(l);
+            spring |= mountain;
+            if (!sea && !mountain && lake is null) e.Add($"{ctx}: river ends at {t} without sea, mountain or lake.");
         }
+        if (!spring && lakeTiles.Count == 0) e.Add($"{ctx}: river at {start} has no source (lake or mountain without iron).");
+        return (start, reachesSea, lakeTiles);
     }
 
     /// <summary>DD-018 smallest lake on any map.</summary>
     public const int MinLake = 12;
 
-    /// <summary>A lake component (4-connected) must have a river flowing out of it and at least
-    /// <paramref name="minLake"/> tiles.</summary>
-    private static void ValidateLake(TileMap map, string ctx, List<string> e, TilePos start, bool[] seen, Stack<TilePos> stack, int minLake)
+    /// <summary>A lake (4-connected) must touch a river and have at least <paramref name="minLake"/> tiles.</summary>
+    private static void ValidateLake(TileMap map, string ctx, List<string> e, TilePos start, int[] body, int number, Stack<TilePos> stack, int minLake)
     {
         var feedsRiver = false;
         var size = 0;
-        seen[map.Index(start)] = true;
+        body[map.Index(start)] = number;
         stack.Push(start);
         while (stack.TryPop(out var t))
         {
@@ -1012,8 +1031,8 @@ public static class ContentValidator
             {
                 var n = t.Offset(d.X, d.Y);
                 if (IsRiver(map, n)) feedsRiver = true;
-                if (!IsTerrain(map, n, TerrainType.Lake) || seen[map.Index(n)]) continue;
-                seen[map.Index(n)] = true;
+                if (!IsTerrain(map, n, TerrainType.Lake) || body[map.Index(n)] != 0) continue;
+                body[map.Index(n)] = number;
                 stack.Push(n);
             }
         }

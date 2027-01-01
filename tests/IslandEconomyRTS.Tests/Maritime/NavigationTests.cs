@@ -236,7 +236,7 @@ public class ShipMovementTests
     public void AShipStuckInFrontOfARockTakesANewPath()
     {
         var config = MatchConfigs.QuickPlay("Tester", 7).Calm();
-        config.MapId = "proc_isles_g6_fair_rc_2_3800_a_mm";
+        config.MapId = "proc_isles_g7_fair_rc_2_3800_a_mm";
         var sim = MatchFactory.Create(TestUtil.Content, config);
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
         var ship = sim.State.Ships.Values.First(s => s.OwnerId == 1);

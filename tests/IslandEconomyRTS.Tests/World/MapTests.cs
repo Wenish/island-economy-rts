@@ -94,7 +94,7 @@ public class MapTests
         var east = Map.GetIslandIndex("east_isle");
         var west = Map.GetIslandTiles(Map.GetIslandIndex("west_isle"));
         Assert.Contains(west, t => Map.GetTerrain(t) == TerrainType.River);
-        Assert.Contains(west, t => Map.GetTerrain(t) == TerrainType.Lake); // DD-017 showcase: a lake river
+        Assert.Contains(west, t => Map.GetTerrain(t) == TerrainType.Lake); // a lake river
         foreach (var tile in west)
         {
             var mirror = new TilePos(Map.Width - 1 - tile.X, Map.Height - 1 - tile.Y);
@@ -103,29 +103,39 @@ public class MapTests
         }
     }
 
+    /// <summary>DD-166 on Four Isles: a river from a mountain on the start islands, the others flow out of lakes.</summary>
     [Fact]
-    public void RiverCountPerIsland_RespectsSizeClasses()
+    public void RiversPerIsland()
     {
-        for (var i = 0; i < Map.Islands.Count; i++)
+        int Rivers(string id) => Components(id, TerrainType.River).Count;
+        int Lakes(string id) => Components(id, TerrainType.Lake).Count;
+        Assert.Equal((2, 1), (Rivers("west_isle"), Lakes("west_isle")));
+        Assert.Equal((2, 1), (Rivers("east_isle"), Lakes("east_isle")));
+        Assert.Equal((1, 1), (Rivers("sugar_isle"), Lakes("sugar_isle")));
+        Assert.Equal((1, 1), (Rivers("timber_isle"), Lakes("timber_isle")));
+        Assert.Equal((0, 0), (Rivers("trader_islet"), Lakes("trader_islet")));
+    }
+
+    private static List<HashSet<TilePos>> Components(string island, TerrainType kind)
+    {
+        var seen = new HashSet<TilePos>();
+        var found = new List<HashSet<TilePos>>();
+        foreach (var start in Map.GetIslandTiles(Map.GetIslandIndex(island)).Where(t => Map.GetTerrain(t) == kind))
         {
-            var tiles = Map.GetIslandTiles(i);
-            var seen = new HashSet<TilePos>();
-            var rivers = 0;
-            foreach (var start in tiles.Where(t => Map.GetTerrain(t) == TerrainType.River))
+            if (!seen.Add(start)) continue;
+            var part = new HashSet<TilePos> { start };
+            var stack = new Stack<TilePos>([start]);
+            while (stack.TryPop(out var t))
+            foreach (var d in TilePos.Orthogonal)
             {
-                if (!seen.Add(start)) continue;
-                rivers++;
-                var stack = new Stack<TilePos>([start]);
-                while (stack.TryPop(out var t))
-                foreach (var d in TilePos.Orthogonal)
-                {
-                    var n = t.Offset(d.X, d.Y);
-                    if (Map.InBounds(n) && Map.GetTerrain(n) == TerrainType.River && seen.Add(n)) stack.Push(n);
-                }
+                var n = t.Offset(d.X, d.Y);
+                if (!Map.InBounds(n) || Map.GetTerrain(n) != kind || !seen.Add(n)) continue;
+                part.Add(n);
+                stack.Push(n);
             }
-            var island = Map.Islands[i];
-            Assert.True(rivers <= RiverCarver.MaxRiversFor(tiles.Count, island.Settleable), $"{island.Id}: {rivers} rivers on {tiles.Count} tiles");
+            found.Add(part);
         }
+        return found;
     }
 
     [Theory]
@@ -176,27 +186,40 @@ public class MapTests
     [Fact]
     public void Validator_AcceptsTheCarvedRivers() => Assert.Empty(ContentValidator.ValidateMapDefinition(Db, Map.Definition));
 
-    /// <summary>DD-018: every map needs lakes of at least 12 tiles; Four Isles' start islands (Large class) carry one
-    /// round 18–30 tile lake each.</summary>
-    [Fact]
-    public void FourIsles_StartIslandsHaveOneRoundLakeOfLargeClassSize()
+    /// <summary>DD-166: every river has a lake or a mountain as its source. A river from the mountain may end in a lake that
+    /// drains to the sea.</summary>
+    [Theory]
+    [InlineData("coastToCoast", "has no source")]
+    [InlineData("inflow", null)]
+    [InlineData("inflowWithoutOutflow", "does not reach the sea")]
+    public void Validator_ChecksRiverSources(string kind, string? error)
     {
-        foreach (var id in new[] { "west_isle", "east_isle" })
+        var rows = Map.Definition.Rows.Select(r => r.ToCharArray()).ToArray();
+        if (kind == "coastToCoast")
         {
-            var lake = Map.GetIslandTiles(Map.GetIslandIndex(id)).Where(t => Map.GetTerrain(t) == TerrainType.Lake).ToList();
-            Assert.InRange(lake.Count, 18, 30);
-            var set = lake.ToHashSet();
-            // One 4-connected component, every tile with at least two lake neighbours (no tails or bars).
-            var seen = new HashSet<TilePos> { lake[0] };
-            var stack = new Stack<TilePos>([lake[0]]);
-            while (stack.Count > 0)
-            {
-                var p = stack.Pop();
-                foreach (var d in TilePos.Orthogonal)
-                    if (set.Contains(p.Offset(d.X, d.Y)) && seen.Add(p.Offset(d.X, d.Y))) stack.Push(p.Offset(d.X, d.Y));
-            }
-            Assert.Equal(lake.Count, seen.Count);
-            Assert.All(lake, t => Assert.True(TilePos.Orthogonal.Count(d => set.Contains(t.Offset(d.X, d.Y))) >= 2));
+            for (var x = 0; x < rows[59].Length; x++)
+                if (rows[59][x] is not ('~' or ':') && x < 70) rows[59][x] = 'w';
+        }
+        else
+        {
+            // From the quarry mountain of Westerholm (34,47) west into the lake.
+            for (var x = 30; x <= 33; x++) rows[47][x] = 'w';
+            if (kind == "inflowWithoutOutflow") rows[52][28] = rows[52][27] = 'g';
+        }
+        var errors = ContentValidator.ValidateMapDefinition(Db, Map.Definition with { Rows = rows.Select(r => new string(r)).ToArray() });
+        if (error is null) Assert.Empty(errors);
+        else Assert.Contains(errors, e => e.Contains(error));
+    }
+
+    /// <summary>DD-166: the lakes of Four Isles have natural outlines, those of the start islands (Large class) 18–30 tiles.</summary>
+    [Fact]
+    public void FourIsles_LakesHaveNaturalShapes()
+    {
+        foreach (var (id, min, max) in new[] { ("west_isle", 18, 30), ("east_isle", 18, 30), ("sugar_isle", 12, 18), ("timber_isle", 12, 25) })
+        {
+            var lake = Assert.Single(Components(id, TerrainType.Lake));
+            Assert.InRange(lake.Count, min, max);
+            Assert.True(LakeOutline.IsNatural(lake.Select(Map.Index).ToHashSet(), Map.Width), id);
         }
     }
 

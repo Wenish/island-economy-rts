@@ -34,7 +34,7 @@ var islands = new List<IslandSpec>
 
 foreach (var isl in islands) Paint(isl);
 var ground = (char[])t.Clone(); // grass and forest below the mountains
-// Hand-shaped ridges: the rivers spring from them. WorkFaces gives them their final outline.
+// Hand-shaped ridges: rivers spring from them. WorkFaces gives them their final outline.
 Ridge(31, (39, 41), (38, 43), (37, 44), (38, 44), (40, 45), (41, 45), (43, 45));
 Ridge(47, (35, 37), (34, 39), (34, 40), (36, 43), (38, 45), (41, 45), (42, 44));
 Ridge(33, (26, 29), (25, 30), (24, 30), (24, 29), (25, 27));
@@ -43,66 +43,17 @@ Ridge(111, (29, 33), (28, 34), (28, 35), (29, 36), (31, 36), (34, 37));
 Ridge(118, (43, 45), (41, 46), (40, 47), (41, 47), (43, 48), (43, 46), (44, 45));
 Ridge(124, (30, 32), (29, 33), (28, 34), (28, 33), (29, 31));
 
-// Drop land not 4-connected to its island's centre (no diagonal-only specks). Once before carving (rivers see
-// the final coast) and once after the mirror.
+// Drop land not 4-connected to its island's centre (no diagonal-only specks). Once before the rivers
+// and once after the mirror.
 var centres = new Dictionary<int, (int X, int Y)>
 {
     [1] = (38, 42), [2] = (W - 1 - 38, H - 1 - 42), [3] = (120, 38), [4] = (38, 120), [5] = (80, 80),
 };
 Prune();
 
-// DD-016/DD-017 rivers: carved before the mirror so start island B gets the exact same rivers and lakes. The
-// showcase forces kinds: the start islands get a mountain and a lake river, Timberfall a coast-to-coast river,
-// Cane Key rolls freely. Forced islands retry further streams until every forced kind fits (deterministic).
-// Only the start islands' lake differs from the pre-DD-018 map (round lake, 18–30 tiles); other islands keep the
-// grown-pond defaults, so their rivers are unchanged.
-var ironMarkers = new Dictionary<int, (int X, int Y)[]> { [1] = [(42, 35)], [3] = [], [4] = [(32, 113), (44, 121)] };
-var forcedKinds = new Dictionary<int, RiverKind[]>
-{
-    [1] = [RiverKind.Mountain, RiverKind.Lake],
-    [4] = [RiverKind.Through],
-};
-var riverInfo = new List<string>();
-foreach (var isl in islands.Where(i => ironMarkers.ContainsKey(i.Number)))
-{
-    var land = 0;
-    for (var i = 0; i < t.Length; i++)
-        if (owner[i] == isl.Number && t[i] != Ocean) land++;
-    var harbour = new TilePos(
-        (int)Math.Round(isl.Cx + Math.Cos(isl.HarbourAngle) * isl.Radius * 0.75),
-        (int)Math.Round(isl.Cy + Math.Sin(isl.HarbourAngle) * isl.Radius * 0.75));
-    var kinds = forcedKinds.GetValueOrDefault(isl.Number);
-    var options = new RiverCarveOptions
-    {
-        MaxRivers = RiverCarver.MaxRiversFor(land, settleable: true),
-        Kinds = kinds,
-        // DD-018: the start islands (Large class) get a round organic lake of 18–30 tiles.
-        RoundLakes = isl.Number == 1,
-        LakeMinSize = isl.Number == 1 ? 18 : 6,
-        LakeMaxSize = isl.Number == 1 ? 30 : 9,
-        IronMarkers = ironMarkers[isl.Number].Select(m => new TilePos(m.X, m.Y)).ToArray(),
-        // Start islands keep a wider harbour disc: Quick Play's first Trading Post area stays free of rivers.
-        KeepClear = [(harbour, isl.Number == 1 ? 12 : 8)],
-    };
-    var number = isl.Number;
-    IReadOnlyList<CarvedRiver>? carved = null;
-    for (var attempt = 0; attempt < 64; attempt++)
-    {
-        var copy = (char[])t.Clone();
-        var result = RiverCarver.Carve(copy, W, H, i => owner[i] == number && copy[i] != Ocean, options,
-            new SimRandom(0xA1C4, stream: (ulong)(number + 16 * attempt)));
-        if (kinds is not null && result.Count < kinds.Length) continue;
-        Array.Copy(copy, t, t.Length);
-        carved = result;
-        break;
-    }
-    if (carved is null) throw new InvalidOperationException($"{isl.Id}: forced rivers could not be carved.");
-    riverInfo.Add($"{isl.Id} land={land} max={options.MaxRivers} rivers=[{string.Join(",", carved.Select(r => $"{r.Kind}:{r.Path.Length}{(r.Lake.Length > 0 ? $"+lake{r.Lake.Length}" : "")}"))}]");
-}
-
-var carvedTerrain = (char[])t.Clone();
+var drawnTerrain = (char[])t.Clone();
 // DD-090: the final outlines have straight faces of 2 and more tiles, so every side offers sites for mines and quarries (2x1).
-// Applied after the rivers, which therefore keep their course. Every row: y, first and last rock tile.
+// Every row: y, first and last rock tile.
 // The soil (SoilMap) is seeded by the number of grass and forest tiles: every island keeps its number of rock tiles, else its
 // fertile ground moves.
 WorkFaces((42, 35), (31, 38, 42), (32, 38, 42), (33, 37, 44), (34, 37, 44), (35, 42, 45), (36, 42, 45), (37, 43, 45));
@@ -113,8 +64,21 @@ WorkFaces((32, 113), (111, 29, 33), (112, 29, 33), (113, 28, 35), (114, 28, 35),
 WorkFaces((44, 121), (118, 42, 45), (119, 42, 45), (120, 40, 47), (121, 40, 47), (122, 43, 48), (123, 43, 48));
 WorkFaces((31, 126), (125, 28, 33), (126, 28, 33), (127, 29, 34), (128, 29, 34));
 
-foreach (var g in Enumerable.Range(0, t.Length).Where(i => owner[i] != 0 && (t[i] == Rock) != (carvedTerrain[i] == Rock)).GroupBy(i => owner[i]))
+foreach (var g in Enumerable.Range(0, t.Length).Where(i => owner[i] != 0 && (t[i] == Rock) != (drawnTerrain[i] == Rock)).GroupBy(i => owner[i]))
     if (g.Sum(i => t[i] == Rock ? 1 : -1) is var more and not 0) throw new InvalidOperationException($"Island {g.Key}: {more} rock tiles too many.");
+
+// DD-166 rivers and lakes, drawn by hand before the mirror so start island B gets exactly the same ones. The start islands have a
+// mountain river and a lake with one outflow, Timberfall and Cane Key a lake with one outflow. They leave room for the mines and for
+// the colonies and battles of the scenarios.
+// Every island keeps its number of grass and forest tiles, else its fertile ground moves (see WorkFaces).
+// Every row: y, first and last tile.
+Water(River, (31, 20, 20), (32, 20, 23), (33, 23, 23), (34, 23, 23), (35, 23, 23), (36, 23, 23), (37, 23, 24), (37, 28, 29), (38, 24, 28));
+Water(Lake, (43, 29, 30), (44, 28, 31), (45, 28, 31), (46, 27, 30), (47, 27, 29), (48, 27, 28), (49, 27, 28));
+Water(River, (50, 28, 28), (51, 28, 28), (52, 27, 28), (53, 26, 27), (54, 26, 26), (55, 25, 26), (56, 25, 25), (57, 25, 25));
+Water(Lake, (118, 36, 38), (119, 35, 38), (120, 34, 37), (121, 34, 37), (122, 34, 36), (123, 34, 35));
+Water(River, (121, 20, 21), (121, 29, 33), (122, 21, 23), (122, 25, 29), (123, 23, 25));
+Water(Lake, (41, 124, 127), (42, 123, 127), (43, 123, 126), (44, 123, 125));
+Water(River, (45, 123, 123), (46, 123, 123), (47, 123, 123), (48, 123, 123), (49, 122, 123), (50, 122, 122), (51, 122, 122));
 
 // Start island B = point mirror of A through the map centre (fair starts).
 for (var y = 0; y < H; y++)
@@ -196,8 +160,8 @@ var doc = new Dictionary<string, object?>
     {
         Island("west_isle", "Westerholm", 38, 42, "start", true, ["grain"], [("rock", 1.0), ("forest", 1.0), ("fish", 1.0)], (42, 35)),
         Island("east_isle", "Osterholm", W - 1 - 38, H - 1 - 42, "start", true, ["grain"], [("rock", 1.0), ("forest", 1.0), ("fish", 1.0)], (W - 1 - 42, H - 1 - 35)),
-        Island("sugar_isle", "Cane Key", 120, 38, "agricultural", true, ["grain", "sugarcane"], [("rock", 1.0), ("fish", 1.0)]),
-        Island("timber_isle", "Timberfall", 38, 120, "resource", true, ["grain"], [("rock", 1.0), ("forest", 1.5), ("fish", 1.5)], (32, 113), (44, 121)),
+        Island("sugar_isle", "Cane Key", 120, 38, "agricultural", true, ["grain", "sugarcane", "tobacco", "grapes"], [("rock", 1.0), ("fish", 1.0)]),
+        Island("timber_isle", "Timberfall", 38, 120, "resource", true, ["grain", "spices", "cotton", "cocoa"], [("rock", 1.0), ("forest", 1.5), ("fish", 1.5)], (32, 113), (44, 121)),
         Island("trader_islet", "Free Harbour", 80, 80, "neutral", false, [], []),
     },
     ["startPositions"] = new object[]
@@ -213,10 +177,10 @@ var doc = new Dictionary<string, object?>
     ["rows"] = rows,
 };
 
+((Dictionary<string, object>)((object[])doc["islands"]!)[2])["goldDeposits"] = new[] { Pos(126, 37) }; // Cane Key
 var json = JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 File.WriteAllText(output, json.Replace("\r\n", "\n") + "\n");
 Console.WriteLine($"Wrote {output}: spawnA={spawnA} spawnB={spawnB} trader={traderDock}");
-foreach (var line in riverInfo) Console.WriteLine(line);
 return;
 
 // --- helpers -----------------------------------------------------------------------------------------
@@ -243,6 +207,16 @@ void Prune()
     }
     for (var i = 0; i < t.Length; i++)
         if (t[i] != Ocean && !keep[i]) { t[i] = Ocean; owner[i] = 0; }
+}
+
+void Water(char kind, params (int Y, int Left, int Right)[] rows)
+{
+    foreach (var (y, left, right) in rows)
+        for (var x = left; x <= right; x++)
+        {
+            if (owner[Idx(x, y)] == 0 || t[Idx(x, y)] is not (Grass or Forest)) throw new InvalidOperationException($"No room for water at {x},{y}");
+            t[Idx(x, y)] = kind;
+        }
 }
 
 void Ridge(int y, params (int Left, int Right)[] rows)

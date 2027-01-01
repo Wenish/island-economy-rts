@@ -888,7 +888,7 @@ public sealed partial class SmokeTest : Node
             CheckUnits();
                 CheckMountainShapes(Sim.Map);
                 // Generated maps have other outlines, reefs and springs.
-                foreach (var id in new[] { "proc_isles_g6_rand_ns_2_5_a_tl", "proc_isles_g6_rand_ns_4_77_20_th" }) CheckMountainShapes(TileMap.FromDefinition(ProceduralMaps.TryCreate(id)!));
+                foreach (var id in new[] { "proc_isles_g7_rand_ns_2_5_a_tl", "proc_isles_g7_rand_ns_4_77_20_th" }) CheckMountainShapes(TileMap.FromDefinition(ProceduralMaps.TryCreate(id)!));
                 CheckMountainNiches();
                 CheckNativeVillage();
                 CheckHerds();

@@ -32,7 +32,7 @@ function Wait-Log([string]$name, [string]$pattern, $process) {
 
 try {
     # The generated map has native villages: buildings from the first tick on, whose looks host and guest compare (DD-120).
-    $hostProc = Start-Godot "host" @("--direct-host", "$Port", "--map", "proc_isles_g6_rand_ns_2_5_a_tl")
+    $hostProc = Start-Godot "host" @("--direct-host", "$Port", "--map", "proc_isles_g7_rand_ns_2_5_a_tl")
     if (-not (Wait-Log "host" "hosting on TCP" $hostProc)) { Get-Content (Join-Path $logs "host"); exit 1 }
     $guestProc = Start-Godot "guest" @("--direct-join", "127.0.0.1:$Port")
     $procs = @($hostProc, $guestProc)

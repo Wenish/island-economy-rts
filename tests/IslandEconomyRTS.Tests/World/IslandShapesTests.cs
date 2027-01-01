@@ -60,7 +60,7 @@ public class IslandShapesTests
     [Fact]
     public void Lakes_and_rivers_scale_with_the_class()
     {
-        Assert.Equal((0.0, 0, 0), IslandPainter.LakesFor(IslandSizeClass.Tiny));
+        Assert.Equal((0.50, 12, 12), IslandPainter.LakesFor(IslandSizeClass.Tiny));
         Assert.Equal((0.25, 12, 18), IslandPainter.LakesFor(IslandSizeClass.Small));
         Assert.Equal((0.30, 15, 25), IslandPainter.LakesFor(IslandSizeClass.Medium));
         Assert.Equal((0.35, 20, 32), IslandPainter.LakesFor(IslandSizeClass.Large));
@@ -69,9 +69,11 @@ public class IslandShapesTests
         Assert.Equal((3, 5), IslandPainter.RiversFor(IslandSizeClass.Huge));
         for (var seed = 1; seed <= 10; seed++)
         {
+            // DD-166: a Tiny island has no river or one from a mountain or a lake of 12 tiles.
             var s = Make(IslandSizeClass.Tiny, IslandArchetype.Round, false, seed, out _)!;
             IslandPainter.CarveRivers(s, new SimRandom((ulong)seed, stream: 9));
-            Assert.DoesNotContain(RiverCarver.LakeChar, s.T);
+            Assert.Contains(s.T.Count(c => c == RiverCarver.LakeChar), new[] { 0, 12 });
+            Assert.InRange(s.Rivers, 0, 1);
         }
     }
 

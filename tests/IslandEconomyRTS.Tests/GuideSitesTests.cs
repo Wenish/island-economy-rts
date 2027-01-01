@@ -102,10 +102,10 @@ public class GuideSitesTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("")]
-    [InlineData("proc_isles_g6_fair_ns_2_11_a_shj")]
-    [InlineData("proc_isles_g6_fair_ns_2_3333_a_mm")]
-    [InlineData("proc_isles_g6_rand_ns_2_222_a_tl")]
-    [InlineData("proc_isles_g6_rand_ns_4_7_a_lh")]
+    [InlineData("proc_isles_g7_fair_ns_2_11_a_shj")]
+    [InlineData("proc_isles_g7_fair_ns_2_3333_a_mm")]
+    [InlineData("proc_isles_g7_rand_ns_2_222_a_tl")]
+    [InlineData("proc_isles_g7_rand_ns_4_7_a_lh")]
     public void ATownBuiltOnTheSuggestionsWorks(string mapId)
     {
         var town = new Town(mapId);

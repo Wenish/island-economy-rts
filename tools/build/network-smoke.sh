@@ -28,7 +28,7 @@ wait_for() {
 }
 # The host opens a lobby and starts as soon as the guest took the free player slot.
 # The generated map has native villages: buildings from the first tick on, whose looks host and guest compare (DD-120).
-"$editor" "${args[@]}" --direct-host "$port" --map proc_isles_g6_rand_ns_2_5_a_tl >"$logs/host" 2>&1 &
+"$editor" "${args[@]}" --direct-host "$port" --map proc_isles_g7_rand_ns_2_5_a_tl >"$logs/host" 2>&1 &
 pid=$!
 wait_for host "hosting on TCP"
 failed=0

@@ -2,38 +2,70 @@ using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Simulation.World;
 
-/// <summary>DD-017 river source kinds. Every river has a visible origin; none starts or ends inland in nothing.</summary>
+/// <summary>Where a river comes from (DD-166): no river starts or ends inland in nothing, and none crosses an island without a source.</summary>
 public enum RiverKind
 {
     /// <summary>Springs 4-adjacent to a plain (non-iron) mountain and flows to the sea.</summary>
     Mountain,
-    /// <summary>Flows out of an inland lake to the sea (grown ponds 3–9 tiles; DD-018 round lakes 12–45 tiles by island class).</summary>
+    /// <summary>Flows out of a lake to the sea.</summary>
     Lake,
-    /// <summary>Cuts the island from coast to coast (both ends at the sea).</summary>
-    Through,
 }
 
-/// <summary>One carved river: tile indices along the river (Mountain/Lake: head to mouth, Through: mouth to
-/// mouth) and, for <see cref="RiverKind.Lake"/>, the lake tiles (empty otherwise).</summary>
-public sealed record CarvedRiver(RiverKind Kind, int[] Path, int[] Lake);
+/// <summary>One carved river system: the main course <paramref name="Path"/> from its head to the sea and, for
+/// <see cref="RiverKind.Lake"/>, the lake tiles (empty otherwise).</summary>
+public sealed record CarvedRiver(RiverKind Kind, int[] Path, int[] Lake)
+{
+    /// <summary>Further courses to the sea: other outflows of the lake, or a fork whose first tile lies beside a tile of <see cref="Path"/>.</summary>
+    public IReadOnlyList<int[]> Arms { get; init; } = [];
 
-/// <summary>Options for <see cref="RiverCarver.Carve"/>. Technical defaults (DD-016, DD-017), not balance.</summary>
+    /// <summary>River from a mountain spring into the lake, empty if there is none.</summary>
+    public int[] Inflow { get; init; } = [];
+
+    /// <summary>Basic shape of the lake.</summary>
+    public LakeShape? Shape { get; init; }
+
+    public int Mouths => 1 + Arms.Count;
+
+    /// <summary>All river tiles, lake excluded.</summary>
+    public IEnumerable<int> Course => Path.Concat(Arms.SelectMany(a => a)).Concat(Inflow);
+
+    public int WaterTiles => Path.Length + Lake.Length + Inflow.Length + Arms.Sum(a => a.Length);
+}
+
+/// <summary>Options for <see cref="RiverCarver.Carve"/>. Technical defaults (DD-016, DD-017, DD-166), not balance.</summary>
 public sealed record RiverCarveOptions
 {
-    /// <summary>Lower bound of the random river target (the carved count may still be lower if no path fits).</summary>
+    /// <summary>Lower bound of the random target of river mouths (the carved count may still be lower if no path fits).</summary>
     public int MinRivers { get; init; }
 
-    /// <summary>Upper bound of the random river target, see <see cref="RiverCarver.MaxRiversFor"/>.</summary>
+    /// <summary>Upper bound of river mouths, see <see cref="RiverCarver.MaxRiversFor"/>.</summary>
     public int MaxRivers { get; init; }
 
-    /// <summary>Forced kinds (MapGen showcase): when set, the carver tries exactly these rivers in this order
-    /// (ignoring Min/MaxRivers and the weights) and skips a kind that does not fit instead of falling back.</summary>
+    /// <summary>Forced kinds (MapGen): when set, the carver tries exactly these rivers in this order (ignoring Min/MaxRivers and the
+    /// weights) and skips a kind that does not fit instead of falling back.</summary>
     public IReadOnlyList<RiverKind>? Kinds { get; init; }
 
-    /// <summary>Kind weights for the seeded pick among the feasible kinds (DD-017 defaults 0.5 / 0.3 / 0.2).</summary>
+    /// <summary>Kind weights for the seeded pick among the feasible kinds.</summary>
     public double MountainWeight { get; init; } = 0.5;
-    public double LakeWeight { get; init; } = 0.3;
-    public double ThroughWeight { get; init; } = 0.2;
+    public double LakeWeight { get; init; } = 0.5;
+
+    /// <summary>Most mouths of one river system: 1 = no forks and no second outflow.</summary>
+    public int MaxMouths { get; init; } = 1;
+
+    /// <summary>Chance of a second outflow of a lake, and of a third one after that.</summary>
+    public double OutflowChance { get; init; } = 0.7;
+
+    /// <summary>Chance that a river without a second outflow forks.</summary>
+    public double ForkChance { get; init; } = 0.45;
+
+    /// <summary>Chance that a river from a mountain nearby feeds the lake.</summary>
+    public double InflowChance { get; init; }
+
+    /// <summary>Most river and lake tiles of the island. Arms and inflows that do not fit are left out.</summary>
+    public int MaxWaterTiles { get; init; } = int.MaxValue;
+
+    /// <summary>Inflows must not cut any building land off the harbour (shared start islands).</summary>
+    public bool KeepWhole { get; init; }
 
     /// <summary>Iron deposit markers (rock tiles). Their orthogonally connected mountain is the iron mountain;
     /// rivers and lakes keep one tile off it so every mine entrance stays.</summary>
@@ -45,7 +77,7 @@ public sealed record RiverCarveOptions
 
     public int MinLength { get; init; } = 6;
 
-    /// <summary>Longest river (a through river may use this for each half).</summary>
+    /// <summary>Longest course (every arm on its own).</summary>
     public int MaxLength { get; init; } = 48;
 
     /// <summary>Smallest land region a river may cut off.</summary>
@@ -53,19 +85,16 @@ public sealed record RiverCarveOptions
 
     public double HarbourShareMin { get; init; } = 0.55;
 
-    /// <summary>Through rivers split the island in two: the harbour side keeps at least this share of the
-    /// building land (and the ≥ 3 iron mine faces), the far side at least <see cref="ThroughMinSideShare"/>.</summary>
-    public double ThroughHarbourShareMin { get; init; } = 0.5;
-    public double ThroughMinSideShare { get; init; } = 0.15;
+    /// <summary>Rivers with several mouths or an inflow may split the island: the harbour side keeps at least this share of the
+    /// building land (and the ≥ 3 iron mine faces), every other side at least <see cref="SplitMinSideShare"/>.</summary>
+    public double SplitHarbourShareMin { get; init; } = 0.5;
+    public double SplitMinSideShare { get; init; } = 0.15;
 
-    public int LakeMinSize { get; init; } = 3;
-    public int LakeMaxSize { get; init; } = 9;
+    /// <summary>Lake size (tiles), see <see cref="LakeOutline"/>.</summary>
+    public int LakeMinSize { get; init; } = 12;
+    public int LakeMaxSize { get; init; } = 20;
 
-    /// <summary>DD-018 round organic lakes: a target size in [LakeMinSize, LakeMaxSize] filled by a disc outline
-    /// with 2nd/3rd harmonic wobble (no bars, no tails). Default false keeps the grown ponds (MapGen, Four Isles).</summary>
-    public bool RoundLakes { get; init; }
-
-    /// <summary>Round lakes: smallest sea distance of the lake centre beyond the lake radius.</summary>
+    /// <summary>Smallest sea distance of a lake tile.</summary>
     public int LakeCoastMin { get; init; } = 4;
 
     /// <summary>DD-018 shared continents: only this region (true tiles) may hold rivers and lakes, 2 tiles off its
@@ -78,8 +107,8 @@ public sealed record RiverCarveOptions
 
 /// <summary>DD-016/DD-017: deterministic river carver used by MapGen and the runtime map generator. Works on a
 /// raw terrain char grid (legend chars <c>g f r w l</c>; anything outside <c>inIsland</c> counts as sea) before the
-/// beach pass. Each river is a <see cref="RiverKind"/>: it springs at a plain mountain, flows out of a small lake
-/// or crosses the island from coast to coast. Integer BFS, <see cref="SimRandom"/>, fixed neighbour order and
+/// beach pass. Each river springs at a plain mountain or flows out of a lake (<see cref="RiverKind"/>). It may fork, a lake may have
+/// several outflows and an inflow from a mountain (DD-166). Integer BFS, <see cref="SimRandom"/>, fixed neighbour order and
 /// row-major scans only, so the result is identical on all platforms.</summary>
 public static class RiverCarver
 {
@@ -88,7 +117,11 @@ public static class RiverCarver
     private const char GrassChar = 'g', ForestChar = 'f', RockChar = 'r';
     private const int MaxEqualSteps = 2;
     private const int MaxStraight = 4;
-    private const int LakeTileMinDist = 3;
+    /// <summary>Tiles between a fork and the head or the sea.</summary>
+    private const int ForkFromHead = 3, ForkFromSea = 4;
+    /// <summary>Length of an inflow, and how far it ends from the outflows of the lake.</summary>
+    private const int InflowMin = 3, InflowMax = 14, InflowApart = 4;
+    private const int ArmTries = 10;
 
     /// <summary>Island size classes (land tiles): non-settleable or &lt;150 → 0, small &lt;500 → 1,
     /// medium &lt;1200 → 2, large &lt;3000 → 3, huge (DD-018 continents) → 5.</summary>
@@ -110,15 +143,18 @@ public static class RiverCarver
         public required RiverCarveOptions O { get; init; }
         public required SimRandom Rng { get; init; }
         public int MountainMinDist { get; init; }
-        public int InteriorMinDist { get; init; }
-        /// <summary>Lake centre: InteriorMinDist, for round lakes at least the smallest lake radius + coast margin.</summary>
+        /// <summary>Middle of a lake: well inland, at least half the width of the smallest lake inside the coast margin.</summary>
         public int LakeMinDist { get; init; }
-        public int ThroughMinDist { get; init; }
         public int HarbourTile { get; init; } = -1;
         public bool CheckIron { get; init; }
+        /// <summary>River mouths and water tiles so far.</summary>
+        public int Mouths { get; set; }
+        public int Water { get; set; }
+        public int WaterLeft => O.MaxWaterTiles - Water;
+        public int MouthsLeft => O.Kinds is not null ? int.MaxValue : O.MaxRivers - Mouths;
     }
 
-    /// <summary>Carves up to a random target in [MinRivers, MaxRivers] rivers (or the forced
+    /// <summary>Carves up to a random target in [MinRivers, MaxRivers] river mouths (or the forced
     /// <see cref="RiverCarveOptions.Kinds"/>) into <paramref name="grid"/> (writes <see cref="RiverChar"/> and
     /// <see cref="LakeChar"/>). Each river picks its kind by seeded weight among the kinds that still fit.</summary>
     public static IReadOnlyList<CarvedRiver> Carve(char[] grid, int w, int h, Func<int, bool> inIsland, RiverCarveOptions o, SimRandom rng)
@@ -174,11 +210,7 @@ public static class RiverCarver
             O = o,
             Rng = rng,
             MountainMinDist = Math.Max(4, maxDist / 3),
-            InteriorMinDist = Math.Max(4, maxDist / 2),
-            LakeMinDist = o.RoundLakes
-                ? Math.Max(Math.Max(4, maxDist / 2), (int)Math.Ceiling(Math.Sqrt(o.LakeMinSize / Math.PI)) + o.LakeCoastMin)
-                : Math.Max(4, maxDist / 2),
-            ThroughMinDist = Math.Max(4, maxDist / 3),
+            LakeMinDist = Math.Max(Math.Max(4, maxDist / 2), o.LakeCoastMin + 1),
             HarbourTile = harbourTile,
             CheckIron = harbourTile >= 0 && o.IronMarkers.Count > 0,
         };
@@ -191,11 +223,10 @@ public static class RiverCarver
         }
 
         // Kinds that failed SourceTries times stay excluded: the island has no room for them.
-        var available = new List<RiverKind>(3);
+        var available = new List<RiverKind>(2);
         if (o.MountainWeight > 0) available.Add(RiverKind.Mountain);
         if (o.LakeWeight > 0) available.Add(RiverKind.Lake);
-        if (o.ThroughWeight > 0) available.Add(RiverKind.Through);
-        while (rivers.Count < target && available.Count > 0)
+        while (ctx.Mouths < target && available.Count > 0)
         {
             var kind = PickKind(available, o, rng);
             if (TryKind(ctx, kind) is { } river) Commit(ctx, river, rivers);
@@ -217,17 +248,14 @@ public static class RiverCarver
         return available[^1];
     }
 
-    private static double Weight(RiverKind k, RiverCarveOptions o) => k switch
-    {
-        RiverKind.Mountain => o.MountainWeight,
-        RiverKind.Lake => o.LakeWeight,
-        _ => o.ThroughWeight,
-    };
+    private static double Weight(RiverKind k, RiverCarveOptions o) => k == RiverKind.Mountain ? o.MountainWeight : o.LakeWeight;
 
     private static void Commit(Ctx c, CarvedRiver river, List<CarvedRiver> rivers)
     {
         foreach (var i in river.Lake) c.Grid[i] = LakeChar;
-        foreach (var i in river.Path) c.Grid[i] = RiverChar;
+        foreach (var i in river.Course) c.Grid[i] = RiverChar;
+        c.Mouths += river.Mouths;
+        c.Water += river.WaterTiles;
         rivers.Add(river);
     }
 
@@ -237,13 +265,8 @@ public static class RiverCarver
         {
             var source = PickTile(c, kind);
             if (source < 0) return null;
-            var river = kind switch
-            {
-                RiverKind.Mountain => MountainRiver(c, source),
-                RiverKind.Lake => LakeRiver(c, source),
-                _ => ThroughRiver(c, source),
-            };
-            if (river is not null) return river;
+            var river = kind == RiverKind.Mountain ? MountainRiver(c, source) : LakeRiver(c, source);
+            if (river is not null) return Extend(c, river);
         }
         return null;
     }
@@ -383,20 +406,20 @@ public static class RiverCarver
     private static bool IsCandidate(Ctx c, RiverKind kind, int i)
     {
         if (c.Forbidden[i] || IsCarved(c.Grid[i])) return false;
-        var min = kind switch
-        {
-            RiverKind.Mountain => c.MountainMinDist,
-            RiverKind.Lake => c.LakeMinDist,
-            _ => c.ThroughMinDist,
-        };
+        var min = kind == RiverKind.Mountain ? c.MountainMinDist : c.LakeMinDist;
         if (c.Dist[i] < min || NearCarved(c.Grid, i, c.W, c.H, kind == RiverKind.Lake ? 3 : 2)) return false;
-        if (kind != RiverKind.Mountain) return true;
+        return kind != RiverKind.Mountain || AtMountain(c, i);
+    }
+
+    /// <summary>Beside a plain mountain (forbidden tiles already exclude the iron mountains).</summary>
+    private static bool AtMountain(Ctx c, int i)
+    {
         var x = i % c.W;
         var y = i / c.W;
         foreach (var d in TilePos.Orthogonal)
         {
             var j = (y + d.Y) * c.W + x + d.X;
-            if (c.Mask[j] && c.Grid[j] == RockChar) return true; // forbidden already excludes tiles next to iron rock
+            if (c.Mask[j] && c.Grid[j] == RockChar) return true;
         }
         return false;
     }
@@ -422,82 +445,23 @@ public static class RiverCarver
     private static CarvedRiver? MountainRiver(Ctx c, int source)
     {
         var path = Walk(c, c.Dist, [source], [source], avoid: null);
-        if (path is null || path.Length < c.O.MinLength) return null;
-        return Usable(c, path, [], through: false) ? new CarvedRiver(RiverKind.Mountain, path, []) : null;
+        if (path is null || path.Length < c.O.MinLength || path.Length > c.WaterLeft) return null;
+        var river = new CarvedRiver(RiverKind.Mountain, path, []);
+        return Usable(c, river) ? river : null;
     }
 
-    /// <summary>A lake around <paramref name="centre"/> (grown pond or DD-018 round lake), then a river from a
-    /// lake-side head to the sea. Only the head touches the lake (the river leaves it straight).</summary>
+    /// <summary>A lake around <paramref name="centre"/> (<see cref="LakeOutline"/>), then a river from a lake-side head to the sea.
+    /// Only the head touches the lake (the river leaves it straight).</summary>
     private static CarvedRiver? LakeRiver(Ctx c, int centre)
     {
-        var inLake = c.O.RoundLakes ? RoundLake(c, centre) : GrownLake(c, centre);
-        if (inLake is null) return null;
-        return LakeOutflow(c, inLake);
-    }
-
-    /// <summary>DD-016 pond: grows tile by tile from <paramref name="centre"/> (corner-weighted), rejects bars and tails.</summary>
-    private static HashSet<int>? GrownLake(Ctx c, int centre)
-    {
-        var w = c.W;
-        var size = c.Rng.Next(c.O.LakeMinSize, c.O.LakeMaxSize + 1);
-        var lake = new List<int> { centre };
-        var inLake = new HashSet<int> { centre };
-        var frontier = new List<int>();
-        var frontierSeen = new HashSet<int>();
-        var weights = new List<int>();
-        while (lake.Count < size)
-        {
-            frontier.Clear();
-            frontierSeen.Clear();
-            weights.Clear();
-            var total = 0;
-            foreach (var t in lake)
-            foreach (var d in TilePos.Orthogonal)
-            {
-                var j = t + d.Y * w + d.X;
-                if (inLake.Contains(j) || !frontierSeen.Add(j) || !LakeTileOk(c, j)) continue;
-                var touching = 0;
-                foreach (var e in TilePos.Orthogonal)
-                    if (inLake.Contains(j + e.Y * w + e.X)) touching++;
-                var wgt = touching * touching; // 1, 4, 9: prefer corners (round ponds), the outline check drops tails
-                frontier.Add(j);
-                weights.Add(wgt);
-                total += wgt;
-            }
-            if (total == 0) break;
-            var pick = c.Rng.Next(total);
-            for (var k = 0; k < frontier.Count; k++)
-            {
-                pick -= weights[k];
-                if (pick >= 0) continue;
-                lake.Add(frontier[k]);
-                inLake.Add(frontier[k]);
-                break;
-            }
-        }
-        if (lake.Count < c.O.LakeMinSize) return null;
-        int minX = int.MaxValue, maxX = int.MinValue, minY = int.MaxValue, maxY = int.MinValue;
-        foreach (var t in lake)
-        {
-            minX = Math.Min(minX, t % w);
-            maxX = Math.Max(maxX, t % w);
-            minY = Math.Min(minY, t / w);
-            maxY = Math.Max(maxY, t / w);
-        }
-        if (maxX == minX || maxY == minY) return null; // straight bar
-        // Compact pond: outline at most 2 edges longer than the shortest possible for this size (no tails).
-        var perimeter = 0;
-        foreach (var t in lake)
-        foreach (var d in TilePos.Orthogonal)
-            if (!inLake.Contains(t + d.Y * w + d.X)) perimeter++;
-        var side = 0;
-        while (side * side < 4 * lake.Count) side++;
-        if (perimeter > 2 * side + 2) return null;
-        return inLake;
+        var max = Math.Min(c.O.LakeMaxSize, c.WaterLeft - c.O.MinLength);
+        if (max < c.O.LakeMinSize) return null;
+        var lake = LakeOutline.Draw(c.Grid, c.W, c.H, centre, c.O.LakeMinSize, max, c.Dist, i => LakeTileOk(c, i), c.Rng, out var shape);
+        return lake is null ? null : LakeOutflow(c, lake, shape);
     }
 
     /// <summary>River from a lake-side head to the sea (only the head touches the lake).</summary>
-    private static CarvedRiver? LakeOutflow(Ctx c, HashSet<int> inLake)
+    private static CarvedRiver? LakeOutflow(Ctx c, HashSet<int> inLake, LakeShape shape)
     {
         var w = c.W;
         // Head: a free tile next to the lake, nearest to the sea (random among the nearest).
@@ -519,148 +483,180 @@ public static class RiverCarver
         var head = heads[c.Rng.Next(heads.Count)];
 
         var avoid = new bool[c.Grid.Length];
-        foreach (var t in inLake)
+        AvoidAround(avoid, sortedLake, w);
+        avoid[head] = false;
+        var path = Walk(c, c.Dist, [head], [head], avoid);
+        if (path is null || path.Length < c.O.MinLength || path.Length + sortedLake.Length > c.WaterLeft) return null;
+        var river = new CarvedRiver(RiverKind.Lake, path, sortedLake) { Shape = shape };
+        return Usable(c, river) ? river : null;
+    }
+
+    private static bool LakeTileOk(Ctx c, int j) =>
+        !c.Forbidden[j] && !IsCarved(c.Grid[j]) && c.Dist[j] >= c.O.LakeCoastMin && !NearCarved(c.Grid, j, c.W, c.H, 3);
+
+    private static void AvoidAround(bool[] avoid, IEnumerable<int> tiles, int w)
+    {
+        foreach (var t in tiles)
         {
             avoid[t] = true;
             foreach (var d in TilePos.AllNeighbours) avoid[t + d.Y * w + d.X] = true;
         }
-        avoid[head] = false;
-        var path = Walk(c, c.Dist, [head], [head], avoid);
-        if (path is null || path.Length < c.O.MinLength) return null;
-        return Usable(c, path, sortedLake, through: false) ? new CarvedRiver(RiverKind.Lake, path, sortedLake) : null;
     }
 
-    private static bool LakeTileOk(Ctx c, int j) =>
-        !c.Forbidden[j] && !IsCarved(c.Grid[j]) && c.Dist[j] >= LakeTileMinDist && !NearCarved(c.Grid, j, c.W, c.H, 3);
+    // ------------------------------------------------------------------ arms and inflows (DD-166)
 
-    /// <summary>DD-018 round organic lake: target T in [LakeMinSize, LakeMaxSize] (shrunk so the radius keeps
-    /// <see cref="RiverCarveOptions.LakeCoastMin"/> tiles of land to the coast), outline r(θ) = r_L·(1 + a₂ sin(2θ+φ₂) +
-    /// a₃ sin(3θ+φ₃)) by recurrence (no trig), tiles taken by d/r(θ) (index tie-break) while they pass the lake tile
-    /// rules. Accepted only if 4-connected, every tile has ≥ 2 lake neighbours, bbox aspect ≤ 1.7 and the outline
-    /// is at most 1.3 × that of a square of T tiles.</summary>
-    private static HashSet<int>? RoundLake(Ctx c, int centre)
+    /// <summary>Gives a river that fits an inflow, further outflows or a fork, as far as rules, mouths and water tiles allow.</summary>
+    private static CarvedRiver Extend(Ctx c, CarvedRiver river)
+    {
+        var o = c.O;
+        if (river.Kind == RiverKind.Lake && o.InflowChance > 0 && c.Rng.Chance(o.InflowChance)) river = WithInflow(c, river) ?? river;
+        while (river.Mouths < o.MaxMouths && river.Mouths < c.MouthsLeft)
+        {
+            var next = river.Kind == RiverKind.Lake && c.Rng.Chance(o.OutflowChance) ? WithArm(c, river, fork: false) : null;
+            if (next is null) break;
+            river = next;
+        }
+        if (river.Mouths == 1 && river.Mouths < o.MaxMouths && river.Mouths < c.MouthsLeft && c.Rng.Chance(o.ForkChance)) river = WithArm(c, river, fork: true) ?? river;
+        return river;
+    }
+
+    /// <summary>A second course to another stretch of the coast, from the lake or from a tile of the main course.</summary>
+    private static CarvedRiver? WithArm(Ctx c, CarvedRiver river, bool fork)
     {
         var w = c.W;
-        var target = c.Rng.Next(c.O.LakeMinSize, c.O.LakeMaxSize + 1);
-        var room = c.Dist[centre] - c.O.LakeCoastMin;
-        if (room <= 0) return null;
-        target = Math.Min(target, (int)Math.Floor(Math.PI * room * room));
-        if (target < c.O.LakeMinSize) return null;
-        var rl = Math.Sqrt(target / Math.PI);
-        var a2 = c.Rng.NextDouble() * 0.15;
-        var a3 = c.Rng.NextDouble() * 0.10;
-        var (p2c, p2s) = IslandPainter.RandomUnit(c.Rng);
-        var (p3c, p3s) = IslandPainter.RandomUnit(c.Rng);
-
-        var cx = centre % w;
-        var cy = centre / w;
-        var reach = (int)Math.Ceiling(rl) + 3;
-        var keyed = new List<(double Key, int Index)>();
-        for (var y = Math.Max(1, cy - reach); y <= Math.Min(c.H - 2, cy + reach); y++)
-        for (var x = Math.Max(1, cx - reach); x <= Math.Min(w - 2, cx + reach); x++)
+        for (var attempt = 0; attempt < ArmTries; attempt++)
         {
-            var dx = (double)(x - cx);
-            var dy = (double)(y - cy);
-            var d2 = dx * dx + dy * dy;
-            if (d2 > (rl + 3) * (rl + 3)) continue;
-            var key = 0.0;
-            if (d2 > 0)
+            int from;
+            if (fork)
             {
-                var d = Math.Sqrt(d2);
-                var co = dx / d;
-                var si = dy / d;
-                var c2 = co * co - si * si;
-                var s2 = 2 * co * si;
-                var c3 = co * c2 - si * s2;
-                var s3 = si * c2 + co * s2;
-                // sin(kθ + φ) = sin kθ cos φ + cos kθ sin φ, phases as unit vectors (cos φ, sin φ).
-                var r = rl * (1 + a2 * (s2 * p2c + c2 * p2s) + a3 * (s3 * p3c + c3 * p3s));
-                key = d / r;
+                var last = river.Path.Length - 1 - ForkFromSea;
+                if (last < ForkFromHead) return null;
+                from = river.Path[c.Rng.Next(ForkFromHead, last + 1)];
             }
-            keyed.Add((key, y * w + x));
-        }
-        keyed.Sort((a, b) => a.Key != b.Key ? a.Key.CompareTo(b.Key) : a.Index.CompareTo(b.Index));
+            else from = river.Lake[river.Lake.Length / 2];
+            var (ux, uy) = Directions[c.Rng.Next(Directions.Length)];
+            var apart = true;
+            foreach (var mouth in river.Arms.Select(a => a[^1]).Append(river.Path[^1]))
+            {
+                // A second outflow leaves in another direction (≥ 90°), a third one ≥ 60° aside, forks ≥ 45°.
+                long dx = mouth % w - from % w, dy = mouth / w - from / w;
+                var dot = dx * ux + dy * uy;
+                var min = fork ? 2 : river.Arms.Count > 0 ? 4 : 0;
+                apart &= dot <= 0 || (min > 0 && min * dot * dot < (dx * dx + dy * dy) * (ux * ux + uy * uy));
+            }
+            if (!apart || ConeDistance(c, from, ux, uy) is not { } dist) continue;
 
-        var lake = new HashSet<int>();
-        foreach (var (_, i) in keyed)
-        {
-            if (lake.Count >= target) break;
-            if (LakeTileOk(c, i)) lake.Add(i);
+            var avoid = new bool[c.Grid.Length];
+            HashSet<int> onPath;
+            int start;
+            if (fork)
+            {
+                var at = Array.IndexOf(river.Path, from);
+                for (var k = 0; k < river.Path.Length; k++)
+                    if (Math.Abs(k - at) > 1) AvoidAround(avoid, [river.Path[k]], w);
+                AvoidAround(avoid, river.Lake, w);
+                foreach (var t in river.Path) avoid[t] = true;
+                onPath = [.. river.Path];
+                start = from;
+            }
+            else
+            {
+                AvoidAround(avoid, river.Course, w);
+                start = Head(c, river.Lake, dist, avoid);
+                if (start < 0) continue;
+                AvoidAround(avoid, river.Lake, w);
+                avoid[start] = false;
+                onPath = [start];
+            }
+            if (Walk(c, dist, [start], onPath, avoid) is not { } arm) continue;
+            if (fork) arm = arm[1..];
+            if (arm.Length < Math.Min(c.O.MinLength, ForkFromSea) || river.WaterTiles + arm.Length > c.WaterLeft) continue;
+            var next = river with { Arms = [.. river.Arms, arm] };
+            if (Usable(c, next)) return next;
         }
-        if (lake.Count < target || !lake.Contains(centre)) return null;
-        return CompactLake(lake, w) ? lake : null;
+        return null;
     }
 
-    /// <summary>Round lake shape rules: one 4-component, ≥ 2 lake neighbours per tile, bbox aspect ≤ 1.7,
-    /// perimeter ≤ 1.3 · 2⌈2√T⌉.</summary>
-    internal static bool CompactLake(HashSet<int> lake, int w)
+    /// <summary>Free tile beside the lake with the shortest way on <paramref name="dist"/>, random among the best, -1 if there is none.</summary>
+    private static int Head(Ctx c, int[] lake, int[] dist, bool[] avoid)
     {
-        int minX = int.MaxValue, maxX = int.MinValue, minY = int.MaxValue, maxY = int.MinValue;
-        var perimeter = 0;
+        var w = c.W;
+        var heads = new SortedSet<int>();
+        var best = int.MaxValue;
         foreach (var t in lake)
-        {
-            minX = Math.Min(minX, t % w);
-            maxX = Math.Max(maxX, t % w);
-            minY = Math.Min(minY, t / w);
-            maxY = Math.Max(maxY, t / w);
-            var neighbours = 0;
-            foreach (var d in TilePos.Orthogonal)
-                if (lake.Contains(t + d.Y * w + d.X)) neighbours++;
-            if (neighbours < 2) return false;
-            perimeter += 4 - neighbours;
-        }
-        var bw = maxX - minX + 1;
-        var bh = maxY - minY + 1;
-        if (Math.Max(bw, bh) * 10 > 17 * Math.Min(bw, bh)) return false;
-        if (perimeter * 10 > 13 * 2 * (int)Math.Ceiling(2 * Math.Sqrt(lake.Count))) return false;
-
-        var first = lake.Min();
-        var seen = new HashSet<int> { first };
-        var stack = new Stack<int>();
-        stack.Push(first);
-        while (stack.TryPop(out var i))
         foreach (var d in TilePos.Orthogonal)
         {
-            var j = i + d.Y * w + d.X;
-            if (lake.Contains(j) && seen.Add(j)) stack.Push(j);
+            var j = t + d.Y * w + d.X;
+            if (dist[j] == 0 || dist[j] > best || avoid[j] || c.Forbidden[j] || Array.BinarySearch(lake, j) >= 0 || NearCarved(c.Grid, j, w, c.H)) continue;
+            if (dist[j] < best) { best = dist[j]; heads.Clear(); }
+            heads.Add(j);
         }
-        return seen.Count == lake.Count;
+        return heads.Count == 0 ? -1 : heads.ElementAt(c.Rng.Next(heads.Count));
     }
 
-    /// <summary>Integer directions for through rivers (16 compass points, no trig).</summary>
+    /// <summary>A river from a spring at a plain mountain nearby into the lake, on another side than the outflow.</summary>
+    private static CarvedRiver? WithInflow(Ctx c, CarvedRiver river)
+    {
+        var w = c.W;
+        var avoid = new bool[c.Grid.Length];
+        AvoidAround(avoid, river.Course, w);
+        foreach (var t in river.Lake) avoid[t] = true;
+        var head = new TilePos(river.Path[0] % w, river.Path[0] / w);
+
+        // Distance to the lake over free ground, 1 = beside it.
+        var dist = new int[c.Grid.Length];
+        var queue = new Queue<int>();
+        foreach (var t in river.Lake)
+        foreach (var d in TilePos.Orthogonal)
+        {
+            var j = t + d.Y * w + d.X;
+            if (dist[j] != 0 || !Open(j) || new TilePos(j % w, j / w).ManhattanDistance(head) < InflowApart) continue;
+            dist[j] = 1;
+            queue.Enqueue(j);
+        }
+        // Sides where no inflow may end still lie beside the lake: no river runs along them.
+        AvoidBesideLake();
+        var springs = new List<int>();
+        while (queue.TryDequeue(out var i))
+        {
+            if (dist[i] >= InflowMin && AtMountain(c, i)) springs.Add(i);
+            if (dist[i] >= InflowMax) continue;
+            foreach (var d in TilePos.Orthogonal)
+            {
+                var j = i + d.Y * w + d.X;
+                if (dist[j] != 0 || !Open(j) || c.Dist[j] < 3) continue;
+                dist[j] = dist[i] + 1;
+                queue.Enqueue(j);
+            }
+        }
+        if (springs.Count == 0) return null;
+        for (var i = 0; i < dist.Length; i++)
+            if (dist[i] == 0) avoid[i] = true;
+        for (var attempt = 0; attempt < ArmTries; attempt++)
+        {
+            var spring = springs[c.Rng.Next(springs.Count)];
+            if (Walk(c, dist, [spring], [spring], avoid) is not { } path || path.Length < InflowMin || river.WaterTiles + path.Length > c.WaterLeft) continue;
+            var next = river with { Inflow = path };
+            if (Usable(c, next)) return next;
+        }
+        return null;
+
+        bool Open(int j) => !avoid[j] && !c.Forbidden[j] && !NearCarved(c.Grid, j, w, c.H);
+
+        void AvoidBesideLake()
+        {
+            foreach (var t in river.Lake)
+            foreach (var d in TilePos.Orthogonal)
+                if (dist[t + d.Y * w + d.X] == 0) avoid[t + d.Y * w + d.X] = true;
+        }
+    }
+
+    /// <summary>Integer directions of arms (16 compass points, no trig).</summary>
     private static readonly (int X, int Y)[] Directions =
     [
         (1, 0), (2, 1), (1, 1), (1, 2), (0, 1), (-1, 2), (-1, 1), (-2, 1),
         (-1, 0), (-2, -1), (-1, -1), (-1, -2), (0, -1), (1, -2), (1, -1), (2, -1),
     ];
-
-    /// <summary>Coast to coast through <paramref name="centre"/> along a random direction u: each half walks
-    /// downhill on the distance to the coast inside a 45° cone (+u, then -u), so the halves form one line across
-    /// the island instead of both running to the nearest shore. Mouth → centre → mouth.</summary>
-    private static CarvedRiver? ThroughRiver(Ctx c, int centre)
-    {
-        var w = c.W;
-        var (ux, uy) = Directions[c.Rng.Next(Directions.Length)];
-        var distA = ConeDistance(c, centre, ux, uy);
-        if (distA is null) return null;
-        var a = Walk(c, distA, [centre], [centre], avoid: null);
-        if (a is null) return null;
-        var distB = ConeDistance(c, centre, -ux, -uy);
-        if (distB is null) return null;
-        // The second half keeps one tile off the first half, except right at the centre.
-        var avoid = new bool[c.Grid.Length];
-        for (var k = 2; k < a.Length; k++)
-        foreach (var d in TilePos.AllNeighbours)
-            avoid[a[k] + d.Y * w + d.X] = true;
-        foreach (var t in a) avoid[t] = true;
-        var b = Walk(c, distB, [centre], new HashSet<int>(a), avoid);
-        if (b is null) return null;
-        var path = new int[a.Length + b.Length - 1];
-        for (var k = 0; k < b.Length - 1; k++) path[k] = b[b.Length - 1 - k];
-        Array.Copy(a, 0, path, b.Length - 1, a.Length);
-        if (path.Length < c.O.MinLength) return null;
-        return Usable(c, path, [], through: true) ? new CarvedRiver(RiverKind.Through, path, []) : null;
-    }
 
     /// <summary>4-connected distance inside the island to the coast tiles (sea distance 1) that lie in the 45°
     /// cone around (ux, uy) seen from <paramref name="from"/>; null if the cone holds no coast. Integer maths.</summary>
@@ -774,12 +770,12 @@ public static class RiverCarver
         return false;
     }
 
-    /// <summary>Simulates the river (and lake) on a scratch copy: no cut-off region below MinRegion, the harbour
-    /// region keeps its share of the building land and at least 3 iron mine faces. Through rivers split the
-    /// island: harbour side ≥ <see cref="RiverCarveOptions.ThroughHarbourShareMin"/>, every side ≥
-    /// <see cref="RiverCarveOptions.ThroughMinSideShare"/>; the iron faces must stay on the harbour side.</summary>
-    private static bool Usable(Ctx c, int[] path, int[] lake, bool through)
+    /// <summary>Simulates the river (and lake) on a scratch copy: no cut-off region below MinRegion, the harbour region keeps its share of
+    /// the building land and at least 3 iron mine faces. Rivers with several mouths or an inflow may split the island: harbour side ≥
+    /// <see cref="RiverCarveOptions.SplitHarbourShareMin"/>, every side ≥ <see cref="RiverCarveOptions.SplitMinSideShare"/>.</summary>
+    private static bool Usable(Ctx c, CarvedRiver river)
     {
+        var split = river.Mouths > 1 || river.Inflow.Length > 0;
         var w = c.W;
         var h = c.H;
         var n = w * h;
@@ -792,8 +788,8 @@ public static class RiverCarver
             for (var i = 0; i < n; i++) mask[i] &= dom[i];
         }
         var scratch = (char[])c.Grid.Clone();
-        foreach (var i in lake) scratch[i] = LakeChar;
-        foreach (var i in path) scratch[i] = RiverChar;
+        foreach (var i in river.Lake) scratch[i] = LakeChar;
+        foreach (var i in river.Course) scratch[i] = RiverChar;
 
         var comp = new int[n];
         Array.Fill(comp, -1);
@@ -826,21 +822,22 @@ public static class RiverCarver
             totalLand += size;
         }
 
-        var minRegion = through ? Math.Max(o.MinRegion, o.ThroughMinSideShare * totalLand) : o.MinRegion;
-        foreach (var cut in new[] { path, lake })
-        foreach (var i in cut)
+        var minRegion = split ? Math.Max(o.MinRegion, o.SplitMinSideShare * totalLand) : o.MinRegion;
+        foreach (var i in river.Course.Concat(river.Lake))
         foreach (var d in TilePos.Orthogonal)
         {
             var nx = i % w + d.X;
             var ny = i / w + d.Y;
             if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
             var j = ny * w + nx;
-            if (comp[j] >= 0 && sizes[comp[j]] < minRegion) return false;
+            if (comp[j] < 0) continue;
+            if (sizes[comp[j]] < minRegion) return false;
+            if (o.KeepWhole && river.Inflow.Length > 0 && c.HarbourTile >= 0 && comp[j] != comp[c.HarbourTile]) return false;
         }
 
         if (c.HarbourTile < 0 || comp[c.HarbourTile] < 0) return true;
         var harbour = comp[c.HarbourTile];
-        if (sizes[harbour] < (through ? o.ThroughHarbourShareMin : o.HarbourShareMin) * totalLand) return false;
+        if (sizes[harbour] < (split ? o.SplitHarbourShareMin : o.HarbourShareMin) * totalLand) return false;
         if (!c.CheckIron) return true;
 
         // Iron faces: building tiles of the harbour region next to iron rock (mine entrances).

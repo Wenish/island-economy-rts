@@ -110,7 +110,7 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
   `--grid` for pictures). It is painted by the terrain shader (`grid_strength`): soft broken lines plus a light checker, weaker on roads and
   yards, none on fields, rock and water, faded out from far away.
 - `TerrainBuilder.All` samples each point once and runs on all cores. A 1000 x 1000 map takes about 2 s in a debug build (`TerrainBuilder.Steps` is the main lever). Check
-  `--map proc_isles_g6_rand_ns_10_1_80_lh --profile-load` after every change here.
+  `--map proc_isles_g7_rand_ns_10_1_80_lh --profile-load` after every change here.
 
 ## Water
 

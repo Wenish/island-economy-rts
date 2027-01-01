@@ -52,7 +52,7 @@ public class MidGameScenarioTests
 
     [Theory]
     [InlineData(2)]
-    [InlineData(5)]
+    [InlineData(3)]
     public void Other_map_seeds_are_complete_too(int seed)
     {
         AssertComplete(ScenarioCatalog.Build(TestUtil.Content, "midgame", new ScenarioOptions { Seed = (ulong)seed }));
