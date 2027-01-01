@@ -84,16 +84,17 @@ float comets(float u, float n, float px, float lane, float reach, float thick) {
 }
 
 // What the current paints on one way through the tile: x = light and dark lanes, y = strokes, z = foam.
-vec3 current(vec2 q, vec2 place, float since, float stone, float drop, float px) {
+// body = how thick the strokes are, 1 in a river.
+vec3 current(vec2 place, float since, float stone, float drop, float body, float px) {
 	float u = since + place.x;
 	float n = place.y;
 	vec3 result = vec3(0.0);
 	// Broad lanes of lighter and darker water slide along, also visible from far away.
 	result.x = vnoise(vec2(u * 0.75 - TIME * 0.24, n * 4.2 + 20.0)) * 0.65 + vnoise(vec2(u * 1.7 - TIME * 0.45, n * 9.0 + 7.0)) * 0.35;
 	float show = resolved(px, 0.13);
-	if (show > 0.0) result.y = comets(u, n, px, 0.155, 1.6, 0.026) * show;
+	if (show > 0.0) result.y = comets(u, n, px, 0.155, 1.6, 0.026 * body) * show;
 	// Few bold strokes take over from afar.
-	if (show < 1.0) result.y += comets(u, n, px, 0.34, 2.6, 0.050) * (1.0 - show) * resolved(px, 0.34) * 0.8;
+	if (show < 1.0) result.y += comets(u, n, px, 0.34, 2.6, 0.050 * body) * (1.0 - show) * resolved(px, 0.34) * 0.8;
 	if (stone != 0.0) {
 		// Wake behind a stone: two arms that open downstream, and a cushion in front.
 		float s = place.x - STONE_ALONG;
@@ -113,8 +114,91 @@ vec3 current(vec2 q, vec2 place, float since, float stone, float drop, float px)
 	return result;
 }
 
-// Still water: small rings that appear here and there, widen slowly and fade, as if a fish had touched the surface.
-float lake_rings(vec2 p, float px) {
+// Where a river leaves or enters a lake: the current gathers from all sides of the opening, or spreads to all sides, and is gone after
+// about two tiles. The ways are those of water at a real opening (hyperbolas around its two corners): straight ahead in the middle, more
+// and more bent beside it, along the shore at the edge. xyz = like current(), w = strength, 1 in the river.
+vec4 opening(vec2 p, vec2 tile, float drop, float px) {
+	vec3 sum = vec3(0.0);
+	float total = 0.0;
+	float strength = 0.0;
+	for (int k = 0; k < 9; k++) {
+		vec2 at = tile + vec2(float(k % 3), float(k / 3)) - 1.0;
+		vec4 flow = texelFetch(flow_map, ivec2(at), 0);
+		int sides = int(flow.r * 255.0 + 0.5);
+		if (flow.a < 0.1 || flow.a > 0.4 || sides == 0) continue;
+		float since = floor(flow.g * 255.0 + 0.5);
+		bool leaves = since < 0.5;
+		vec2 to = -side_dir((sides & 1) != 0 ? 0 : (sides & 2) != 0 ? 1 : (sides & 4) != 0 ? 2 : 3);
+		vec2 left = vec2(to.y, -to.x);
+		vec2 q = p - at - 0.5;
+		float out_there = 0.5 - dot(q, to) * (leaves ? 1.0 : -1.0); // tiles from the opening into the lake, negative in the river
+		float n = dot(q, left);
+		if (out_there < -1.0 || out_there > 2.0) continue;
+		if (out_there < 0.0 && abs(n) > 0.62) continue;
+		// A bank that runs on beside the opening holds the water back on its side, until the lake opens there too.
+		vec2 beside = at + left * sign(n);
+		float start = texelFetch(flow_map, ivec2(beside), 0).a > 0.1 ? 0.0
+			: texelFetch(flow_map, ivec2(beside + (leaves ? -to : to)), 0).a > 0.1 ? 1.0 : 9.0;
+		float m = n;
+		float along = out_there;
+		float fan = 1.0; // how far the ways have moved apart
+		if (out_there > start) {
+			vec2 e = vec2(n, out_there - start) * 2.0;
+			float far_corner = length(e + vec2(1.0, 0.0));
+			float near_corner = length(e - vec2(1.0, 0.0));
+			float wide = 0.5 * (far_corner + near_corner);
+			float lane = clamp(0.5 * (far_corner - near_corner), -1.0, 1.0);
+			float out_sq = max(wide * wide - 1.0, 0.0);
+			m = 0.5 * lane;
+			along = start + 0.5 * sqrt(out_sq);
+			fan = sqrt(out_sq + 1.0 - lane * lane) / max(sqrt(1.0 - lane * lane), 0.3);
+		}
+		float reach = 2.0 - 1.1 * abs(m) + (vnoise(p * 2.3 + 11.0) - 0.5) * 0.35;
+		float here = 1.0 - smoothstep(-0.5, reach, along);
+		if (here <= 0.0) continue;
+		// The still water holds the strokes back: farther out they are slower, shorter and thinner.
+		if (along > 0.0) along += 0.22 * along * along;
+		sum += current(vec2(leaves ? 1.0 - along : along, m), since, 0.0, drop, mix(0.45, 1.0, here) / pow(fan, 0.75), px / fan) * here;
+		total += here;
+		strength = max(strength, here);
+	}
+	return vec4(total > 0.0 ? sum / total : vec3(0.5, 0.0, 0.0), strength);
+}
+
+// Distance from the banks as a smooth hill: about 0.4 at the bank, 1 far out. Its height lines have the shape of the lake.
+float lake_shape(vec2 p) {
+	vec2 uv = p / map_size;
+	vec2 wide = 1.15 / map_size;
+	return 0.25 * (texture_cubic(coast_map, uv + wide, map_size).b + texture_cubic(coast_map, uv - wide, map_size).b
+		+ texture_cubic(coast_map, uv + vec2(wide.x, -wide.y), map_size).b + texture_cubic(coast_map, uv + vec2(-wide.x, wide.y), map_size).b);
+}
+
+// Gentle waves that follow the shape of the lake and lap at its banks: dense and clear along the shore, fading towards the middle.
+// x = lines on the crests, y = soft light and shade of the swell between them.
+vec2 shore_waves(vec2 p, float shape, float px) {
+	// Close to the bank its own line counts, farther out the rounder shape of the whole lake.
+	float bank = texture_cubic(coast_map, p / map_size, map_size).b;
+	shape = mix(bank, shape, 0.35);
+	float near = 1.0 - smoothstep(0.72, 0.93, shape);
+	if (near <= 0.0) return vec2(0.0);
+	// Per tile, to keep the lines equally thick. Derivatives on the screen are too coarse, the lines would fray.
+	float slope = max(length(vec2(texture_cubic(coast_map, (p + vec2(0.2, 0.0)) / map_size, map_size).b,
+		texture_cubic(coast_map, (p + vec2(0.0, 0.2)) / map_size, map_size).b) - bank) * 4.0, 0.05);
+	float v = (shape + 0.018 * sin(p.x * 4.1 + TIME * 0.5) + 0.018 * sin(p.y * 4.7 - TIME * 0.43)) * 6.0 + TIME * 0.13;
+	float wave = floor(v);
+	float f = v - wave;
+	float piece = vnoise(p * 1.7 + wave * 7.3 + vec2(TIME * 0.05, -TIME * 0.04));
+	float there = smoothstep(0.46, 0.74, piece);
+	float off = abs(f - 0.5) / (slope * 6.0);
+	// Every piece is thick in the middle and runs out at its ends.
+	float line = smoothstep(0.034 * there + px * 0.5, 0.0, off) * smoothstep(0.0, 0.5, there) * resolved(px, 0.36)
+		* smoothstep(0.14, 0.30, slope);
+	return vec2(line, sin(f * 6.2831853 - 1.6)) * near;
+}
+
+// Still water: small rings that appear here and there, widen slowly and fade, as if a fish had touched the surface. The moving water
+// bends them, so they are never round. Above 0 = lit crest, below 0 = the shaded hollow beside it.
+float lake_rings(vec2 p, float shape, float px) {
 	float show = resolved(px, 0.34);
 	if (show <= 0.0) return 0.0;
 	const float ROOM = 1.7; // tiles, one ring at a time in each
@@ -123,21 +207,35 @@ float lake_rings(vec2 p, float px) {
 	float turn = floor(run);
 	float t = run - turn;
 	vec2 h = hash22(cell + turn * 5.0);
-	if (h.x < 0.35) return 0.0;
+	if (h.x < 0.55) return 0.0;
 	vec2 at = (cell + 0.33 + 0.34 * hash22(cell + turn * 11.0 + 40.0)) * ROOM;
 	// Not at the bank, which would cut it.
 	float open_water = 1.0;
 	for (int k = 0; k < 4; k++) open_water = min(open_water, textureLod(coast_map, (at + 0.55 * side_dir(k)) / map_size, 0.0).b);
 	if (open_water < 0.90) return 0.0;
-	vec2 d = p - at;
-	float far = length(d);
-	float width = 0.013 + px * 0.55;
+	// Nor in the current of a river.
+	if (texelFetch(flow_map, ivec2(at), 0).r > 0.0) return 0.0;
+	for (int k = 0; k < 4; k++) if (texelFetch(flow_map, ivec2(at + side_dir(k)), 0).r > 0.0) return 0.0;
+	// They drift a little and sway with the surface.
+	float lean = h.y * 6.2831853;
+	vec2 d = p - at - vec2(cos(lean), sin(lean)) * (t - 0.5) * 0.14;
+	vec2 axis = vec2(cos(lean * 2.3), sin(lean * 2.3));
+	float far = length(vec2(dot(d, axis) * 0.94, dot(d, vec2(-axis.y, axis.x)) * 1.05));
+	// Towards a bank the ring is pressed flat, so it stretches along the lake and takes over its shape.
+	far *= clamp(1.0 + 1.9 * (lake_shape(at) - shape), 0.65, 1.9);
 	float wide = mix(0.07, mix(0.30, 0.46, h.y), 1.0 - (1.0 - t) * (1.0 - t));
-	float outer = smoothstep(width, width * 0.35, abs(far - wide));
-	float inner = smoothstep(width, width * 0.35, abs(far - wide * 0.52)) * 0.6 * smoothstep(0.1, 0.35, t);
-	// Brushed: each ring is open in places.
-	float broken = smoothstep(0.24, 0.50, vnoise(d / max(far, 0.01) * 1.6 + h * 30.0));
-	return max(outer, inner) * broken * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.45, 1.0, t)) * show;
+	// Soft waves run through the ring. Sines, because noise would give it corners.
+	vec2 sway = vec2(sin(d.y * 7.0 + TIME * 0.9 + h.x * 40.0) + 0.5 * sin(d.x * 11.0 - TIME * 1.3 + h.y * 30.0),
+		sin(d.x * 6.3 - TIME * 0.8 + h.y * 40.0) + 0.5 * sin(d.y * 12.0 + TIME * 1.1 + h.x * 30.0));
+	far += dot(sway, d / max(length(d), 0.01)) * wide * 0.085;
+	// Brushed: thick and thin, open in places, and softer the older it gets.
+	float brush = vnoise(d / max(length(d), 0.01) * 1.5 + h * 30.0 + TIME * 0.06);
+	float width = mix(0.010, 0.030, brush) * mix(0.9, 1.5, t) + px * 0.5;
+	float outer = smoothstep(width, 0.0, abs(far - wide));
+	float inner = smoothstep(width * 0.9, 0.0, abs(far - wide * mix(0.48, 0.60, h.x))) * 0.55 * smoothstep(0.1, 0.35, t);
+	float hollow = smoothstep(width * 2.6, 0.0, abs(far - wide + width * 1.9)) * 0.42;
+	float crest = max(outer, inner) * smoothstep(0.26, 0.58, brush);
+	return (crest - hollow * (1.0 - crest)) * smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.35, 1.0, t)) * show;
 }
 
 void fragment() {
@@ -160,7 +258,12 @@ void fragment() {
 	bool lake = flow.a < 0.4;
 	vec3 moves = vec3(0.5, 0.0, 0.0);
 	float runs = 0.0;
-	if (sides != 0) {
+	// Only the first and the last tile of a river can lie at a lake.
+	vec4 mouth = lake || since < 1.5 || flow.a * 255.0 < 129.5 ? opening(p, tile, drop, px) : vec4(0.0);
+	if (lake) {
+		moves = mouth.xyz;
+		runs = mouth.w;
+	} else if (sides != 0) {
 		vec2 q = p - tile - 0.5;
 		vec3 sum = vec3(0.0);
 		float total = 0.0;
@@ -171,24 +274,17 @@ void fragment() {
 				vec2 place = along_across(q, a, b);
 				// Where a river forks or joins, every place belongs to the way whose middle is nearer.
 				float weight = 1.0 / (0.004 + place.y * place.y * place.y * place.y * 16.0);
-				sum += current(q, place, since, stone, drop, px) * weight;
+				sum += current(place, since, stone, drop, mouth.w > 0.0 ? mix(0.45, 1.0, mouth.w) : 1.0, px) * weight;
 				total += weight;
-				// A lake only moves where a river leaves it (distance 0) or comes in.
-				if (lake) {
-					float near = clamp(since < 0.5 ? place.x : 1.0 - place.x, 0.0, 1.0);
-					runs = max(runs, smoothstep(0.45, 1.0, near) * smoothstep(0.80, 0.50, abs(place.y) + (1.0 - near) * 0.5));
-				}
 			}
 		}
 		moves = sum / total;
-		if (!lake) runs = 1.0;
+		runs = mouth.w > 0.0 ? mouth.w : 1.0;
 	}
 
 	// Lakes are light along the shore and deep in the middle. Rivers are too narrow for that.
-	vec2 uv = p / map_size;
-	vec2 wide = 1.25 / map_size;
-	float deep = 0.25 * (textureLod(coast_map, uv + wide, 0.0).b + textureLod(coast_map, uv - wide, 0.0).b
-		+ textureLod(coast_map, uv + vec2(wide.x, -wide.y), 0.0).b + textureLod(coast_map, uv + vec2(-wide.x, wide.y), 0.0).b);
+	float shape = lake_shape(p);
+	float deep = shape;
 	deep += (vnoise(p * 1.3 + 4.0) - 0.5) * 0.09;
 
 	vec3 c = mix(c_river, c_lake, smoothstep(0.57, 0.92, deep));
@@ -196,7 +292,12 @@ void fragment() {
 	float still = 0.92 + 0.16 * vnoise(p * 1.6 + vec2(TIME * 0.08, TIME * 0.06));
 	c *= mix(still, 0.84 + 0.32 * moves.x, runs);
 	if (runs < 1.0) {
-		c = mix(c, c_stroke, lake_rings(p, px) * (1.0 - runs) * 0.50);
+		float ring = lake_rings(p, shape, px) * (1.0 - runs);
+		c = mix(c, c_stroke, max(ring, 0.0) * 0.36);
+		c *= 1.0 + min(ring, 0.0) * 0.35;
+		vec2 waves = shore_waves(p, shape, px) * (1.0 - smoothstep(0.0, 0.14, runs)); // they would cross the current
+		c *= 1.0 + waves.y * 0.045;
+		c = mix(c, c_stroke, waves.x * 0.58);
 	}
 
 	// The bank throws a narrow shadow on the water, beside it runs a light rim.
@@ -208,11 +309,13 @@ void fragment() {
 	c *= 1.0 - 0.30 * smoothstep(0.76, 0.62, shade + ragged * 0.4) * calm;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
 	float below = v_world.y - (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y;
-	float rim = smoothstep(0.085 + ragged * 0.5, 0.045, below) * step(0.0, below) * smoothstep(0.90, 0.78, inland) * calm;
+	// On a lake it swells and sinks, piece by piece along the bank.
+	float lap = (0.5 + 0.5 * sin(TIME * 0.85 + soft_noise(p * 0.6) * 16.0)) * (1.0 - runs);
+	float rim = smoothstep(0.085 + ragged * 0.5 + lap * 0.13, 0.045 + lap * 0.05, below) * step(0.0, below) * smoothstep(0.90, 0.78, inland) * calm;
 	c = mix(c, c_stroke, rim * 0.60);
 
 	float white = moves.z * mix(runs, 1.0, step(0.01, drop));
-	c = mix(c, c_stroke, moves.y * runs * 0.62);
+	c = mix(c, c_stroke, moves.y * sqrt(runs) * 0.62);
 	if (air_rain > 0.0) c = mix(c, c_stroke, rain_rings(p, px) * 0.55);
 	c = mix(c, c_foam, white * 0.88);
 
