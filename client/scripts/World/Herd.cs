@@ -32,6 +32,8 @@ internal sealed class Animal
     public float Gait, Swing, Nod, Lie, Grown = 1f, Age;
     /// <summary>Only game (DD-163): runs in leaps, holds the head still towards a danger, shot and tipped over.</summary>
     public float Gallop, Alert, Fallen;
+    /// <summary>Only cats (DD-178): sits on its hind legs, and curled up asleep.</summary>
+    public float Sit, Curl;
     /// <summary>Length of the wool, 1 full to 0 shorn (DD-124).</summary>
     public float Wool = 1f;
     /// <summary>Stands still for the shepherd or in front of the hunter.</summary>

@@ -196,7 +196,7 @@ public class FieldCatsTests(ITestOutputHelper output)
     public void AFarmerWakesASleepingCat_AtTheSameTickHoweverOftenSomebodyLooks(int every)
     {
         var (sim, trip, farm) = Harvest(true);
-        var farms = FieldCats.Neighbours(sim, trip);
+        var farms = FieldCats.Neighbours(sim, trip, sim.State.Buildings.Values);
         Assert.Contains(farm.Id, farms);
         var length = 2 * HarvestRules.WalkTicks(farm.HarvestPath!) + 80;
         long? expected = null;
@@ -222,7 +222,7 @@ public class FieldCatsTests(ITestOutputHelper output)
         Assert.Equal(expected, trip.Woken?.Tick);
         Assert.True(walkedAgain, "it does not walk on");
         // An older state is loaded: it sleeps again.
-        sim.State.Tick = start;
+        sim.State.Tick = start - 1;
         trip.Listen(sim, []);
         Assert.Null(trip.Woken);
     }
@@ -231,7 +231,7 @@ public class FieldCatsTests(ITestOutputHelper output)
     public void AFarmerFarAwayDoesNotWakeIt()
     {
         var (sim, trip, farm) = Harvest(false);
-        var farms = FieldCats.Neighbours(sim, trip);
+        var farms = FieldCats.Neighbours(sim, trip, sim.State.Buildings.Values);
         for (var t = 0; t < 2 * HarvestRules.WalkTicks(farm.HarvestPath!) + 80; t++)
         {
             farm.ProductionTicks = t;

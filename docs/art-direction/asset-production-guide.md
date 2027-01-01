@@ -365,6 +365,17 @@ Residents and dogs between the houses (DD-165), view with `--art-lab=residents`,
 - Dogs are a `Species` of `AnimalBatch`. The coat belongs to the house.
 - People stand 0.2 from the wall or at the edge of the road, the carts drive in the middle.
 
+Cats on the fields (DD-178), view with `--art-lab=cats`, a farmer on his way to a sleeping cat for some seconds with `--art-lab=cats:<seconds>`:
+
+- `FieldCats` decides which farm has a cat, when it is out and where it goes. It is a pure function of match seed, tick, farm and fields, so every
+  client sees the same without a message. Never use `Random`, the camera or the growth of a field in it: the growth changes while the cat is out.
+  It does not use Godot, the tests compile it too.
+- Workers wake a sleeping cat. `CatTrip.Listen` takes the tick from the trip of the worker, so it does not matter who looks and how often. It is
+  the only thing that is remembered, who joins later sees the cat sleep on until the slot is over.
+- Ripe grain is higher than a cat, so it sleeps on the border between a field and open land. The raised tail shows where it walks.
+- Cats are a `Species` of `AnimalBatch`. `Animal.Sit` tilts the body around the hind hips, `Animal.Curl` changes to the mesh of the curled up cat.
+  The coat belongs to the farm. In a match the smoke test is `CheckCats`.
+
 Bigfoot and the monster in the sea (DD-171), view with `--art-lab=legends`, another moment with `--art-lab=legends:<seconds>`:
 
 - `LegendSightings` decides when and where. It is a pure function of match seed, tick and the fixed map, so every client sees the same without a
@@ -377,7 +388,7 @@ Bigfoot and the monster in the sea (DD-171), view with `--art-lab=legends`, anot
 
 ## Cost
 
-Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, resident with prop and seat 700, sheep 600, cow 850, deer and boar 600, Bigfoot and sea monster 1,800.
+Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, resident with prop and seat 700, sheep 600, cow 850, deer and boar 600, cat 370, Bigfoot and sea monster 1,800.
 The lab prints the triangles of each building.
 Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
 material per building.

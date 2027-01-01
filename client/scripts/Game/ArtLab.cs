@@ -99,11 +99,12 @@ public static partial class ArtLab
         var doorstep = mode == "doorstep";
         var workers = mode == "workers";
         var wildlife = mode == "wildlife" || mode.StartsWith("wildlife:", StringComparison.Ordinal);
+        var cats = mode == "cats" || mode.StartsWith("cats:", StringComparison.Ordinal);
         var residents = mode == "residents" || mode.StartsWith("residents:", StringComparison.Ordinal);
         var legends = mode == "legends" || mode.StartsWith("legends:", StringComparison.Ordinal);
         var fire = mode == "fire";
         var paving = mode == "paving";
-        var sheet = residents || wildlife || fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
+        var sheet = cats || residents || wildlife || fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var ships = IsShips(mode) || mode == "impacts";
         var fishing = mode == "fishing" || mode.StartsWith("fishing:", StringComparison.Ordinal);
@@ -134,6 +135,7 @@ public static partial class ArtLab
         else if (workers) FillWorkers(sim, player);
         else if (wildlife) FillWildlife(sim, player);
         else if (residents) FillResidents(sim, player);
+        else if (cats) FillCats(sim, player, ids.Length > 0 ? float.Parse(ids[0], System.Globalization.CultureInfo.InvariantCulture) : 3f);
         else if (fire) FillFire(sim, player);
         else if (paving) FillPaving(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
@@ -769,6 +771,68 @@ public static partial class ArtLab
         Run(0.25f);
         renderer.Everywhere = false;
         foreach (var g in renderer.Groups) GD.Print($"ART LAB: {g.Animals.Count} of {g.Size} {g.Species} {g.State} at {g.Home}");
+    }
+
+    /// <summary>Middle of a field of the lab: to the right on the screen and down.</summary>
+    private static TilePos Plot(int right, int down) => new(SheetSize / 2 + right + down, SheetSize / 2 + down - right);
+
+    private static string[] Crops(GameSimulation sim) => [.. sim.Content.Buildings.Where(d => d.Harvest?.Crop is not null).Select(d => d.Harvest!.Crop!).Distinct()];
+
+    /// <summary>Every crop young and ripe for <see cref="ShowCats"/>, and a grain farm whose farmer walks up to a sleeping cat (DD-178).
+    /// "cats:&lt;seconds&gt;" says how long he has been on his way.</summary>
+    private static void FillCats(GameSimulation sim, int player, float seconds)
+    {
+        while (!World.FieldCats.HasCat(sim.State.AllocateEntityId() + 1)) { }
+        var at = Plot(0, 8);
+        var farm = Put(sim, player, "grain_farm", at.X, at.Y, 0);
+        var def = sim.Content.GetBuilding(farm.DefId);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, 0);
+        void Field(TilePos p, string crop, long ready) => sim.State.Vegetation[sim.Map.Index(p)] = new VegetationState { Tile = p, Kind = VegetationKind.Field, Crop = crop, ReadyTick = ready };
+        for (var y = -1; y <= h; y++)
+        for (var x = -1; x <= w; x++)
+            if (x < 0 || y < 0 || x == w || y == h) Field(farm.Origin.Offset(x, y), "grain", 0);
+        sim.Grid.Rebuild();
+        for (var slot = 1L; ; slot++)
+        {
+            if (World.FieldCats.MoodOf(sim.State.Match.Seed, farm.Id, slot) is not { Wet: false, Hour: > 9 and < 16 } mood || World.FieldCats.Find(sim, farm, slot, mood) is not { } trip) continue;
+            var bed = sim.State.Vegetation.Values.Where(v => v.Kind == VegetationKind.Field).Select(v => v.Tile)
+                .OrderBy(p => Math.Pow(p.X + 0.5 - trip.Bed.X, 2) + Math.Pow(p.Y + 0.5 - trip.Bed.Y, 2)).ToList();
+            farm.HarvestPath = Simulation.Systems.HarvestRules.FindPath(sim, farm, bed.Skip(1).Select(sim.Map.Index).ToHashSet())!;
+            farm.ProductionTicks = SimTime.SecondsToTicks(seconds);
+            var asleep = (long)World.FieldCats.StartOf(farm.Id, slot);
+            while (World.FieldCats.At(trip, asleep) is not { Sleep: >= 1 }) asleep++;
+            sim.State.Tick = asleep + farm.ProductionTicks;
+            GD.Print($"ART LAB: farm at {farm.Origin}, cat {World.FieldCats.LookOf(farm.Id) % 4} sleeps at {trip.Bed}");
+            break;
+        }
+        var crops = Crops(sim);
+        for (var i = 0; i < crops.Length; i++)
+            for (var ripe = 0; ripe < 2; ripe++)
+                Field(Plot(i * 2 - crops.Length + 1, 3 + ripe * 2), crops[i], ripe == 1 ? 0 : sim.State.Tick + SimTime.SecondsToTicks(0.6 * Simulation.Systems.SoilRules.GrowthSeconds(sim, sim.Map.Index(Plot(0, 3)), crops[i])));
+    }
+
+    /// <summary>All coats and poses, and on every crop one cat asleep at the edge and one walking between the rows.</summary>
+    public static void ShowCats(World.FieldCatRenderer renderer)
+    {
+        void Show(Vector2 at, int coat, World.CatMoment now)
+        {
+            var a = new World.Animal { Number = coat, Coat = coat, Tint = Colors.White, Size = 1.23f };
+            World.FieldCatRenderer.Pose(a, now with { X = at.X, Y = at.Y, Presence = 1 });
+            renderer.Shown.Add(a);
+        }
+        for (var coat = 0; coat < World.AnimalModels.Coats(World.Species.Cat); coat++)
+        for (var i = 0; i < 9; i++)
+        {
+            var (right, down) = ((i - 4) * 0.5f, (coat - 4) * 0.55f);
+            var moment = new World.CatMoment(0, 0, i % 3 - 0.6, 1, i * 0.055, i is > 1 and < 5 ? 0.35 : 0, 2 + i, i switch { 6 => 0.5, 7 => 0.8, 8 => 1, _ => 0 }, i switch { 1 => 1, 5 => 0.5, _ => 0 });
+            Show(new Vector2(SheetSize / 2 + 0.5f + right + down, SheetSize / 2 + 0.5f + down - right), coat, moment);
+        }
+        for (var i = 0; i < 2 * 7; i++)
+        {
+            var p = Plot(i / 2 * 2 - 7 + 1, 3 + i % 2 * 2);
+            Show(new Vector2(p.X + 0.99f, p.Y + 0.5f), i / 2 % 4, new World.CatMoment(0, 0, 1.2, 1, 0, 0, i, 1, 0));
+            Show(new Vector2(p.X + 0.3f, p.Y + 0.5f), (i / 2 + 1) % 4, new World.CatMoment(0, 0, Math.PI / 2, 1, 0.05, 0.35, i, 0, 0));
+        }
     }
 
     private static void SetHunters(GameSimulation sim, float? moment)

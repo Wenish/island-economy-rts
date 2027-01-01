@@ -815,6 +815,65 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: residents ok ({activities.Count} activities, up to {most} triangles, {watch.ElapsedMilliseconds} ms)");
     }
 
+    /// <summary>DD-178: a cat comes, sleeps, is woken by the farmer and goes on without a jump, and two clients see the same.</summary>
+    private static void CheckCats()
+    {
+        void Expect(bool ok, string what) { if (!ok) throw new InvalidOperationException($"cats: {what}"); }
+        static int Triangles(ArrayMesh mesh) => mesh.GetFaces().Length / 3;
+        var most = 0;
+        for (var coat = 0; coat < AnimalModels.Coats(Species.Cat); coat++)
+        {
+            var awake = Triangles(AnimalModels.Body(Species.Cat, coat)) + Triangles(AnimalModels.Head(Species.Cat, coat)) + 4 * Triangles(AnimalModels.Leg(Species.Cat, coat));
+            var asleep = Triangles(AnimalModels.CurledCat(coat));
+            Expect(awake is > 100 and <= 500 && asleep is > 100 and <= 500, $"coat {coat} has {awake} triangles, {asleep} asleep");
+            most = Math.Max(most, Math.Max(awake, asleep));
+        }
+        var (sim, _) = ArtLab.Create("cats:0");
+        var farm = sim.State.Buildings.Values.Single();
+        var (asleepAt, slot) = (sim.State.Tick, FieldCats.SlotAt(farm.Id, sim.State.Tick));
+        FieldCatRenderer New()
+        {
+            var renderer = new FieldCatRenderer { Everywhere = true, Drawn = [] };
+            renderer.Settle(() => sim, new TerrainHeights(sim.Map));
+            renderer.FindFarms(sim.Grid.LayoutVersion);
+            return renderer;
+        }
+        var (here, there) = (New(), New());
+        var work = 2 * Simulation.Systems.HarvestRules.WalkTicks(farm.HarvestPath!) + 40;
+        var (slept, woken, seen) = (0, long.MaxValue, 0);
+        (Transform3D At, float Curl, float Sit)? last = null;
+        var end = (long)FieldCats.StartOf(farm.Id, slot + 1);
+        for (var tick = (long)Math.Ceiling(FieldCats.StartOf(farm.Id, slot)); tick < end; tick++)
+        {
+            sim.State.Tick = tick;
+            farm.Status = tick >= asleepAt && tick < asleepAt + work ? ProductionStatus.Producing : ProductionStatus.MissingResource;
+            farm.ProductionTicks = (int)Math.Max(0, tick - asleepAt);
+            here.Draw(tick);
+            // The other client looks less often.
+            if (tick % 9 == 0)
+            {
+                there.Draw(tick);
+                Expect(there.Drawn!.SequenceEqual(here.Drawn!), $"two clients see different cats at tick {tick}");
+            }
+            (Transform3D At, float Curl, float Sit)? now = here.Drawn!.Count > 0 ? here.Drawn[0] : null;
+            if (now is { } n)
+            {
+                seen++;
+                if (n.Curl >= 1f) slept++;
+                else if (slept > 0) woken = Math.Min(woken, tick);
+                if (last is { } l)
+                    Expect(n.At.Origin.DistanceTo(l.At.Origin) < 0.06f && Mathf.Abs(n.Curl - l.Curl) < 0.25f && Mathf.Abs(n.Sit - l.Sit) < 0.15f, $"the cat jumps at tick {tick}");
+            }
+            last = now;
+        }
+        Expect(seen > 400 && slept > 0, $"out for {seen} ticks, asleep for {slept}");
+        Expect(woken < asleepAt + work, $"the farmer does not wake it, asleep for {slept} ticks");
+        Expect(last is null, "the cat does not go home");
+        here.Free();
+        there.Free();
+        GD.Print($"SMOKE: cats ok (up to {most} triangles, out for {seen / 20} s, woken after {(woken - asleepAt) / 20.0:0.0} s)");
+    }
+
     /// <summary>DD-171: Bigfoot and the monster in the sea are out at their time only, move without a jump and are the same for two clients.
     /// A ship drives the monster below.</summary>
     private static void CheckLegends(GameSimulation match)
@@ -1027,6 +1086,7 @@ public sealed partial class SmokeTest : Node
                 CheckWildlife(Sim);
                 CheckResidents();
                 CheckLegends(Sim);
+                CheckCats();
                 CheckPonyCoats();
                 CheckGraphics();
             CheckAtmosphere();

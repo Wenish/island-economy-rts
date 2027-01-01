@@ -1,7 +1,7 @@
 # Field cats
 
 Status: active
-Next step: WP-3 (model, renderer, art lab)
+Next step: WP-4 (performance test before/after, finish)
 
 ## Goal
 Rare little cats stroll and sleep on the fields of crop farms. A farmer who comes close wakes a sleeping cat, it gets up and walks on.
@@ -21,10 +21,11 @@ Presentation only (DD-178).
 ## Work packages
 - [x] WP-1 DD-178, GDD, feature matrix row
 - [x] WP-2 `World/FieldCats.cs` (no Godot) with `tests/.../World/FieldCatsTests.cs`
-- [ ] WP-3 Cat model, `FieldCatRenderer`, `GameRoot`, `--art-lab=cats`, pictures
+- [x] WP-3 Cat model, `FieldCatRenderer`, `GameRoot`, `--art-lab=cats`, pictures
 - [ ] WP-4 Smoke test, performance test, art guide, matrix to `umgesetzt`
 
 ## Decisions
 - Stops follow from the field tiles, never from the growth: growth changes within a slot, a late client would see another cat.
 - Cats sleep at the outer edge of the field, ripe grain is higher than a cat.
+- A worker wakes a cat from 1.5 tiles and it gets up within 1.5 s (planned 1.1 and 2.2): otherwise he stands on it before it leaves.
 - Slots of 200 s instead of 240: with the short ways around a grain farm a cat would be out for only a third of the time.

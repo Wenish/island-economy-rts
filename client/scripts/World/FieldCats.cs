@@ -81,13 +81,13 @@ public static class FieldCats
     public const int FarmsPerCat = 6, LeastFields = 4;
     /// <summary>A cat comes out in this share of its slots, by day and by night.</summary>
     private const double ByDay = 0.90, ByNight = 0.40;
-    /// <summary>A worker this close wakes a cat.</summary>
-    public const double Shyness = 1.1;
+    /// <summary>A worker this close wakes a cat: he needs about as long to its bed as it needs to get up.</summary>
+    public const double Shyness = 1.5;
     /// <summary>Seconds from the last step until a cat is asleep, and from being woken until its first step.</summary>
-    public const double FallAsleep = 2.0, GetUp = 2.2;
+    public const double FallAsleep = 2.0, GetUp = 1.5;
     private const double StepSeconds = 0.55, Ramp = 0.5;
     /// <summary>A cat turns on the spot for this long before it goes on.</summary>
-    private const double TurnSeconds = 0.8;
+    private const double TurnSeconds = 0.6;
     /// <summary>Ways keep this far away from closed tiles.</summary>
     private const double Room = 0.16;
 
@@ -280,10 +280,10 @@ public static class FieldCats
     // ---------------------------------------------------------------- farmers
 
     /// <summary>Farms and foresters whose workers can come close to the bed of a cat.</summary>
-    public static List<int> Neighbours(GameSimulation sim, CatTrip trip)
+    public static List<int> Neighbours(GameSimulation sim, CatTrip trip, IEnumerable<BuildingState> buildings)
     {
         var found = new List<int>();
-        foreach (var b in sim.State.Buildings.Values)
+        foreach (var b in buildings)
         {
             if (sim.Content.FindBuilding(b.DefId) is not { Harvest: { } harvest } def) continue;
             var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);

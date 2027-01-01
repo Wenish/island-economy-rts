@@ -29,6 +29,7 @@ public sealed partial class GameRoot : Node3D
     public MarketCartRenderer MarketCarts { get; private set; } = null!;
     public HerdRenderer Herds { get; private set; } = null!;
     public ResidentRenderer Residents { get; private set; } = null!;
+    public FieldCatRenderer Cats { get; private set; } = null!;
     public LegendRenderer Legends { get; private set; } = null!;
     public FellingRenderer Felling { get; private set; } = null!;
     public UnitRenderer Units { get; private set; } = null!;
@@ -116,6 +117,10 @@ public sealed partial class GameRoot : Node3D
         AddChild(Residents);
         Residents.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab?.StartsWith("residents", StringComparison.Ordinal) == true) ArtLab.ShowResidents(sim, Residents);
+        Cats = new FieldCatRenderer { Name = "Cats", Puffs = puffs };
+        AddChild(Cats);
+        Cats.Initialize(Driver, heights);
+        if (LaunchOptions.ArtLab?.StartsWith("cats", StringComparison.Ordinal) == true) ArtLab.ShowCats(Cats);
         Legends = new LegendRenderer { Name = "Legends", Puffs = puffs, Water = buildings.Boats }; // before the ships, which draw the foam
         AddChild(Legends);
         Legends.Initialize(Driver, heights);
@@ -167,6 +172,7 @@ public sealed partial class GameRoot : Node3D
         Ships.Air = Atmosphere;
         buildings.Boats.Air = Atmosphere;
         Residents.Air = Atmosphere;
+        Cats.Air = Atmosphere;
 
         // Added after the camera so it receives unhandled input first (rotation modifier + wheel).
         Tool = new BuildTool { Name = "BuildTool" };

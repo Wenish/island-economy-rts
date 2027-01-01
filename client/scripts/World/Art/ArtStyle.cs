@@ -252,6 +252,9 @@ public static class ArtStyle
     public static readonly Paint Boar = new(new Color(0.335f, 0.262f, 0.215f));
     public static readonly Paint BoarBristle = new(new Color(0.215f, 0.172f, 0.150f));
     public static readonly Paint Piglet = new(new Color(0.660f, 0.460f, 0.290f));
+    /// <summary>Cats of the farms (DD-178), besides black and cream ones.</summary>
+    public static readonly Paint CatGinger = new(new Color(0.880f, 0.530f, 0.225f));
+    public static readonly Paint CatGrey = new(new Color(0.560f, 0.565f, 0.590f));
     /// <summary>Bigfoot and the monster in the sea (DD-171). He is warmer and lighter than the shade of the wood, or nobody would see him.</summary>
     public static readonly Paint Bigfoot = new(new Color(0.415f, 0.285f, 0.190f));
     public static readonly Paint BigfootLight = new(new Color(0.520f, 0.355f, 0.235f));
