@@ -15,6 +15,7 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Sea | `client/assets/shaders/water.gdshader` |
 | Rivers, lakes | `client/assets/shaders/inland_water.gdshader` |
 | Waterfalls: water and boulders, spray | `client/scripts/World/Art/WaterfallMeshes.cs`, `waterfall.gdshader`, `client/scripts/World/WaterfallMist.cs`, `waterfall_mist.gdshader` |
+| Water mill: wheel, water at it | `client/scripts/World/MillWheel.cs`, `painted_mill.gdshader`, `client/scripts/World/Art/MillWater.cs`, `mill_spray.gdshader`, `mill_wake.gdshader` |
 | Ships: turning yards and tacking sails | `client/assets/shaders/painted_ship.gdshader`, `client/scripts/World/ShipFigure.cs` |
 | Ship wakes | `client/scripts/World/WakeRenderer.cs`, `wake.gdshader` |
 | Water at the hulls | `client/scripts/World/HullWaterRenderer.cs`, `hull_water.gdshader`, mesh from `ShipHull.Skirt` |
@@ -156,6 +157,19 @@ inflow and outflow, tiles since the source, place of a stone, kind and tiles to 
   It fades with the smoke (`ViewDetail.Smoke`), so low effects lose it earlier.
 - Nothing grows where the stream runs (`TerrainHeights.InSpring`).
 - Check: `tools/build/art-shots.sh <dir> "26,17,5;26,48.5,5;48,24,5;38,12,5,2" --art-lab=rivers`, also with `--atmosphere=golden`, `night` and `noon,storm`.
+
+**Water mill** (DD-175). The wheel turns only while the mill grinds. `MillWheel` keeps the angle and the run (0 to 1) of each mill and hands both to the
+shaders. All mills share one mesh (`MillWater`), the shaders do the moving.
+
+- **One set of numbers:** `BuildingModels.MillHub`, `MillRadius`, `MillWidth`, `MillPaddles` place the wheel and its water. The river lies `LandLevel` (0.62) below the
+  ground of the mill, so the wheel has to reach that deep.
+- **Sheets** (`mill_spray.gdshader`): each point is where the water left the paddle a moment ago plus its fall, so the sheet trails the paddle in a curve. The
+  pattern is fixed to the moment of leaving and falls with the water.
+- **Splashes** count paddles from the angle of the wheel, drops and mist run on `TIME`. A drop knows how much water there was when it left the wheel.
+- **Foam** (`mill_wake.gdshader`) ends within the two river tiles of the mill, because a bend may follow.
+- Everything is computed for a river towards +X and mirrored at the end.
+- Check: `tools/build/art-shots.sh <dir> "33.4,23.2,5;33.4,23.2,5,1;33.4,23.2,5,3;43.6,24.8,5,2;26,39,5,1" --art-lab=rivers` (the last mill stands still), also with
+  `--atmosphere=golden`, `night` and `noon,storm`. Reference: `43-water-mill-wheel`.
 
 The sea is one plane at `SeaLevel` (`water.gdshader`). Colour by distance to the shore, strokes from drifting noise, foam at the coast line, and a foam collar
 where the depth buffer shows something just below the surface. Ships, piles and rocks get the collar for free.

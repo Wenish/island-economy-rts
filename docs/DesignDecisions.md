@@ -21,6 +21,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-175 – Das Rad der Wassermühle dreht sich nur beim Mahlen, mit Wasser am Rad
+- Datum: 2027-01-01
+- Status: Gültig
+- Entscheidung: Die Wassermühle bekommt einen schönen Wassereffekt, wenn ihr Rad sich dreht.
+  - **Betrieb:** Das Rad dreht sich nur, während die Mühle mahlt, und läuft weich an und aus. Steht es, gibt es keinen Wassereffekt. So sieht man von aussen, ob die Mühle arbeitet.
+  - **Stärke:** lebendig. Die Schaufeln heben Wasser, das in Fäden und Tropfen herabfällt, beim Eintauchen spritzt es, hinter dem Rad schäumt der Fluss, dazu ein Hauch Gischt. Gut sichtbar aus normaler Spielhöhe.
+  - **Werte aus der Umsetzung, nicht eigens vom Nutzer festgelegt:** 2 s Anlauf, 3 s Auslauf, Pausen bis 1,5 s zwischen zwei Mahlgängen überbrückt das Rad. Es ist etwas grösser und sitzt tiefer als bisher, damit es in den Fluss eintaucht. Im Bau stehen alle Räder still, auch das der Windmühle.
+  - Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+- Betrifft: GDD §25.4, `docs/art-direction/technical-art-guide.md`, Feature-Matrix „Wassermühle“ und „Neu im Rework“
+- Ergänzt: DD-057, DD-166
+
 ### DD-173 – Fischerboote weichen grossen Schiffen aus
 - Datum: 2027-01-01
 - Status: Gültig

@@ -46,5 +46,6 @@ DD-167: judge ships and effects by them, not the colour of sea and meadow.
 | 38-region-islands | `20,20,26` to `100,100,26` | `--art-lab=regions --freeze`, nine pictures arranged like the map, north on top |
 | 39-default-look-before-after | `26,20,30` and `60,60,60` | `--art-lab=island` and `--map proc_isles_g7_rand_ns_4_1234_a_tl`, before (left) and after DD-167 (right), both with `--regions=off` |
 | 41-waterfalls-before-after | `26,17,5` and `26,48.5,5` | `--art-lab=rivers`, before (left) and after DD-169 (right) |
+| 43-water-mill-wheel | `34,23.5,5` | `--art-lab=rivers`, before (left) and after DD-175 (right) |
 | 42-photo-moods | `--photo=46,49,2.6,40,2,48` | `--art-lab=island`, the nine moods of the photo mode (DD-170) |
 | 40-sea-across-the-map | `150,150,140` to `850,850,140` | `--map proc_isles_g7_rand_ns_10_1_80_lh --freeze`, nine places arranged like the map |
